@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -28,6 +31,10 @@ type discardWorld struct {
 	noSCM     bool
 	protected map[string]bool
 	baseOf    map[string][]string // branch -> heads of open PRs into it
+	asked     int                 // questions to the provider
+	merged    []string            // heads of pull requests already in main
+	children  []domain.WorkspaceRepoRecord
+	bares     map[string]string // repository name -> its bare repository
 }
 
 func newDiscardWorld(t *testing.T) *discardWorld {
@@ -69,27 +76,51 @@ func (w *discardWorld) tip(repo, branch string) string {
 	return w.git(repo, "for-each-ref", "--format=%(objectname)", "refs/heads/"+branch)
 }
 
-func (w *discardWorld) ListWorkspaceRepos(context.Context, string) ([]domain.WorkspaceRepoRecord, error) {
-	return nil, nil
-}
-
-func (w *discardWorld) ParseRepository(string) (ports.SCMRepo, bool) {
-	return ports.SCMRepo{Provider: "github", Host: "github.com", Owner: "o", Name: "r", Repo: "o/r"}, true
-}
-
-func (w *discardWorld) InspectBranch(_ context.Context, _ ports.SCMRepo, branch string) (ports.SCMBranch, error) {
-	if w.down {
-		return ports.SCMBranch{}, errors.New("no network")
+func (w *discardWorld) ListProjects(ctx context.Context) ([]domain.ProjectRecord, error) {
+	projects, err := w.cleanupWorld.ListProjects(ctx)
+	if w.children != nil {
+		projects[0].Kind = domain.ProjectKindWorkspace
 	}
-	return ports.SCMBranch{Tip: w.tip(w.bare, branch), Default: branch == "main", Protected: w.protected[branch], BasePRs: w.baseOf[branch]}, nil
+	return projects, err
 }
 
-func (w *discardWorld) DeleteBranchAt(_ context.Context, _ ports.SCMRepo, branch, tip string) (string, error) {
-	w.git(w.bare, "update-ref", "-d", "refs/heads/"+branch, tip)
+func (w *discardWorld) ListWorkspaceRepos(context.Context, string) ([]domain.WorkspaceRepoRecord, error) {
+	return w.children, nil
+}
+
+// ParseRepository reads a child repository's origin URL as its name; the
+// project's own is o/r.
+func (w *discardWorld) ParseRepository(origin string) (ports.SCMRepo, bool) {
+	name := "r"
+	if _, child := w.bares[origin]; child {
+		name = origin
+	}
+	return ports.SCMRepo{Provider: "github", Host: "github.com", Owner: "o", Name: name, Repo: "o/" + name}, true
+}
+
+func (w *discardWorld) bareOf(repo ports.SCMRepo) string {
+	if bare, ok := w.bares[repo.Name]; ok {
+		return bare
+	}
+	return w.bare
+}
+
+func (w *discardWorld) InspectBranch(_ context.Context, repo ports.SCMRepo, branch string) (ports.SCMBranch, error) {
+	w.asked++
+	if w.down {
+		return ports.SCMBranch{}, &net.OpError{Op: "dial", Err: errors.New("no network")}
+	}
+	return ports.SCMBranch{Tip: w.tip(w.bareOf(repo), branch), Default: branch == "main", Protected: w.protected[branch], BasePRs: w.baseOf[branch]}, nil
+}
+
+func (w *discardWorld) DeleteBranchAt(_ context.Context, repo ports.SCMRepo, branch, tip string) (string, error) {
+	w.git(w.bareOf(repo), "update-ref", "-d", "refs/heads/"+branch, tip)
 	return "", nil
 }
 
-func (w *discardWorld) plan() func(context.Context) []domain.KeptBranch {
+// plan settles the deletion of the orchestrator and the given workers, or of
+// its one worker when none are named.
+func (w *discardWorld) plan(workers ...domain.SessionRecord) domain.BranchDiscardPlan {
 	w.t.Helper()
 	discard := &prsvc.BranchDiscard{
 		Store: w, Git: w.ws, SCM: w, Logger: slog.New(slog.DiscardHandler),
@@ -105,16 +136,28 @@ func (w *discardWorld) plan() func(context.Context) []domain.KeptBranch {
 	if _, err := os.Stat(w.worktree); err == nil {
 		w.git(w.repo, "worktree", "remove", "--force", w.worktree)
 	}
-	run, err := discard.PlanDiscard(context.Background(), w.sessions[0], w.sessions[1:2])
+	if workers == nil {
+		workers = w.sessions[1:2]
+	}
+	plan, err := discard.PlanDiscard(context.Background(), w.sessions[0], workers, w.merged)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return run
+	return plan
 }
 
 func (w *discardWorld) discard() []domain.KeptBranch {
 	w.t.Helper()
-	return w.plan()(context.Background())
+	return w.plan().Run(context.Background())
+}
+
+// listed maps each branch the person is told about to its commit and session.
+func listed(plan domain.BranchDiscardPlan) map[string]string {
+	out := map[string]string{}
+	for _, b := range plan.Unmerged {
+		out[strings.TrimPrefix(b.Repo+"/"+b.Branch, "/")] += b.HeadSHA + " " + string(b.SessionID)
+	}
+	return out
 }
 
 func (w *discardWorld) gone(branches ...string) {
@@ -222,7 +265,7 @@ func TestDiscardKeepsABranchSomeoneElsePushedTo(t *testing.T) {
 	w.git(w.repo, "clone", w.bare, other)
 	w.git(other, "checkout", workerBranch)
 	w.git(other, "commit", "--allow-empty", "-m", "pushed by someone else")
-	run := w.plan()
+	run := w.plan().Run
 	w.git(other, "push", "origin", workerBranch)
 	pushed := w.tip(w.bare, workerBranch)
 
@@ -275,7 +318,7 @@ func TestDiscardWithoutConnectionFreesTheComputerAndSaysWhatStayed(t *testing.T)
 
 func TestDiscardCanBeRepeated(t *testing.T) {
 	w := newDiscardWorld(t)
-	run := w.plan()
+	run := w.plan().Run
 	run(context.Background())
 
 	if kept := run(context.Background()); len(kept) != 0 {
@@ -286,5 +329,148 @@ func TestDiscardCanBeRepeated(t *testing.T) {
 	}
 	if w.tip(w.repo, "mine") == "" || w.tip(w.bare, "mine") == "" {
 		t.Fatal("repeating deleted too much")
+	}
+}
+
+func TestDiscardListsEveryUnintegratedBranchItWouldDelete(t *testing.T) {
+	w := newDiscardWorld(t)
+
+	got := listed(w.plan())
+
+	want := map[string]string{}
+	for branch, session := range map[string]string{
+		issueBranchName: "mer-1", orchBranch: "mer-1",
+		"fix/part": "mer-2", "fix/second": "mer-2", workerBranch: "mer-2", "orchestrator/mer-2/flaky": "mer-2",
+	} {
+		want[branch] = w.tip(w.repo, branch) + " " + session
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("listed = %v\nwant %v", got, want)
+	}
+}
+
+func TestDiscardListsBranchesNoSessionHasOpen(t *testing.T) {
+	cases := map[string]struct {
+		branch, session string
+		setup           func(*discardWorld)
+		workers         []domain.SessionRecord
+	}{
+		// Its pieces are in it, no final pull request, and its workers are gone.
+		"the issue branch": {issueBranchName, "mer-1", func(w *discardWorld) {
+			w.prs["mer-1"] = nil
+			w.sessions = w.sessions[:1]
+		}, []domain.SessionRecord{}},
+		"a second branch of a worker": {"orchestrator/mer-2/second", "mer-2", func(w *discardWorld) {
+			w.git(w.repo, "branch", "orchestrator/mer-2/second", workerBranch)
+		}, nil},
+		"a pull request closed without merging": {"feat/closed", "mer-2", func(w *discardWorld) {
+			w.git(w.repo, "branch", "feat/closed", workerBranch)
+			closed := w.pr(30, "feat/closed", "main")
+			closed.Merged, closed.Closed, closed.HeadSHA = false, true, w.tip(w.repo, "feat/closed")
+			w.prs["mer-2"] = append(w.prs["mer-2"], closed)
+			w.reported["mer-2"] = append(w.reported["mer-2"], closed.URL)
+		}, nil},
+		// Known only as origin's: it was never shown, so it is not taken as seen.
+		"a branch only at the provider": {"orchestrator/mer-2/pushed", "mer-2", func(w *discardWorld) {
+			w.git(w.repo, "push", "origin", workerBranch+":refs/heads/orchestrator/mer-2/pushed")
+		}, nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := newDiscardWorld(t)
+			tc.setup(w)
+			tip := w.tip(w.repo, tc.branch)
+			if tip == "" {
+				tip = w.tip(w.bare, tc.branch)
+			}
+
+			plan := w.plan(tc.workers...)
+
+			if got := listed(plan)[tc.branch]; got != tip+" "+tc.session {
+				t.Fatalf("listed %s = %q, want %s %s", tc.branch, got, tip, tc.session)
+			}
+			plan.Run(context.Background())
+			w.gone(tc.branch)
+		})
+	}
+}
+
+func TestDiscardDeletesAnIntegratedBranchWithoutAskingAboutIt(t *testing.T) {
+	for name, integrate := range map[string]func(*discardWorld, string){
+		"merged": func(w *discardWorld, tip string) {
+			w.git(w.repo, "update-ref", "refs/heads/main", tip)
+			w.git(w.repo, "push", "origin", "main")
+		},
+		"squashed": func(w *discardWorld, tip string) { w.merged = []string{tip} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newDiscardWorld(t)
+			integrate(w, w.tip(w.repo, workerBranch))
+
+			plan := w.plan()
+
+			if got := listed(plan)[workerBranch]; got != "" {
+				t.Fatalf("an integrated branch was listed: %s", got)
+			}
+			plan.Run(context.Background())
+			w.gone(workerBranch)
+		})
+	}
+}
+
+func TestDiscardKeepsACommitMadeAfterTheList(t *testing.T) {
+	w := newDiscardWorld(t)
+	plan := w.plan()
+	after := w.commitOn(w.repo, workerBranch)
+
+	kept := plan.Run(context.Background())
+
+	if w.tip(w.repo, workerBranch) != after || w.tip(w.bare, workerBranch) == "" {
+		t.Fatal("a commit nobody was told about was deleted")
+	}
+	if !slices.Contains(keptFor(kept, workerBranch), domain.KeptNewCommits) {
+		t.Fatalf("kept = %+v", kept)
+	}
+}
+
+func TestDiscardStopsAskingAProviderItCannotReach(t *testing.T) {
+	w := newDiscardWorld(t)
+	w.down = true
+
+	kept := w.discard()
+
+	if w.asked != 1 || len(kept) != 4 {
+		t.Fatalf("asked %d times, kept = %+v", w.asked, kept)
+	}
+}
+
+func TestDiscardInAProjectOfSeveralRepositories(t *testing.T) {
+	w := newDiscardWorld(t)
+	child := filepath.Join(w.repo, "api")
+	bare := filepath.Join(t.TempDir(), "api.git")
+	w.git(w.repo, "init", "--bare", "-b", "main", bare)
+	w.git(w.repo, "init", "-b", "main", child)
+	w.git(child, "commit", "--allow-empty", "-m", "seed")
+	w.git(child, "remote", "add", "origin", bare)
+	w.children = []domain.WorkspaceRepoRecord{{Name: "api", RelativePath: "api", RepoOriginURL: "api", DefaultBranch: "main"}}
+	w.bares = map[string]string{"api": bare}
+	// The worker's branch of the same name in both; fix/part only in the root
+	// is theirs, and the child's is somebody else's.
+	for _, branch := range []string{workerBranch, "fix/part"} {
+		w.git(child, "branch", branch)
+		w.commitOn(child, branch)
+		w.git(child, "push", "origin", branch)
+	}
+
+	w.discard()
+
+	w.gone(workerBranch, "fix/part")
+	for _, repo := range []string{child, bare} {
+		if w.tip(repo, workerBranch) != "" {
+			t.Errorf("the worker's branch stayed in %s", repo)
+		}
+		if w.tip(repo, "fix/part") == "" {
+			t.Errorf("a branch of nobody's was deleted in %s", repo)
+		}
 	}
 }

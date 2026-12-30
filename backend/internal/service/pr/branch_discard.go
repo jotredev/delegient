@@ -2,8 +2,10 @@ package pr
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
+	"net"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,7 +47,9 @@ type BranchDiscard struct {
 // discardRepo is one repository of the project.
 type discardRepo struct {
 	name, path, origin, defaultBranch string
-	only                              bool // the project's only repository
+	// label is the name the alert gives it: that of the unmerged-work check.
+	label string
+	only  bool // the project's only repository
 }
 
 // discardTarget is one branch as it was when the deletion was confirmed.
@@ -55,30 +59,36 @@ type discardTarget struct {
 	hasSCM   bool
 	branch   string
 	localTip string
-	// seen are the commits the person was told about.
-	seen      []string
+	owner    domain.SessionID
+	// listed are its unmerged commits, which the person is told about.
+	listed []string
+	// merged and base are commits that hold nothing of its own.
+	merged    []string
+	base      string
 	onRemote  bool
 	localOnly bool // a local copy under another name; the provider is left alone
 	blocked   string
 	blockedBy string
 }
 
-// PlanDiscard settles which branches go, and at which commit, while the
-// records that prove it still exist. Run it once their folders are released; it
-// returns what stayed, and can be repeated.
-func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord) (func(context.Context) []domain.KeptBranch, error) {
+// PlanDiscard settles which branches go, and which unmerged commits go with
+// them, while the records that prove it still exist. merged are the last commits
+// of their pull requests already in the default branch. It reads this computer
+// only; run the plan once their folders are released.
+func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, merged []string) (domain.BranchDiscardPlan, error) {
+	none := domain.BranchDiscardPlan{Run: func(context.Context) []domain.KeptBranch { return nil }}
 	projects, err := d.Store.ListProjects(ctx)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	i := slices.IndexFunc(projects, func(p domain.ProjectRecord) bool { return p.ID == string(orchestrator.ProjectID) })
 	if i < 0 || projects[i].Kind.WithDefault() == domain.ProjectKindScratch {
-		return func(context.Context) []domain.KeptBranch { return nil }, nil
+		return none, nil
 	}
 	project := projects[i]
 	all, err := d.Store.ListAllSessions(ctx)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	state := cleanupState{project: project, sessions: map[domain.SessionID]domain.SessionRecord{}, prs: map[domain.SessionID][]domain.PullRequest{}}
 	for _, rec := range all {
@@ -87,31 +97,31 @@ func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.Ses
 		}
 		state.sessions[rec.ID] = rec
 		if state.prs[rec.ID], err = d.Store.ListPRsBySession(ctx, rec.ID); err != nil {
-			return nil, err
+			return none, err
 		}
 	}
 	if state.plans, err = d.Store.ListWorkflowPlans(ctx, orchestrator.ProjectID); err != nil {
-		return nil, err
+		return none, err
 	}
 	family := append([]domain.SessionRecord{orchestrator}, workers...)
 	reported, created := map[domain.SessionID][]string{}, map[domain.SessionID]string{}
 	for _, rec := range family {
 		if reported[rec.ID], err = d.Store.ListReportedPRURLs(ctx, rec.ID); err != nil {
-			return nil, err
+			return none, err
 		}
 		if created[rec.ID], err = d.Store.GetSessionCreatedBranch(ctx, rec.ID); err != nil {
-			return nil, err
+			return none, err
 		}
 	}
 	repos, err := d.repos(ctx, project)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 
 	var targets []discardTarget
 	var unread []domain.KeptBranch
 	for _, repo := range repos {
-		found, err := d.planRepo(ctx, state, repo, family, reported, created)
+		found, err := d.planRepo(ctx, state, repo, family, reported, created, merged)
 		if err != nil {
 			d.Logger.Warn("branch discard: repository not read", "path", repo.path, "err", err)
 			unread = append(unread, domain.KeptBranch{Repo: repo.name, Reason: domain.KeptFailed, Detail: err.Error()})
@@ -119,9 +129,15 @@ func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.Ses
 		}
 		targets = append(targets, found...)
 	}
-	return func(ctx context.Context) []domain.KeptBranch {
+	plan := domain.BranchDiscardPlan{Run: func(ctx context.Context) []domain.KeptBranch {
 		return append(slices.Clone(unread), d.run(ctx, targets)...)
-	}, nil
+	}}
+	for _, t := range targets {
+		for _, sha := range t.listed {
+			plan.Unmerged = append(plan.Unmerged, domain.UnmergedBranch{Repo: t.repo.label, Branch: t.branch, HeadSHA: sha, SessionID: t.owner})
+		}
+	}
+	return plan, nil
 }
 
 func (d *BranchDiscard) repos(ctx context.Context, project domain.ProjectRecord) ([]discardRepo, error) {
@@ -138,18 +154,18 @@ func (d *BranchDiscard) repos(ctx context.Context, project domain.ProjectRecord)
 	if err != nil {
 		return nil, err
 	}
-	root.only = false
+	root.only, root.label = false, domain.RootWorkspaceRepoName
 	repos := []discardRepo{root}
 	for _, child := range children {
 		repos = append(repos, discardRepo{
-			name: child.Name, path: filepath.Join(project.Path, child.RelativePath),
+			name: child.Name, label: child.Name, path: filepath.Join(project.Path, child.RelativePath),
 			origin: child.RepoOriginURL, defaultBranch: child.DefaultBranch,
 		})
 	}
 	return repos, nil
 }
 
-func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo discardRepo, family []domain.SessionRecord, reported map[domain.SessionID][]string, created map[domain.SessionID]string) ([]discardTarget, error) {
+func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo discardRepo, family []domain.SessionRecord, reported map[domain.SessionID][]string, created map[domain.SessionID]string, merged []string) ([]discardTarget, error) {
 	upstreams, err := d.Git.LocalBranches(ctx, repo.path)
 	if err != nil {
 		return nil, err
@@ -179,16 +195,18 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 	maps.Copy(names, local)
 	orchestrator := family[0].ID
 	owned, others, issue := map[string]bool{}, map[string]domain.SessionID{}, map[string]bool{}
+	owners, bases := map[string]domain.SessionID{}, map[domain.SessionID]string{}
 	for _, rec := range family {
+		bases[rec.ID] = rec.Metadata.DiffBaseSHA
 		for _, generated := range d.SessionBranches(state.project, rec) {
 			own, rest := here.workerBranches(rec, cleanupJob{}, generated, names, reported[rec.ID])
 			// The suffixed branch its spawn created when the generated one
 			// was taken.
 			if branch := created[rec.ID]; names[branch] != "" && strings.HasPrefix(branch, generated+"-") {
-				owned[branch] = true
+				owned[branch], owners[branch] = true, rec.ID
 			}
 			for _, branch := range own {
-				owned[branch] = true
+				owned[branch], owners[branch] = true, rec.ID
 			}
 			for _, branch := range rest {
 				others[branch] = rec.ID
@@ -198,6 +216,7 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 	for _, plan := range state.plans {
 		if plan.OrchestratorSessionID == orchestrator && plan.IssueBranch != "" {
 			issue[plan.IssueBranch], owned[plan.IssueBranch] = true, true
+			owners[plan.IssueBranch] = orchestrator
 		}
 	}
 	// A local branch under another name is a worker's copy only when its
@@ -209,7 +228,7 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 			continue
 		}
 		if branch == rec.Metadata.Branch && owned[upstreams[branch]] {
-			copies[branch] = true
+			copies[branch], owners[branch] = true, rec.ID
 		} else {
 			others[branch] = rec.ID
 		}
@@ -225,23 +244,30 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 		}
 	}
 	var targets []discardTarget
+	var failed error
 	add := func(branch string, localOnly bool) {
-		t := discardTarget{repo: repo, scm: scm, hasSCM: hasSCM, branch: branch, localTip: local[branch], localOnly: localOnly}
+		t := discardTarget{repo: repo, scm: scm, hasSCM: hasSCM, branch: branch, localTip: local[branch], localOnly: localOnly,
+			owner: owners[branch], merged: merged, base: bases[owners[branch]]}
 		t.onRemote = !localOnly && (origin[branch] != "" || len(headsOf[branch]) > 0)
 		if t.localTip == "" && !t.onRemote {
 			return
 		}
-		if !localOnly {
-			t.seen = slices.Clone(headsOf[branch])
-		}
-		if t.localTip != "" {
-			t.seen = append(t.seen, t.localTip)
-		}
-		if len(t.seen) == 0 {
-			t.seen = []string{origin[branch]}
-		}
 		if b, ok := blocked[branch]; ok {
 			t.blocked, t.blockedBy = b.reason, b.by
+			targets = append(targets, t)
+			return
+		}
+		tips := []string{t.localTip}
+		if !localOnly {
+			tips = append(tips, origin[branch])
+		}
+		// Only its pull requests say where the provider's copy was.
+		if t.localTip == "" && origin[branch] == "" {
+			tips = headsOf[branch]
+		}
+		var err error
+		if t.listed, err = d.unmerged(ctx, t, tips); err != nil {
+			failed = err
 		}
 		targets = append(targets, t)
 	}
@@ -265,7 +291,64 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 				onRemote: origin[branch] != "", blocked: domain.KeptNotCreated, blockedBy: string(others[branch])})
 		}
 	}
-	return targets, nil
+	return targets, failed
+}
+
+// unmerged are the tips that hold work the default branch does not have,
+// leaving out one that another of them contains.
+func (d *BranchDiscard) unmerged(ctx context.Context, t discardTarget, tips []string) ([]string, error) {
+	var out []string
+	for _, tip := range tips {
+		if tip == "" || d.integrated(ctx, t, tip) {
+			continue
+		}
+		covered, err := d.within(ctx, t.repo.path, tip, out)
+		if err != nil {
+			return nil, err
+		}
+		if covered {
+			continue
+		}
+		var rest []string
+		for _, other := range out {
+			contained, err := d.Git.ContainsCommit(ctx, t.repo.path, other, tip)
+			if err != nil {
+				return nil, err
+			}
+			if !contained {
+				rest = append(rest, other)
+			}
+		}
+		rest = append(rest, tip)
+		out = rest
+	}
+	return out, nil
+}
+
+// integrated reports a commit that holds nothing of the branch's own. What
+// cannot be checked is not integrated.
+func (d *BranchDiscard) integrated(ctx context.Context, t discardTarget, commit string) bool {
+	if commit == t.base {
+		return true
+	}
+	ok, err := d.Git.CommitIntegrated(ctx, t.repo.path, commit, t.repo.defaultBranch, t.merged)
+	if err != nil {
+		d.Logger.Warn("branch discard: commit not compared", "branch", t.branch, "err", err)
+	}
+	return err == nil && ok
+}
+
+// within reports whether commit is one of commits or an ancestor of one.
+func (d *BranchDiscard) within(ctx context.Context, repo, commit string, commits []string) (bool, error) {
+	for _, of := range commits {
+		if of == commit {
+			return true, nil
+		}
+		if contained, err := d.Git.ContainsCommit(ctx, repo, commit, of); err != nil || contained {
+			return contained, err
+		}
+	}
+	return false, nil
 }
 
 type branchBlock struct{ reason, by string }
@@ -304,7 +387,8 @@ func (s cleanupState) discardBlocked(repo discardRepo, family []domain.SessionRe
 
 func (d *BranchDiscard) run(ctx context.Context, targets []discardTarget) []domain.KeptBranch {
 	var kept []domain.KeptBranch
-	gone := map[string]bool{} // repository path and branch
+	gone := map[string]bool{}         // repository path and branch
+	unreachable := map[string]error{} // repository path
 	for _, t := range targets {
 		keep := func(remote bool, reason, detail string) {
 			kept = append(kept, domain.KeptBranch{Repo: t.repo.name, Branch: t.branch, Remote: remote, Reason: reason, Detail: detail})
@@ -330,12 +414,18 @@ func (d *BranchDiscard) run(ctx context.Context, targets []discardTarget) []doma
 			case folder != "":
 				keep(false, domain.KeptCheckedOut, folder)
 				continue
-			case tip != t.localTip:
+			}
+			accepted, err := d.accepted(ctx, t, tip)
+			if err != nil {
+				keep(false, domain.KeptFailed, err.Error())
+				continue
+			}
+			if !accepted {
 				keep(false, domain.KeptNewCommits, "")
 				continue
 			}
 		}
-		if !t.localOnly && !d.discardRemote(ctx, t, gone, keep) {
+		if !t.localOnly && !d.discardRemote(ctx, t, gone, unreachable, keep) {
 			continue
 		}
 		if tip != "" {
@@ -351,7 +441,7 @@ func (d *BranchDiscard) run(ctx context.Context, targets []discardTarget) []doma
 
 // discardRemote deletes the provider's copy. It reports whether this computer's
 // copy may go: yes when it is gone, and also when it could not be reached.
-func (d *BranchDiscard) discardRemote(ctx context.Context, t discardTarget, gone map[string]bool, keep func(remote bool, reason, detail string)) bool {
+func (d *BranchDiscard) discardRemote(ctx context.Context, t discardTarget, gone map[string]bool, unreachable map[string]error, keep func(remote bool, reason, detail string)) bool {
 	// A branch never pushed leaves nothing to report when it cannot be asked.
 	unreached := func(reason, detail string) bool {
 		if t.onRemote {
@@ -362,11 +452,22 @@ func (d *BranchDiscard) discardRemote(ctx context.Context, t discardTarget, gone
 	if !t.hasSCM {
 		return unreached(domain.KeptNoProvider, "")
 	}
+	// One failure to connect is enough: each further one would wait it out.
+	if err := unreachable[t.repo.path]; err != nil {
+		return unreached(domain.KeptUnreachable, err.Error())
+	}
+	failed := func(err error) bool {
+		var network net.Error
+		if errors.As(err, &network) || errors.Is(err, context.DeadlineExceeded) {
+			unreachable[t.repo.path] = err
+		}
+		return unreached(domain.KeptUnreachable, err.Error())
+	}
 	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
 	defer cancel()
 	branch, err := d.SCM.InspectBranch(ctx, t.scm, t.branch)
 	if err != nil {
-		return unreached(domain.KeptUnreachable, err.Error())
+		return failed(err)
 	}
 	if branch.Tip != "" {
 		switch {
@@ -380,18 +481,18 @@ func (d *BranchDiscard) discardRemote(ctx context.Context, t discardTarget, gone
 			keep(false, domain.KeptOtherPR, "")
 			return false
 		}
-		seen, err := d.saw(ctx, t, branch.Tip)
+		accepted, err := d.accepted(ctx, t, branch.Tip)
 		if err != nil {
 			keep(false, domain.KeptFailed, err.Error())
 			return false
 		}
-		if !seen {
+		if !accepted {
 			keep(false, domain.KeptNewCommits, "")
 			return false
 		}
 		refused, err := d.SCM.DeleteBranchAt(ctx, t.scm, t.branch, branch.Tip)
 		if err != nil {
-			return unreached(domain.KeptUnreachable, err.Error())
+			return failed(err)
 		}
 		if refused != "" {
 			keep(false, domain.KeptRefused, refused)
@@ -405,15 +506,11 @@ func (d *BranchDiscard) discardRemote(ctx context.Context, t discardTarget, gone
 	return true
 }
 
-// saw reports whether tip holds nothing beyond what the person was told about.
-func (d *BranchDiscard) saw(ctx context.Context, t discardTarget, tip string) (bool, error) {
-	for _, seen := range t.seen {
-		if seen == tip {
-			return true, nil
-		}
-		if contained, err := d.Git.ContainsCommit(ctx, t.repo.path, tip, seen); err != nil || contained {
-			return contained, err
-		}
+// accepted reports whether deleting tip loses nothing the person was not told
+// about.
+func (d *BranchDiscard) accepted(ctx context.Context, t discardTarget, tip string) (bool, error) {
+	if d.integrated(ctx, t, tip) {
+		return true, nil
 	}
-	return false, nil
+	return d.within(ctx, t.repo.path, tip, t.listed)
 }

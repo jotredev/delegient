@@ -69,7 +69,7 @@ type DeleteOrchestratorOptions struct {
 // branchDiscarder deletes the branches an orchestrator and its workers created.
 // *pr.BranchDiscard implements it.
 type branchDiscarder interface {
-	PlanDiscard(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord) (func(context.Context) []domain.KeptBranch, error)
+	PlanDiscard(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, merged []string) (domain.BranchDiscardPlan, error)
 }
 
 // sessionFolderCleaner removes a stopped session's folder ahead of its record,
@@ -96,17 +96,25 @@ type sessionHistorian interface {
 // CheckOrchestratorDeletion lists the work that deleting an orchestrator would
 // lose. It changes nothing. What cannot be checked counts as pending.
 func (s *Service) CheckOrchestratorDeletion(ctx context.Context, id domain.SessionID, queued []QueuedTask) (DeletionCheck, error) {
+	check, _, err := s.checkDeletion(ctx, id, queued)
+	return check, err
+}
+
+// checkDeletion also returns the reading of the branches that the list came
+// from, so that deleting takes nothing the list does not have.
+func (s *Service) checkDeletion(ctx context.Context, id domain.SessionID, queued []QueuedTask) (DeletionCheck, domain.BranchDiscardPlan, error) {
+	var plan domain.BranchDiscardPlan
 	orchestrator, err := s.orchestratorRecord(ctx, id)
 	if err != nil {
-		return DeletionCheck{}, err
+		return DeletionCheck{}, plan, err
 	}
 	workers, err := s.orchestratorWorkers(ctx, orchestrator)
 	if err != nil {
-		return DeletionCheck{}, err
+		return DeletionCheck{}, plan, err
 	}
 	project, _, err := s.store.GetProject(ctx, string(orchestrator.ProjectID))
 	if err != nil {
-		return DeletionCheck{}, toAPIError(err)
+		return DeletionCheck{}, plan, toAPIError(err)
 	}
 	defaultBranch := strings.TrimPrefix(project.Config.WorktreeBaseBranch(), "origin/")
 
@@ -134,25 +142,60 @@ func (s *Service) CheckOrchestratorDeletion(ctx context.Context, id domain.Sessi
 		}
 		check.Pending = append(check.Pending, s.pendingWork(ctx, rec, prs[i], unread[i], merged)...)
 	}
+	if s.branches != nil {
+		if plan, err = s.branches.PlanDiscard(ctx, orchestrator, workers, merged); err != nil {
+			return DeletionCheck{}, plan, toAPIError(err)
+		}
+		check.Pending = addUnmergedBranches(check.Pending, family, plan.Unmerged)
+	}
 	for _, task := range queued {
 		check.Pending = append(check.Pending, DeletionItem{
 			Key: fmt.Sprintf("%s:%d", PendingQueued, task.ID), Cause: PendingQueued, Name: task.Label,
 		})
 	}
-	return check, nil
+	return check, plan, nil
+}
+
+// addUnmergedBranches lists every branch the deletion would take unmerged work
+// from, one row each: a row already there takes the commits it did not name
+// into its key.
+func addUnmergedBranches(items []DeletionItem, family []domain.SessionRecord, branches []domain.UnmergedBranch) []DeletionItem {
+	for _, branch := range branches {
+		detail := branch.Branch
+		if branch.Repo != "" {
+			detail = branch.Repo + "/" + detail
+		}
+		i := slices.IndexFunc(items, func(item DeletionItem) bool { return item.Cause == PendingUnmerged && item.Detail == detail })
+		if i >= 0 {
+			if !strings.Contains(items[i].Key, branch.HeadSHA) {
+				items[i].Key += "," + branch.HeadSHA
+			}
+			continue
+		}
+		var owner domain.SessionRecord
+		if j := slices.IndexFunc(family, func(rec domain.SessionRecord) bool { return rec.ID == branch.SessionID }); j >= 0 {
+			owner = family[j]
+		}
+		items = append(items, deletionItem(owner, PendingUnmerged, detail, branch.HeadSHA))
+	}
+	return items
+}
+
+func deletionItem(rec domain.SessionRecord, cause, detail, version string) DeletionItem {
+	name := rec.DisplayName
+	if name == "" {
+		name = string(rec.ID)
+	}
+	return DeletionItem{
+		Key:   strings.Join([]string{cause, string(rec.ID), detail, version}, ":"),
+		Cause: cause, SessionID: rec.ID, Name: name, Detail: detail,
+	}
 }
 
 func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, prs []domain.PullRequest, unchecked bool, merged []string) []DeletionItem {
 	var items []DeletionItem
 	add := func(cause, detail, version string) {
-		name := rec.DisplayName
-		if name == "" {
-			name = string(rec.ID)
-		}
-		items = append(items, DeletionItem{
-			Key:   strings.Join([]string{cause, string(rec.ID), detail, version}, ":"),
-			Cause: cause, SessionID: rec.ID, Name: name, Detail: detail,
-		})
+		items = append(items, deletionItem(rec, cause, detail, version))
 	}
 	if !rec.IsTerminated {
 		switch current, err := s.toSession(ctx, rec); {
@@ -231,6 +274,8 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err != nil {
 		return err
 	}
+	// The branches as the last confirmation read them: the only ones deleted.
+	var branches domain.BranchDiscardPlan
 	confirm := func(ctx context.Context) error {
 		var queued []QueuedTask
 		if opts.Queued != nil {
@@ -238,10 +283,11 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 				return toAPIError(err)
 			}
 		}
-		check, err := s.CheckOrchestratorDeletion(ctx, id, queued)
+		check, plan, err := s.checkDeletion(ctx, id, queued)
 		if err != nil {
 			return err
 		}
+		branches = plan
 		if uncovered(check, opts.Acknowledged) {
 			return errOrchestratorWorkChanged
 		}
@@ -278,7 +324,7 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
-	if err := s.discardBranches(ctx, orchestrator, workers, opts); err != nil {
+	if err := s.discardBranches(ctx, orchestrator, workers, branches, opts); err != nil {
 		return err
 	}
 	for _, worker := range workers {
@@ -301,13 +347,9 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 // discardBranches deletes their branches while the records that prove they are
 // theirs still exist, so that a repeated call finds them again. Their folders
 // go first: git keeps a branch a folder has checked out.
-func (s *Service) discardBranches(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, opts DeleteOrchestratorOptions) error {
-	if s.branches == nil {
+func (s *Service) discardBranches(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, plan domain.BranchDiscardPlan, opts DeleteOrchestratorOptions) error {
+	if plan.Run == nil {
 		return nil
-	}
-	discard, err := s.branches.PlanDiscard(ctx, orchestrator, workers)
-	if err != nil {
-		return toAPIError(err)
 	}
 	for _, rec := range append(slices.Clone(workers), orchestrator) {
 		if err := s.releaseSession(ctx, rec.ID, opts); err != nil {
@@ -320,7 +362,7 @@ func (s *Service) discardBranches(ctx context.Context, orchestrator domain.Sessi
 			}
 		}
 	}
-	if kept := discard(ctx); opts.BranchesKept != nil {
+	if kept := plan.Run(ctx); opts.BranchesKept != nil {
 		opts.BranchesKept(kept)
 	}
 	return nil

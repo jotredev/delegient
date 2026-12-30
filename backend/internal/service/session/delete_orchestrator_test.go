@@ -434,14 +434,15 @@ type branchRecorder struct {
 	runs      int
 	cleanedAt int // folders released when the branches were deleted
 	kept      []domain.KeptBranch
+	unmerged  []domain.UnmergedBranch
 }
 
-func (b *branchRecorder) PlanDiscard(_ context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord) (func(context.Context) []domain.KeptBranch, error) {
+func (b *branchRecorder) PlanDiscard(_ context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, _ []string) (domain.BranchDiscardPlan, error) {
 	b.planned = []domain.SessionID{orchestrator.ID}
 	for _, worker := range workers {
 		b.planned = append(b.planned, worker.ID)
 	}
-	return func(ctx context.Context) []domain.KeptBranch {
+	return domain.BranchDiscardPlan{Unmerged: b.unmerged, Run: func(ctx context.Context) []domain.KeptBranch {
 		b.runs++
 		b.cleanedAt = len(b.f.commander.cleaned)
 		for _, id := range b.planned {
@@ -450,7 +451,7 @@ func (b *branchRecorder) PlanDiscard(_ context.Context, orchestrator domain.Sess
 			}
 		}
 		return b.kept
-	}, nil
+	}}, nil
 }
 
 func withBranches(f *deletionFixture) *branchRecorder {
@@ -476,7 +477,7 @@ func TestDeleteOrchestratorDeletesBranchesOnlyOnceConfirmed(t *testing.T) {
 	if err := f.svc.DeleteOrchestrator(context.Background(), orch, DeleteOrchestratorOptions{}); err == nil {
 		t.Fatal("unconfirmed work was deleted")
 	}
-	if branches.planned != nil || branches.runs != 0 {
+	if branches.runs != 0 {
 		t.Fatalf("branches were touched without confirmation: %+v", branches)
 	}
 
@@ -499,5 +500,41 @@ func TestDeleteOrchestratorDeletesBranchesOnlyOnceConfirmed(t *testing.T) {
 	}
 	if _, found, _ := f.store.GetSession(context.Background(), orch); found {
 		t.Fatal("the orchestrator is still there")
+	}
+}
+
+func TestCheckOrchestratorDeletionListsTheBranchesTheDeletionWouldTake(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	branches := withBranches(&f)
+	orch := f.orchestrator(t)
+	worker := f.worker(t, "Part", orch, domain.ActivityIdle)
+	// The worker's open branch is already listed; origin's copy of it differs.
+	f.commander.work[worker] = ahead("feat/open", "aaa")
+	branches.unmerged = []domain.UnmergedBranch{
+		{Branch: "feat/open", HeadSHA: "aaa", SessionID: worker},
+		{Branch: "feat/open", HeadSHA: "bbb", SessionID: worker},
+		{Branch: "feat/issue", HeadSHA: "ccc", SessionID: orch},
+	}
+
+	check, err := f.svc.CheckOrchestratorDeletion(context.Background(), orch, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, item := range check.Pending {
+		keys = append(keys, item.Key)
+	}
+	want := []string{
+		fmt.Sprintf("unmerged:%s:feat/open:aaa,bbb", worker),
+		fmt.Sprintf("unmerged:%s:feat/issue:ccc", orch),
+	}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("keys = %v, want %v", keys, want)
+	}
+
+	// A branch that was not on the list asks again.
+	err = f.svc.DeleteOrchestrator(context.Background(), orch, DeleteOrchestratorOptions{Acknowledged: keys[:1]})
+	if !errors.Is(err, errOrchestratorWorkChanged) || branches.runs != 0 {
+		t.Fatalf("err = %v, runs = %d", err, branches.runs)
 	}
 }

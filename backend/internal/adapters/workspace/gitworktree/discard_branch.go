@@ -3,6 +3,7 @@ package gitworktree
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -42,6 +43,18 @@ func (w *Workspace) ContainsCommit(ctx context.Context, repo, commit, of string)
 		}
 	}
 	return w.isAncestor(ctx, repo, commit, of)
+}
+
+// CommitIntegrated implements ports.DiscardBranchWorkspace.
+func (w *Workspace) CommitIntegrated(ctx context.Context, repo, commit, defaultBranch string, merged []string) (bool, error) {
+	if slices.Contains(merged, commit) {
+		return true, nil
+	}
+	if ok, err := w.refExists(ctx, repo, commit+"^{commit}"); err != nil || !ok {
+		return false, err
+	}
+	count, err := w.unintegrated(ctx, repo, commit, defaultBranch, merged)
+	return err == nil && count == 0, err
 }
 
 // CheckedOutAt implements ports.DiscardBranchWorkspace.

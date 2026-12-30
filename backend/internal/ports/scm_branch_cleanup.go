@@ -56,6 +56,9 @@ type DiscardBranchWorkspace interface {
 	// ContainsCommit reports whether commit is of or one of its ancestors. A
 	// commit this clone does not have is contained in nothing.
 	ContainsCommit(ctx context.Context, repo, commit, of string) (bool, error)
+	// CommitIntegrated reports whether the default branch already has all of
+	// commit, counting merged, the last commits of merged pull requests.
+	CommitIntegrated(ctx context.Context, repo, commit, defaultBranch string, merged []string) (bool, error)
 	// CheckedOutAt is the folder that has branch checked out, "" for none.
 	CheckedOutAt(ctx context.Context, repo, branch string) (string, error)
 	// DeleteBranchAt deletes the local branch only while it is still at tip.

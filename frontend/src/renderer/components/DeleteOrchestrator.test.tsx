@@ -95,6 +95,7 @@ test("with nothing pending, asks once with the name, the workers and the histori
 	const dialog = await openDialog();
 	expect(dialog).toHaveAccessibleName("Delete “Planner”?");
 	expect(dialog).toHaveTextContent("2 workers");
+	expect(dialog).toHaveTextContent("copies of the code and branches");
 	expect(dialog).toHaveTextContent("Claude Code histories");
 	expect(dialog).not.toHaveTextContent("Work will be lost");
 	expect(confirmButton()).toHaveTextContent("Delete");

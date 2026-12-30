@@ -34,6 +34,12 @@ func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, de
 	}
 	out.HeadSHA = head
 
+	out.Unintegrated, err = w.unintegrated(ctx, repo, head, defaultBranch, merged)
+	return out, err
+}
+
+// unintegrated counts the commits of head missing from the default branch.
+func (w *Workspace) unintegrated(ctx context.Context, repo, head, defaultBranch string, merged []string) (int, error) {
 	name := strings.TrimPrefix(strings.TrimSpace(defaultBranch), "origin/")
 	candidates := []string{"refs/remotes/origin/" + name, "refs/heads/" + name}
 	if name == "" {
@@ -43,14 +49,14 @@ func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, de
 	for _, ref := range candidates {
 		sha, err := w.refSHA(ctx, repo, ref)
 		if err != nil {
-			return out, err
+			return 0, err
 		}
 		if sha != "" {
 			args = append(args, "^"+sha)
 		}
 	}
 	if len(args) == 5 {
-		return out, fmt.Errorf("gitworktree: default branch of %q not found", repo)
+		return 0, fmt.Errorf("gitworktree: default branch of %q not found", repo)
 	}
 	for _, sha := range merged {
 		// rev-list rejects a commit this clone does not have: leave it out.
@@ -60,10 +66,9 @@ func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, de
 	}
 	count, err := w.run(ctx, w.binary, args...)
 	if err != nil {
-		return out, fmt.Errorf("gitworktree: count unintegrated commits: %w", err)
+		return 0, fmt.Errorf("gitworktree: count unintegrated commits: %w", err)
 	}
-	out.Unintegrated, err = strconv.Atoi(strings.TrimSpace(string(count)))
-	return out, err
+	return strconv.Atoi(strings.TrimSpace(string(count)))
 }
 
 // refSHA is the commit a full ref name points at, empty when it does not exist.
