@@ -576,3 +576,30 @@ describe("reviewer card after a failed pass", () => {
 		expect(container.querySelector("[data-workflow-next]")).toBeNull();
 	});
 });
+
+describe("card times", () => {
+	const MINUTE = 60_000;
+	const time = (container: HTMLElement) => container.querySelector("[data-workflow-status]")?.nextElementSibling;
+	const ago = (ms: number) => new Date(base.now - ms).toISOString();
+
+	it.each([
+		["the first minute", 0, "1m"],
+		["the end of the first minute", MINUTE - 1, "1m"],
+		["minutes", 59 * MINUTE, "59m"],
+		["hours", 23 * 60 * MINUTE, "23h"],
+		["days", 28 * 24 * 60 * MINUTE, "28d"],
+	])("the issue card shows the short time for %s", (_, elapsed, expected) => {
+		const { container } = renderNode(IssueNode, { ...mid(), startedAt: ago(elapsed) }, mapId.issue);
+		expect(time(container)?.textContent).toBe(expected);
+	});
+
+	it.each([
+		[0, "just now"],
+		[14 * 60 * MINUTE, "14h ago"],
+	])("the worker card keeps the long time after %d ms", (elapsed, expected) => {
+		const plan = mid();
+		const nodes = plan.nodes.map((node) => (node.id === "node-43" ? { ...node, stateSince: ago(elapsed) } : node));
+		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-43"));
+		expect(time(container)?.textContent).toBe(expected);
+	});
+});

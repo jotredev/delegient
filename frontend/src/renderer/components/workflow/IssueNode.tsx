@@ -1,7 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
-import { formatTimeCompact } from "../../lib/format-time";
+import { formatTimeTerse } from "../../lib/format-time";
 import { resolveAgentLine } from "../../lib/workflow-agent";
 import { issuePillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
@@ -16,6 +16,9 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
 	const view = issuePillView(plan);
+	// The top row only has room for the terse time; its untranslated «now» reads «1m» here.
+	const terse = plan.startedAt ? formatTimeTerse(plan.startedAt, now) : null;
+	const elapsed = terse === "now" ? "1m" : terse;
 	return (
 		<WorkflowNodeShell
 			action={
@@ -52,7 +55,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
 					<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-						{plan.startedAt ? formatTimeCompact(plan.startedAt, { now }) : null}
+						{elapsed}
 					</span>
 				</>
 			}
