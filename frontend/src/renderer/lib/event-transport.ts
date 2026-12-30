@@ -412,6 +412,9 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					}
 					if (workspaceInvalidationPending) {
 						invalidate(workspaceQueryKey);
+						// A session no list carries (a planning chat) is read on its own
+						// and has to follow the same changes.
+						invalidate(["session"]);
 						invalidate(sessionUsageQueryRoot);
 						workspaceInvalidationPending = false;
 						lastWorkspaceRefreshAt = Date.now();
