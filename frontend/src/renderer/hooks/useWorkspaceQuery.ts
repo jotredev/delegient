@@ -477,6 +477,35 @@ export const workspaceRefetchInterval = (query: Query<WorkspaceSummary[]>) =>
 	workspaceStatusesChecking(query.state.data) ? 300 : 15_000;
 
 /**
+ * A read of its own for an orchestrator just opened: its list may have fallen
+ * behind, so only an answer asked for after opening can say it has no workers.
+ * It sits under the workspace key, so whatever refreshes the list refreshes it.
+ */
+export function useOpenedOrchestratorWorkers(orchestratorId: string) {
+	const select = useCallback(
+		(workspaces: WorkspaceSummary[]) => {
+			const created = workspaces
+				.flatMap((workspace) => workspace.sessions)
+				.filter((session) => session.orchestratorSessionId === orchestratorId && !isOrchestratorSession(session));
+			return {
+				any: created.length > 0,
+				liveIds: created.filter((session) => session.isTerminated !== true).map((session) => session.id),
+			};
+		},
+		[orchestratorId],
+	);
+	return useQuery({
+		...workspaceQueryOptions,
+		queryKey: [...workspaceQueryKey, "opened-orchestrator", orchestratorId],
+		staleTime: 0,
+		// Gone on closing, so the next opening cannot read this answer.
+		gcTime: 0,
+		refetchOnMount: true,
+		select,
+	});
+}
+
+/**
  * Drives the workspace poll from one place. Mounted once by the shell; it never
  * re-renders its host (notifyOnChangeProps: []), it only keeps the timer.
  */

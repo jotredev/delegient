@@ -97,7 +97,7 @@ import { hasTrustedApiBaseUrl } from "../lib/api-client";
 import { useCommandPaletteEnabled } from "../hooks/useCommandPaletteEnabled";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { canResumeAgent, resumeAgentOnOpen } from "../hooks/useCanResumeAgent";
-import { cloudSessionsQueryKey, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
+import { cloudSessionsQueryKey, useOpenedOrchestratorWorkers, workspaceQueryKey, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { useCloudOffering } from "../hooks/useCloudOffering";
 import { useUnreadCommentThreads } from "../hooks/useCommentThreads";
 import { conversationQueryKey, conversationQueryOptions, refreshLocalConversationOnce, refreshRemoteConversationOnce } from "../hooks/useConversation";
@@ -2781,13 +2781,50 @@ function OrchestratorSessions({
 						</div>
 					) : null}
 				</div>
-			) : expanded ? (
-				// Where the workers would be, level with their titles. Text only.
-				<p className="m-0 truncate py-1.5 pl-12 pr-2.5 text-xs text-passive" data-orchestrator-no-workers="">
-					{hasListedWorkers || rememberedWorkers ? t("sidebar.noWorkersRunning") : t("sidebar.noWorkersYet")}
-				</p>
+			) : null}
+			{expanded ? (
+				<OpenedOrchestratorStatus
+					hadWorkers={hasListedWorkers || rememberedWorkers}
+					orchestratorId={orchestrator.id}
+					workers={workers}
+				/>
 			) : null}
 		</div>
+	);
+}
+
+/**
+ * Asks the daemon again when an orchestrator is opened. A worker the list is
+ * missing brings the list up to date; "no workers" shows only once the daemon
+ * has answered that way, never while asking or after a failed read.
+ */
+function OpenedOrchestratorStatus({
+	orchestratorId,
+	workers,
+	hadWorkers,
+}: {
+	orchestratorId: string;
+	workers: WorkspaceSession[];
+	hadWorkers: boolean;
+}) {
+	const { t } = useTranslation();
+	const queryClient = useQueryClient();
+	const { data, isSuccess, isFetchedAfterMount } = useOpenedOrchestratorWorkers(orchestratorId);
+	useEffect(() => {
+		if (!data) return;
+		if (data.any) useSidebarOrderStore.getState().noteOrchestratorWorkers(orchestratorId);
+		if (data.liveIds.some((id) => !workers.some((worker) => worker.id === id))) {
+			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey, exact: true });
+		}
+		// Only a new answer is compared: the list changing by itself is not behind.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [data]);
+	if (workers.length > 0 || !isSuccess || !isFetchedAfterMount || data.liveIds.length > 0) return null;
+	// Where the workers would be, level with their titles. Text only.
+	return (
+		<p className="m-0 truncate py-1.5 pl-12 pr-2.5 text-xs text-passive" data-orchestrator-no-workers="">
+			{hadWorkers || data.any ? t("sidebar.noWorkersRunning") : t("sidebar.noWorkersYet")}
+		</p>
 	);
 }
 

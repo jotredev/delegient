@@ -11,6 +11,9 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 const h = vi.hoisted(() => ({
 	sessions: [] as Array<Record<string, unknown>>,
 	activeProjectId: undefined as string | undefined,
+	failSessions: false,
+	/** Holds every later sessions read until released. */
+	held: undefined as Promise<void> | undefined,
 }));
 
 vi.mock("../lib/api-client", async (importOriginal) => ({
@@ -24,7 +27,11 @@ vi.mock("../lib/api-client", async (importOriginal) => ({
 			if (path === "/api/v1/projects") {
 				return { data: { projects: ["alpha", "beta"].map((id) => ({ id, name: id, path: `/${id}`, kind: "single_repo" })) } };
 			}
-			if (path === "/api/v1/sessions") return { data: { sessions: [...h.sessions] } };
+			if (path === "/api/v1/sessions") {
+				await h.held;
+				if (h.failSessions) return { error: { code: "INTERNAL", message: "boom" } };
+				return { data: { sessions: [...h.sessions] } };
+			}
 			return { data: undefined };
 		}),
 		POST: vi.fn(async () => ({ data: {} })),
@@ -142,6 +149,8 @@ beforeEach(() => {
 	useSidebarOrderStore.setState({ expandedOrchestratorIds: [], orchestratorIdsWithWorkers: [] });
 	h.sessions = [record("alpha-1", "orchestrator", { displayName: "lead" })];
 	h.activeProjectId = undefined;
+	h.failSessions = false;
+	h.held = undefined;
 	EventSourceStub.instances = [];
 	vi.stubGlobal("EventSource", EventSourceStub);
 });
@@ -160,7 +169,7 @@ describe("orchestrator chevron", () => {
 		await openLead();
 
 		expect(await chevron()).toHaveAttribute("aria-expanded", "true");
-		const line = screen.getByText("No workers yet");
+		const line = await screen.findByText("No workers yet");
 		expect(line.closest("button, a")).toBeNull();
 	});
 
@@ -173,7 +182,7 @@ describe("orchestrator chevron", () => {
 		expect(button).toHaveFocus();
 
 		await user.keyboard("{Enter}");
-		expect(screen.getByText("No workers yet")).toBeInTheDocument();
+		expect(await screen.findByText("No workers yet")).toBeInTheDocument();
 		await user.keyboard(" ");
 		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
 	});
@@ -231,6 +240,50 @@ describe("orchestrator chevron", () => {
 
 		await openLead();
 
-		expect(screen.getByText("No worker is working")).toBeInTheDocument();
+		expect(await screen.findByText("No worker is working")).toBeInTheDocument();
+	});
+
+	it("shows a worker born while the orchestrator was closed", async () => {
+		start();
+		await chevron();
+
+		born("first", "alpha-1");
+		await openLead();
+
+		expect(await workerRow("first")).toBeInTheDocument();
+		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
+	});
+
+	it("asks again when opened, so a list that fell behind never reads as empty", async () => {
+		start();
+		await chevron();
+		// A worker the daemon has and no event announced.
+		h.sessions.push(record("missed", "worker", { orchestratorSessionId: "alpha-1" }));
+		let release = () => {};
+		h.held = new Promise<void>((resolve) => (release = resolve));
+
+		await openLead();
+		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
+		expect(screen.queryByText("No worker is working")).not.toBeInTheDocument();
+		release();
+
+		expect(await workerRow("missed")).toBeInTheDocument();
+		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
+	});
+
+	it("says nothing about workers when the daemon cannot be asked", async () => {
+		start();
+		await chevron();
+		h.failSessions = true;
+
+		await openLead();
+		await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
+		expect(screen.queryByText("No worker is working")).not.toBeInTheDocument();
+
+		// The next event finds the daemon back and settles it.
+		h.failSessions = false;
+		emit("session_updated", { projectId: "alpha", payload: { deletedSessionId: "gone" } });
+		expect(await screen.findByText("No workers yet")).toBeInTheDocument();
 	});
 });
