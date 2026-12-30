@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import type { components } from "../../../api/schema";
 import { workspaceQueryKey } from "../../hooks/useWorkspaceQuery";
 import { apiClient, apiErrorCode, apiErrorMessage } from "../../lib/api-client";
@@ -57,7 +58,7 @@ export function useLaunchIdeas(projectId: string) {
 				const code = apiErrorCode(error);
 				// A start still under way must be asked about with the same id.
 				if (code && code !== "CLIENT_REQUEST_INCOMPLETE") request.current = undefined;
-				throw error ?? new Error("empty response");
+				throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
 			}
 			request.current = undefined;
 			return data.sessionId;
@@ -78,7 +79,7 @@ export function usePlanningIssues(projectId: string) {
 				params: { path: { projectId } },
 				body,
 			});
-			if (error || !data) throw error ?? new Error("empty response");
+			if (error || !data) throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
 			return data;
 		},
 		onSettled: (_data, _error, body) => (body.preview ? undefined : client.invalidateQueries({ queryKey: planningQueryRoot })),
@@ -93,7 +94,7 @@ export function useIssueCheck(projectId: string, enabled: boolean) {
 			const { data, error } = await apiClient.GET("/api/v1/projects/{projectId}/planning/ideas", {
 				params: { path: { projectId } },
 			});
-			if (error || !data) throw error ?? new Error("empty response");
+			if (error || !data) throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
 			return data.ideas;
 		},
 		enabled,
