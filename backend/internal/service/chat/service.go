@@ -100,6 +100,8 @@ type Service struct {
 	// moving to, until its wake succeeds or fails.
 	versionSwitchMu sync.Mutex
 	versionSwitches map[domain.SessionID]string
+	// controllerStarted hears of every session whose controller just went live.
+	controllerStarted func(domain.SessionID)
 	// versionSwitchObserver hears how each such move ended.
 	versionSwitchObserver func(id domain.SessionID, version, result string)
 	viewMu                sync.Mutex
@@ -1493,7 +1495,11 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	s.startConfigs[owner] = cloneStartConfig(cfg)
 	delete(s.awakeInterrupted, owner)
 	controller.start()
+	announce := s.controllerStarted
 	s.mu.Unlock()
+	if announce != nil && owner.Kind == domain.ConversationOwnerSession {
+		announce(cfg.SessionID)
+	}
 
 	// Drop the registry entry when the provider stream ends, so a later command
 	// reports ErrNoController instead of writing into a dead controller.

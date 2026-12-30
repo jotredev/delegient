@@ -105,9 +105,12 @@ func (s *Service) AnswerQuestion(ctx context.Context, ideaID, questionID, answer
 		return IdeaDetailView{}, apiError(err)
 	}
 	// The answer is saved either way; a failed delivery is retried when the
-	// daemon starts and when the question is answered again.
-	if err := s.deliver(context.WithoutCancel(ctx), question); err != nil {
-		s.log.Warn("planning: deliver answer", "idea", ideaID, "question", questionID, "error", err)
+	// chat's agent starts again, when the daemon starts and when the question
+	// is answered again.
+	if question.NeedsDelivery && question.DeliveredAt == nil {
+		if err := s.deliver(context.WithoutCancel(ctx), idea.ChatSessionID, true); err != nil {
+			s.log.Warn("planning: deliver answer", "idea", ideaID, "question", questionID, "error", err)
+		}
 	}
 	return s.Idea(ctx, ideaID)
 }
@@ -119,48 +122,74 @@ func (s *Service) DeliverPendingAnswers(ctx context.Context) {
 		s.log.Warn("planning: list undelivered answers", "error", err)
 		return
 	}
+	tried := map[domain.SessionID]bool{}
 	for _, question := range pending {
-		if err := s.deliver(ctx, question); err != nil {
+		idea, err := s.store.GetPlanningIdea(ctx, question.IdeaID)
+		if err != nil {
+			s.log.Warn("planning: deliver answer", "question", question.ID, "error", err)
+			continue
+		}
+		if idea.ChatSessionID == "" || tried[idea.ChatSessionID] {
+			continue
+		}
+		tried[idea.ChatSessionID] = true
+		if err := s.deliver(ctx, idea.ChatSessionID, true); err != nil {
 			s.log.Warn("planning: deliver answer", "question", question.ID, "error", err)
 		}
 	}
 }
 
-func (s *Service) deliver(ctx context.Context, question domain.PlanningQuestion) error {
+// ChatAgentStarted sends a chat the answers that waited for its agent.
+func (s *Service) ChatAgentStarted(ctx context.Context, chat domain.SessionID) {
+	// Never starts an agent: one that dies on arrival would be started forever.
+	if err := s.deliver(ctx, chat, false); err != nil {
+		s.log.Warn("planning: deliver answer", "chat", chat, "error", err)
+	}
+}
+
+// deliver sends a chat the answers it is still owed, in the order they were
+// given, and stops at the first that fails so none overtakes it. With start it
+// reopens a closed chat or a stopped agent; without it the answers wait.
+func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bool) error {
+	if s.messenger == nil {
+		return nil
+	}
 	s.deliverMu.Lock()
 	defer s.deliverMu.Unlock()
-	question, err := s.store.GetPlanningQuestion(ctx, question.IdeaID, question.ID)
-	if errors.Is(err, domain.ErrPlanningQuestionNotFound) {
-		return nil
-	}
+	pending, err := s.store.ListUndeliveredPlanningAnswers(ctx)
 	if err != nil {
 		return err
 	}
-	if !question.NeedsDelivery || question.DeliveredAt != nil {
-		return nil
-	}
-	idea, err := s.store.GetPlanningIdea(ctx, question.IdeaID)
-	if err != nil {
-		return err
-	}
-	if idea.ChatSessionID == "" || s.messenger == nil {
-		return nil
-	}
-	chat, ok, err := s.store.GetSession(ctx, idea.ChatSessionID)
-	if err != nil || !ok {
-		return err
-	}
-	if chat.IsTerminated {
-		if _, err := s.sessions.Restore(ctx, chat.ID); err != nil {
-			return fmt.Errorf("reopen chat %s: %w", chat.ID, err)
+	for _, question := range pending {
+		idea, err := s.store.GetPlanningIdea(ctx, question.IdeaID)
+		if err != nil {
+			return err
+		}
+		if idea.ChatSessionID != chatID {
+			continue
+		}
+		chat, ok, err := s.store.GetSession(ctx, chatID)
+		if err != nil || !ok {
+			return err
+		}
+		if chat.IsTerminated {
+			if !start {
+				return nil
+			}
+			if _, err := s.sessions.Restore(ctx, chat.ID); err != nil {
+				return fmt.Errorf("reopen chat %s: %w", chat.ID, err)
+			}
+		}
+		quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
+		// The message ID makes the chat keep one copy however often this runs.
+		if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID, start); err != nil {
+			return fmt.Errorf("send to chat %s: %w", chat.ID, err)
+		}
+		if err := s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now()); err != nil {
+			return err
 		}
 	}
-	quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
-	// The message ID makes the chat keep one copy however often this runs.
-	if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID); err != nil {
-		return fmt.Errorf("send to chat %s: %w", chat.ID, err)
-	}
-	return s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now())
+	return nil
 }
 
 // DeleteQuestion removes a question that no longer needs deciding.
@@ -185,12 +214,12 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 	return s.Idea(ctx, ideaID)
 }
 
-// sendToChat sends the person's words to a planning chat, starting its agent
-// first when the chat stayed open without one, as after a daemon restart. The
-// message ID keeps one copy of a repeated send.
-func (s *Service) sendToChat(ctx context.Context, id domain.SessionID, message, clientMessageID string) error {
+// sendToChat sends the person's words to a planning chat. With start it starts
+// the agent first when the chat stayed open without one, as after a daemon
+// restart. The message ID keeps one copy of a repeated send.
+func (s *Service) sendToChat(ctx context.Context, id domain.SessionID, message, clientMessageID string, start bool) error {
 	err := s.messenger.SendAsPerson(ctx, id, message, clientMessageID)
-	if !errors.Is(err, chatsvc.ErrNoController) {
+	if !start || !errors.Is(err, chatsvc.ErrNoController) {
 		return err
 	}
 	if _, err := s.sessions.ResumeAgent(ctx, id); err != nil {

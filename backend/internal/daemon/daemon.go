@@ -1435,6 +1435,13 @@ func Run(buildVersion string) (retErr error) {
 	planningSvc.SetPlans(workflowSvc)
 	planningSvc.SetCards(chatSvc)
 	chatSvc.SetPlanningAnswers(planningSvc)
+	chatSvc.SetControllerStartedObserver(func(id domain.SessionID) {
+		// Off the start path: delivering sends to the chat that is starting.
+		go func() {
+			defer sentryobs.RecoverBackground()
+			planningSvc.ChatAgentStarted(ctx, id)
+		}()
+	})
 	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher)
 	defer func() { stop(); <-planningSweepDone }()

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -34,6 +35,7 @@ type fakeAgents struct {
 	resumeErr error
 	// startsOnResume leaves the agent running even though resume reported resumeErr.
 	startsOnResume bool
+	order          []string
 }
 
 func (f *fakeAgents) Spawn(context.Context, ports.SpawnConfig) (domain.Session, int, int, error) {
@@ -71,6 +73,7 @@ func (f *fakeAgents) SendAsPerson(_ context.Context, _ domain.SessionID, message
 		return fmt.Errorf("send: %w", chatsvc.ErrNoController)
 	}
 	f.sends++
+	f.order = append(f.order, id)
 	f.sent[id] = message
 	return nil
 }
@@ -380,6 +383,45 @@ func TestTwoDeliveriesAtOnceSendTheAnswerOnce(t *testing.T) {
 	wg.Wait()
 	if len(f.agents.resumed) != 1 || f.agents.sends != 1 {
 		t.Fatalf("resumed %v, sends %d", f.agents.resumed, f.agents.sends)
+	}
+}
+
+func TestHeldAnswersArriveInOrderOnceTheChatHasAnAgentAgain(t *testing.T) {
+	f, idea, first := stoppedChat(t)
+	ctx := context.Background()
+	f.now = f.now.Add(time.Minute)
+	asked, err := f.svc.AddQuestion(ctx, idea, "Which format?", nil, planning.Actor{Session: f.chat})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := asked.Questions[1].ID
+	f.agents.resumeErr = apierr.Conflict("SESSION_OPEN_ELSEWHERE", "open elsewhere", nil)
+	for _, answer := range []struct{ question, text string }{{second, "PDF"}, {first, "Phones"}} {
+		f.now = f.now.Add(time.Minute)
+		if _, err := f.svc.AnswerQuestion(ctx, idea, answer.question, answer.text, planning.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A signal for another chat, or one that finds no agent, delivers nothing
+	// and never starts one.
+	resumed := len(f.agents.resumed)
+	f.svc.ChatAgentStarted(ctx, "p-other")
+	f.svc.ChatAgentStarted(ctx, f.chat)
+	if f.agents.sends != 0 || len(f.agents.resumed) != resumed {
+		t.Fatalf("sends %d, resumed %v", f.agents.sends, f.agents.resumed)
+	}
+
+	// The person resumes the agent from the chat.
+	f.agents.stopped = false
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { f.svc.ChatAgentStarted(ctx, f.chat) })
+	}
+	wg.Wait()
+	want := []string{"planning-answer-" + second, "planning-answer-" + first}
+	if !slices.Equal(f.agents.order, want) {
+		t.Fatalf("delivered %v, want %v", f.agents.order, want)
 	}
 }
 
