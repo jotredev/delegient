@@ -370,8 +370,11 @@ func (t *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, titl
 		return domain.Issue{}, err
 	}
 	var raw ghIssue
-	if err := json.Unmarshal(resp, &raw); err != nil || raw.Number <= 0 {
-		return domain.Issue{}, fmt.Errorf("github tracker: unreadable created issue: %v", err)
+	if err := json.Unmarshal(resp, &raw); err != nil {
+		return domain.Issue{}, fmt.Errorf("github tracker: unreadable created issue: %w", err)
+	}
+	if raw.Number <= 0 {
+		return domain.Issue{}, fmt.Errorf("github tracker: the created issue has no number")
 	}
 	return issueFromGH(owner, name, raw), nil
 }

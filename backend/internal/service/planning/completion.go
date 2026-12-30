@@ -361,7 +361,8 @@ func readLedger(path string) (launchLedger, error) {
 	if err != nil {
 		return ledger, err
 	}
-	return ledger, json.Unmarshal(raw, &ledger)
+	err = json.Unmarshal(raw, &ledger)
+	return ledger, err
 }
 
 func writeLedger(path string, ledger launchLedger) error {

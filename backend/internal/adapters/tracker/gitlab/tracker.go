@@ -364,8 +364,11 @@ func (t *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, titl
 		return domain.Issue{}, err
 	}
 	var raw glIssue
-	if err := json.Unmarshal(resp, &raw); err != nil || raw.IID <= 0 {
-		return domain.Issue{}, fmt.Errorf("gitlab tracker: unreadable created issue: %v", err)
+	if err := json.Unmarshal(resp, &raw); err != nil {
+		return domain.Issue{}, fmt.Errorf("gitlab tracker: unreadable created issue: %w", err)
+	}
+	if raw.IID <= 0 {
+		return domain.Issue{}, fmt.Errorf("gitlab tracker: the created issue has no number")
 	}
 	issue := issueFromGitLab(projectPath, raw)
 	issue.ID.Host = repo.Host

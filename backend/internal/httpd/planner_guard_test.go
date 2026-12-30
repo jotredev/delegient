@@ -12,7 +12,6 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
-	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
 )
 
 type onePlanner struct{}
@@ -71,6 +70,3 @@ func TestPlanningChatCannotStartClaimMergeOrRegister(t *testing.T) {
 		}
 	}
 }
-
-// unused stands in for a planning service no route here calls.
-type unused struct{ controllers.PlanningService }
