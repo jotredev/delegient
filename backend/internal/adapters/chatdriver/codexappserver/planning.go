@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,11 +18,11 @@ import (
 
 // A planning chat cannot rely on the reviewer's read-only sandbox alone: an
 // `allow` execpolicy rule in the person's or a trusted project's rules runs a
-// command outside the sandbox. So it runs under its own CODEX_HOME, which links
-// everything the person has except their rules, reads a project that has rules
-// as untrusted, and has no network from its shell. What the person has
-// connected (MCP servers, plugins, connectors, hooks, skills, instructions)
-// loads as in any chat.
+// command outside the sandbox. So it runs under its own CODEX_HOME, which has
+// the person's setup without their rules and keeps this chat's own records,
+// reads a project that has rules as untrusted, and has no network from its
+// shell. What the person has connected (MCP servers, plugins, connectors, hooks,
+// skills, instructions) loads as in any chat.
 
 // planningToolTimeoutSec keeps planning_ask open until the person answers.
 const planningToolTimeoutSec = 24 * 60 * 60
@@ -88,8 +89,22 @@ func planningEnv(dataDir, workdir string, env map[string]string) (map[string]str
 	return out, nil
 }
 
-// linkCodexHome links, never copies, the person's Codex home minus its rules:
-// Codex rewrites the login when it refreshes a token.
+// codexState are the records Codex writes as it runs. A planning chat keeps its
+// own, so it writes none into the person's home.
+var codexState = []string{
+	"sessions", "archived_sessions", "shell_snapshots", "thread-writer-locks", "log", "tmp", "cache",
+	"ipc", "app-server-control", "app-server-daemon", "sqlite", "rollout-migrations", "generated_images",
+	"visualizations", "dictation-history", "ambient-suggestions", "models_cache.json", "version.json",
+}
+
+func codexStateEntry(name string) bool {
+	return slices.Contains(codexState, name) || strings.Contains(name, ".sqlite") ||
+		strings.Contains(name, ".jsonl") || strings.HasPrefix(name, ".codex-global-state")
+}
+
+// linkCodexHome gives home the person's Codex setup without their rules. It
+// links, so a refreshed login stays theirs, except config.toml, which is copied
+// so Codex cannot write into it.
 func linkCodexHome(source, home string) error {
 	if err := os.RemoveAll(filepath.Join(home, "rules")); err != nil {
 		return err
@@ -102,8 +117,7 @@ func linkCodexHome(source, home string) error {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		// SQLite keeps its side files next to the database the link points to.
-		if name == "rules" || strings.HasSuffix(name, "-wal") || strings.HasSuffix(name, "-shm") {
+		if name == "rules" || name == "config.toml" || codexStateEntry(name) {
 			continue
 		}
 		link := filepath.Join(home, name)
@@ -122,7 +136,28 @@ func linkCodexHome(source, home string) error {
 			return err
 		}
 	}
-	return nil
+	return copyCodexConfig(source, home)
+}
+
+// copyCodexConfig writes the person's config.toml into home. Codex keys a hook's
+// approval by the path of the file declaring it, so those paths move with it.
+func copyCodexConfig(source, home string) error {
+	target := filepath.Join(home, "config.toml")
+	// Removed first: writing through an old link would edit the person's file.
+	if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	data, err := os.ReadFile(filepath.Join(source, "config.toml"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	config := string(data)
+	for _, name := range []string{"config.toml", "hooks.json"} {
+		config = strings.ReplaceAll(config, filepath.Join(source, name), filepath.Join(home, name))
+	}
+	return os.WriteFile(target, []byte(config), 0o600)
 }
 
 // dirsWithRules returns the folders to distrust when the project has execpolicy
