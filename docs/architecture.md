@@ -1040,6 +1040,9 @@ sweep, which also removes the folders of orchestrators that no longer exist. A
 successor orchestrator takes over its predecessor's folder. The next build
 creates the folder again.
 
+The first `golangci-lint` run into an empty folder is slow, so the lint timeout
+in `backend/.golangci.yml` is 15 minutes.
+
 ## Status derivation
 
 ### Display status precedence
