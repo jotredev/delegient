@@ -78,7 +78,7 @@ const englishLabels: Record<SessionPresentationMessageKey, string> = {
 	"displayStatus.interrupted": "Interrupted",
 	"displayStatus.idle": "Idle",
 	"displayStatus.fixingCiFailures": "Fixing CI failures",
-	"displayStatus.addressingComments": "Addressing comments",
+	"displayStatus.addressingComments": "Fixing comments",
 	"displayStatus.checking": "Checking",
 	"displayStatus.yourReview": "Your review",
 	"displayStatus.reviewing": "Reviewing",

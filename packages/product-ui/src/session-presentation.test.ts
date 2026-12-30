@@ -130,8 +130,10 @@ describe("session presentation", () => {
 	});
 
 	it("has exactly one translation key for every daemon display status", () => {
+		// The one label shorter than the daemon's phrase, so it fits the workflow cards.
+		const shortLabels: Partial<Record<(typeof DISPLAY_STATUSES)[number], string>> = { "Addressing comments": "Fixing comments" };
 		for (const status of DISPLAY_STATUSES) {
-			expect(getDisplayStatusLabel(status)).toBe(status);
+			expect(getDisplayStatusLabel(status)).toBe(shortLabels[status] ?? status);
 			expect(getDisplayStatusLabel(status, (key) => `translated:${key}`)).toMatch(/^translated:displayStatus\./);
 		}
 	});

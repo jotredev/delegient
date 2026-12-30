@@ -65,7 +65,7 @@ beforeEach(() => {
 describe("worker and reviewer cards", () => {
 	it("worker card shows state, number, title, branch and PR chip", () => {
 		renderNode(WorkerNode, mid(), mapId.worker("node-43"));
-		expect(screen.getByText("Addressing comments")).toBeInTheDocument();
+		expect(screen.getByText("Fixing comments")).toBeInTheDocument();
 		expect(screen.getByText("#43")).toBeInTheDocument();
 		expect(screen.getByText("Guardar sesión y refrescar token")).toBeInTheDocument();
 		expect(screen.getByText("orchestrator/sub-43/root")).toBeInTheDocument();
