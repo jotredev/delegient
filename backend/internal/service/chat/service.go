@@ -550,7 +550,7 @@ func (s *Service) Start(ctx context.Context, cfg StartConfig) (*Controller, erro
 func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller, error) {
 	startedAt := s.now()
 	owner := conversationOwner(cfg)
-	if owner.Kind == domain.ConversationOwnerReview {
+	if owner.Kind == domain.ConversationOwnerReview || cfg.Kind == domain.KindPlanner {
 		cfg.ReadOnly = true
 	}
 	if target := cfg.AwakeReconnectTarget; target != nil {
@@ -1247,6 +1247,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	controller := newController(
 		cfg.SessionID, owner, conversation, generation, cfg.Harness, cfg.WorkspacePath, conv, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	controller.orchestrator = cfg.Kind == domain.KindOrchestrator
+	controller.usesProjectFolder = cfg.Kind.UsesProjectFolder()
 	controller.reattached = liveReconnect
 	if owner.Kind != domain.ConversationOwnerReview {
 		controller.artifactDir = s.sessionArtifactDir(ctx, cfg.SessionID)
@@ -3010,6 +3011,9 @@ func (s *Service) SetConfigOption(
 	if err != nil {
 		return nil, err
 	}
+	if record.Kind == domain.KindPlanner && configID == "mode" {
+		return nil, errPlanningChatReadOnly()
+	}
 	controller, release, err := s.workingController(ctx, id)
 	if err != nil {
 		return nil, err
@@ -3240,6 +3244,11 @@ func (s *Service) SetTurnSettings(
 	return s.setTurnSettings(ctx, controller, domain.SessionConversationOwner(id), settings)
 }
 
+// errPlanningChatReadOnly refuses anything that would let a planning chat write.
+func errPlanningChatReadOnly() error {
+	return apierr.Conflict("PLANNING_CHAT_READ_ONLY", "A planning chat is always read-only", nil)
+}
+
 // ErrReviewerPermissionsFixed rejects changes to unattended reviewer approval policy.
 var ErrReviewerPermissionsFixed = errors.New("reviewer approval permissions are fixed")
 
@@ -3259,6 +3268,15 @@ func (s *Service) setTurnSettings(ctx context.Context, controller *Controller, o
 	previous := controller.Settings()
 	if owner.Kind == domain.ConversationOwnerReview && settings.ApprovalMode != previous.ApprovalMode {
 		return domain.ConversationSettings{}, ErrReviewerPermissionsFixed
+	}
+	if owner.Kind == domain.ConversationOwnerSession && settings.ApprovalMode != previous.ApprovalMode {
+		record, found, err := s.sessions.GetSession(ctx, domain.SessionID(owner.ID))
+		if err != nil {
+			return domain.ConversationSettings{}, err
+		}
+		if found && record.Kind == domain.KindPlanner {
+			return domain.ConversationSettings{}, errPlanningChatReadOnly()
+		}
 	}
 	settings.OpenCodeMode = previous.OpenCodeMode
 	// A choice the agent cannot take is refused. Only a change is checked, so a

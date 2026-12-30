@@ -919,7 +919,8 @@ func Run(buildVersion string) (retErr error) {
 	if githubRepos != nil {
 		sessionSvc.SetGitHubRepositoryResolver(githubRepos)
 	}
-	projectSvc := projectsvc.NewWithDeps(projectsvc.Deps{Store: store, Sessions: sessionSvc, DefaultHarness: domain.AgentHarness(cfg.Agent), PreferredAgent: preferredProjectAgent(agentSvc), Telemetry: telemetrySink, Milestones: installMilestones(cfg), Logger: log, GitHubRepos: githubRepos})
+	planningSvc := newPlanning(store, sessionSvc, wiredSessMgr, cfg.DataDir, log)
+	projectSvc := projectsvc.NewWithDeps(projectsvc.Deps{Store: store, Sessions: planningTeardown{Service: sessionSvc, planning: planningSvc}, DefaultHarness: domain.AgentHarness(cfg.Agent), PreferredAgent: preferredProjectAgent(agentSvc), Telemetry: telemetrySink, Milestones: installMilestones(cfg), Logger: log, GitHubRepos: githubRepos})
 	// Neither project creation nor session start saves an uninstalled fallback:
 	// when no launchable agent is found, empty roles stay empty so the next
 	// start fills them once an agent is installed.
@@ -1431,11 +1432,14 @@ func Run(buildVersion string) (retErr error) {
 	workerQueue := newWorkerQueue(store, sessionSvc, log)
 	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, workerQueue, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
+	planningSvc.SetPlans(workflowSvc)
 	stopWorkerQueue := workerQueue.Start(ctx, cdcPipe.Broadcaster)
 	defer stopWorkerQueue()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
 		Workflow:           workflowSvc,
+		Planning:           planningSvc,
+		PlannerSessions:    planningSvc,
 		SpawnQueue:         workerQueue,
 		PowerChanged:       powerChanged(workflowTracker),
 		ToolCalls:          store,
@@ -1697,6 +1701,11 @@ func Run(buildVersion string) (retErr error) {
 				log.Info("resumed workers stopped by the last quit", "count", len(resumed))
 			}
 			workflowTracker.ReleaseHeld(ctx, crashCandidates)
+			// Answers the last run saved but never sent to their planning chats.
+			go func() {
+				defer sentryobs.RecoverBackground()
+				planningSvc.DeliverPendingAnswers(ctx)
+			}()
 			// A restore cut short by shutdown is not a startup measurement.
 			if ctx.Err() == nil {
 				emitStartupSteps(telemetrySink, daemonStartupReconciledEvent, restore, daemonReconcileTotal)

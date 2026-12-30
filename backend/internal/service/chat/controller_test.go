@@ -3277,6 +3277,7 @@ func newHarnessInWorkspace(
 	wrapStore func(*sqlite.Store) chatsvc.Store,
 	agentHarness domain.AgentHarness,
 	workspace string,
+	configure ...func(*chatsvc.StartConfig),
 ) *harness {
 	t.Helper()
 	st := openStore(t)
@@ -3350,12 +3351,16 @@ func newHarnessInWorkspace(
 	})
 
 	h.workspace = workspace
-	ctrl, err := svc.Start(context.Background(), chatsvc.StartConfig{
+	cfg := chatsvc.StartConfig{
 		SessionID:     testSession,
 		ProjectID:     testProject,
 		Harness:       agentHarness,
 		WorkspacePath: workspace,
-	})
+	}
+	for _, apply := range configure {
+		apply(&cfg)
+	}
+	ctrl, err := svc.Start(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}

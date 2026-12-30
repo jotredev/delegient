@@ -7158,5 +7158,12 @@
 	"createProject.cloneSummarySameFolder": "Otro repositorio seleccionado usa el mismo nombre de carpeta",
 	"createProject.cloneSummaryCancelled": "Cancelado antes de empezar",
 	"createProject.cloneSummaryFolder": "Carpeta: {{path}}",
-	"createProject.cloneSummaryClose": "Cerrar"
+	"createProject.cloneSummaryClose": "Cerrar",
+	"planning.common.title": "Planeación",
+	"planning.panel.title": "Ideas",
+	"planning.panel.newChat": "Nuevo chat",
+	"planning.chat.title": "Chat de planeación",
+	"planning.chat.document": "Idea",
+	"planning.launch.createIssues": "Crear issue",
+	"planning.launch.start": "Lanzar al orquestador"
 }

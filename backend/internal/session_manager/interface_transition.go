@@ -200,6 +200,9 @@ func (m *Manager) StartInterfaceTransition(
 	if rec.IsTerminated {
 		return domain.SessionInterfaceTransition{}, ErrTerminated
 	}
+	if rec.Kind == domain.KindPlanner && target != domain.SessionModeChat {
+		return domain.SessionInterfaceTransition{}, fmt.Errorf("%w: a planning chat has no terminal", ErrInterfaceHandoffUnsupported)
+	}
 	source := domain.NormalizeSessionMode(rec.Mode)
 	if target == source {
 		return domain.SessionInterfaceTransition{}, fmt.Errorf("%w: session %s is already in %s mode",

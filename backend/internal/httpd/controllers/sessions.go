@@ -417,6 +417,10 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == "" {
 		in.Kind = domain.KindWorker
 	}
+	if in.Kind == domain.KindPlanner {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "PLANNING_CHAT_NOT_A_SPAWN", "Start a planning chat from the project's planning", nil)
+		return
+	}
 	if in.WhenFull != "" && in.WhenFull != spawnWhenFullQueue {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_WHEN_FULL", "whenFull must be \"queue\" or omitted", nil)
 		return

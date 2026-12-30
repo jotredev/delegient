@@ -253,6 +253,10 @@ func (s *Service) switchProviderAgent(ctx context.Context, id domain.SessionID, 
 		return err
 	} else if !found {
 		return fmt.Errorf("switch %s: %w", id, ports.ErrSessionNotFound)
+	} else if stored.Kind == domain.KindPlanner && request.TargetHarness != domain.HarnessClaudeCode && request.TargetHarness != domain.HarnessCodex {
+		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: "a planning chat runs on Claude Code or Codex, which can run it read-only"}
+	} else if stored.Kind == domain.KindPlanner && request.PermissionMode != "" && ports.NormalizePermissionMode(request.PermissionMode) != ports.PermissionModeDefault {
+		return errPlanningChatReadOnly()
 	} else if domain.NormalizeSessionMode(stored.Mode) == domain.SessionModeTUI && s.terminalSwitcher != nil {
 		// One builder writes the note for both UIs.
 		started := time.Now()

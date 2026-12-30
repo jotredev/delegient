@@ -24,6 +24,7 @@ import (
 // Refusal codes. The desktop shows Message as the disabled button's tooltip.
 const (
 	CodeOrchestrator     = "FORK_ORCHESTRATOR"
+	CodePlanningChat     = "FORK_PLANNING_CHAT"
 	CodeWorkspaceProject = "FORK_WORKSPACE_PROJECT"
 	CodeNotGit           = "FORK_NOT_GIT"
 	CodeSourceTerminated = "FORK_SOURCE_TERMINATED"
@@ -44,6 +45,7 @@ const (
 
 var refusalMessages = map[string]string{
 	CodeOrchestrator:       "Orchestrators can't be forked.",
+	CodePlanningChat:       "Planning chats can't be forked.",
 	CodeWorkspaceProject:   "Forking isn't available for multi-repo projects.",
 	CodeNotGit:             "Forking needs a git repository.",
 	CodeSourceTerminated:   "Restore this session to fork it.",
@@ -521,6 +523,9 @@ func (s *Service) plan(ctx context.Context, sourceID domain.SessionID, turnID st
 	}
 	if !found {
 		return forkPlan{}, ErrSessionNotFound
+	}
+	if rec.Kind == domain.KindPlanner {
+		return forkPlan{}, refuse(CodePlanningChat)
 	}
 	if rec.Kind == domain.KindOrchestrator {
 		return forkPlan{}, refuse(CodeOrchestrator)

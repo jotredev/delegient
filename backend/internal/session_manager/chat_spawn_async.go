@@ -193,7 +193,10 @@ func (m *Manager) completeAsyncChatSpawn(ctx context.Context, in asyncChatSpawn)
 	defer releaseWorkspaceGate()
 	if ws.Path == "" {
 		fetched := BeginSpawnStep(ctx, SpawnStepBranchFetch)
-		baseRefs := m.refreshDefaultBranchesBestEffort(ctx, in.project)
+		var baseRefs map[string]string
+		if !in.cfg.Kind.UsesProjectFolder() {
+			baseRefs = m.refreshDefaultBranchesBestEffort(ctx, in.project)
+		}
 		fetched(nil)
 		m.logAsyncChatSpawnStage(id, "default_branch_refresh", stageStarted)
 		progress.complete(ctx, domain.SessionProvisionStepFetch)
@@ -220,7 +223,7 @@ func (m *Manager) completeAsyncChatSpawn(ctx context.Context, in asyncChatSpawn)
 	m.logAsyncChatSpawnStage(id, "workspace_create", stageStarted)
 	progress.complete(ctx, domain.SessionProvisionStepWorktree)
 	stageStarted = time.Now()
-	if !reusePublishedWorkspace || slices.Contains(plan, domain.SessionProvisionStepSetup) {
+	if !in.cfg.Kind.UsesProjectFolder() && (!reusePublishedWorkspace || slices.Contains(plan, domain.SessionProvisionStepSetup)) {
 		provisioned := BeginSpawnStep(ctx, SpawnStepSetup)
 		err := m.provisionWorkspace(ctx, in.project, ws.Path)
 		provisioned(err)
@@ -382,6 +385,9 @@ func (p *provisionProgress) publish(ctx context.Context) {
 // provisionPlan lists the stages completeAsyncChatSpawn will run, in order.
 func provisionPlan(in asyncChatSpawn, reusePublishedWorkspace bool) []domain.SessionProvisionStepID {
 	var plan []domain.SessionProvisionStepID
+	if in.cfg.Kind.UsesProjectFolder() {
+		return []domain.SessionProvisionStepID{domain.SessionProvisionStepAgent}
+	}
 	if !reusePublishedWorkspace && (!in.retry || len(in.record.ProvisionSteps) == 0) {
 		if in.preparation == nil {
 			plan = append(plan, domain.SessionProvisionStepFetch)
@@ -440,7 +446,7 @@ func (m *Manager) failAsyncChatSpawn(ctx context.Context, id domain.SessionID, c
 // retryFailedChatSpawn reuses the published session and durable turn queue.
 // Queueing the opening brief again would send the user's task twice.
 func (m *Manager) retryFailedChatSpawn(ctx context.Context, rec domain.SessionRecord, releaseHarness func()) (RestoreResult, bool, error) {
-	if (rec.Kind != domain.KindWorker && rec.Kind != domain.KindOrchestrator) || domain.NormalizeSessionMode(rec.Mode) != domain.SessionModeChat || m.chat == nil {
+	if (rec.Kind != domain.KindWorker && rec.Kind != domain.KindOrchestrator && rec.Kind != domain.KindPlanner) || domain.NormalizeSessionMode(rec.Mode) != domain.SessionModeChat || m.chat == nil {
 		return RestoreResult{}, false, fmt.Errorf("retry start %s: %w", rec.ID, ports.ErrChatUnsupported)
 	}
 	if m.chat.HasLiveChatController(rec.ID) {

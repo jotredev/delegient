@@ -6944,5 +6944,12 @@
 	"createProject.cloneSummarySameFolder": "선택한 다른 저장소가 같은 폴더 이름을 사용합니다",
 	"createProject.cloneSummaryCancelled": "시작하기 전에 취소됨",
 	"createProject.cloneSummaryFolder": "폴더: {{path}}",
-	"createProject.cloneSummaryClose": "닫기"
+	"createProject.cloneSummaryClose": "닫기",
+	"planning.common.title": "기획",
+	"planning.panel.title": "아이디어",
+	"planning.panel.newChat": "새 채팅",
+	"planning.chat.title": "기획 채팅",
+	"planning.chat.document": "아이디어",
+	"planning.launch.createIssues": "이슈 만들기",
+	"planning.launch.start": "오케스트레이터로 보내기"
 }

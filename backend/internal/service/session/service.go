@@ -2145,6 +2145,10 @@ func matchesSessionFilter(rec domain.SessionRecord, filter ListFilter) bool {
 	if filter.Active != nil && rec.IsTerminated == *filter.Active {
 		return false
 	}
+	// A planning chat is listed by the planning API, not as a session.
+	if rec.Kind == domain.KindPlanner && filter.Kind != domain.KindPlanner {
+		return false
+	}
 	switch filter.Kind {
 	case domain.KindOrchestrator:
 		if rec.Kind != domain.KindOrchestrator {
@@ -2335,6 +2339,8 @@ func mapSessionError(err error) error {
 		return nil
 	case errors.Is(err, sessionmanager.ErrNotFound):
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	case errors.Is(err, sessionmanager.ErrPlannerUnsupported):
+		return apierr.Invalid("PLANNING_CHAT_UNSUPPORTED", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrTaskTypeNotApplicable):
 		return apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions of a project have a task type", nil)
 	case errors.Is(err, sessionmanager.ErrInvalidTaskType):

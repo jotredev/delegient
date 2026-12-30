@@ -7361,5 +7361,12 @@
 	"createProject.cloneSummarySameFolder": "Другой выбранный репозиторий использует то же имя папки",
 	"createProject.cloneSummaryCancelled": "Отменено до начала",
 	"createProject.cloneSummaryFolder": "Папка: {{path}}",
-	"createProject.cloneSummaryClose": "Закрыть"
+	"createProject.cloneSummaryClose": "Закрыть",
+	"planning.common.title": "Планирование",
+	"planning.panel.title": "Идеи",
+	"planning.panel.newChat": "Новый чат",
+	"planning.chat.title": "Чат планирования",
+	"planning.chat.document": "Идея",
+	"planning.launch.createIssues": "Создать issue",
+	"planning.launch.start": "Передать оркестратору"
 }

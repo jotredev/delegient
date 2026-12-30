@@ -680,6 +680,66 @@ type PRURLAlias struct {
 	CanonicalURL string
 }
 
+type PlanningChat struct {
+	SessionID string
+	ProjectID string
+	Locale    string
+	CreatedAt time.Time
+}
+
+type PlanningIdea struct {
+	ID               string
+	ProjectID        string
+	ChatSessionID    sql.NullString
+	Title            string
+	Summary          string
+	Body             string
+	Locale           string
+	Version          int64
+	Author           string
+	Complete         bool
+	DoneAt           sql.NullTime
+	IssueProvider    string
+	IssueRepo        string
+	IssueNumber      int64
+	IssueURL         string
+	IssueClosedAt    sql.NullTime
+	IssueRequestedAt sql.NullTime
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type PlanningIdeaLaunch struct {
+	ID                    string
+	IdeaID                string
+	OrchestratorSessionID string
+	RequestID             string
+	IntegratedAt          sql.NullTime
+	CreatedAt             time.Time
+}
+
+type PlanningIdeaVersion struct {
+	IdeaID    string
+	Version   int64
+	Title     string
+	Summary   string
+	Body      string
+	Author    string
+	CreatedAt time.Time
+}
+
+type PlanningQuestion struct {
+	ID            string
+	IdeaID        string
+	Text          string
+	Options       string
+	Answer        string
+	AskedAt       time.Time
+	AnsweredAt    sql.NullTime
+	NeedsDelivery bool
+	DeliveredAt   sql.NullTime
+}
+
 type Project struct {
 	ID            domain.ProjectID
 	Path          string

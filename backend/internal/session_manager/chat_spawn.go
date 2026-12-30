@@ -245,7 +245,8 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 	}
 
 	var diffBaseSHA, diffBaseRef string
-	if in.projectKind == domain.ProjectKindSingleRepo {
+	planner := in.cfg.Kind.UsesProjectFolder()
+	if in.projectKind == domain.ProjectKindSingleRepo && !planner {
 		diffBaseSHA, diffBaseRef = resolveSpawnDiffBase(
 			ctx, in.workspace.Path, in.workspace.BaseRef)
 	}
@@ -263,7 +264,14 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 		// SessionStart hook, which injects the standing instructions from the
 		// prompt file) a fresh chat session would start with no AO role or
 		// coordination context.
-		if err := m.prepareWorkspace(ctx, agent, id, in.workspace.Path, in.systemPrompt, in.systemPromptFile, agentConfig, env, workspaceRestoreContext{}); err != nil {
+		// Hooks and skills are files in the workspace; a planning chat's is the
+		// person's own folder.
+		if planner {
+			if _, err := m.ensurePlannerFilesDir(id); err != nil {
+				m.rollbackSeedSpawnWorkspace(ctx, in.record, in.workspace, in.workspaceProject, false, in.promptQueued)
+				return domain.SessionRecord{}, wrapSpawnStage(id, ErrSpawnPrepare, err)
+			}
+		} else if err := m.prepareWorkspace(ctx, agent, id, in.workspace.Path, in.systemPrompt, in.systemPromptFile, agentConfig, env, workspaceRestoreContext{}); err != nil {
 			m.rollbackSeedSpawnWorkspace(ctx, in.record, in.workspace, in.workspaceProject, false, in.promptQueued)
 			return domain.SessionRecord{}, wrapSpawnStage(id, ErrSpawnPrepare, err)
 		}
@@ -310,7 +318,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 		ForkFirstStart:          in.cfg.Fork != nil && in.cfg.Fork.PrepareChat != nil,
 		FastMode:                in.cfg.FastMode,
 		AutoCompactWindow:       in.cfg.AutoCompactWindow,
-		AdditionalDirectories:   workspaceProjectDirectories(in.workspace.Path, in.workspaceProject),
+		AdditionalDirectories:   m.chatDirectories(in.cfg.Kind, id, workspaceProjectDirectories(in.workspace.Path, in.workspaceProject)),
 		MCPServers:              m.aoMCPServers(ctx, in.cfg.Harness, env),
 		ExpectedControllerOwner: in.record.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
@@ -586,6 +594,9 @@ func (m *Manager) resumeChatController(
 	}
 	agentConfig := restoredAgentConfig(rec, project.Config)
 	agentConfig.Permissions = m.importedChatPermissions(ctx, rec, agentConfig.Permissions)
+	if rec.Kind.UsesProjectFolder() {
+		agentConfig.Permissions = ports.PermissionModeDefault
+	}
 	additionalDirectories, err := m.restoredWorkspaceProjectDirectories(ctx, rec, project, ws.Path)
 	if err != nil {
 		return RestoreResult{}, relaunchFailed("workspace roots", fmt.Errorf("%s %s: workspace roots: %w", operation, rec.ID, err))
@@ -641,7 +652,7 @@ func (m *Manager) resumeChatController(
 		}
 	}
 	// An imported chat's workspace preparation above already shared the skills.
-	if agent, ok := m.agents.Agent(rec.Harness); ok && !reconnectOnly && !rec.NeedsImportResume() {
+	if agent, ok := m.agents.Agent(rec.Harness); ok && !reconnectOnly && !rec.NeedsImportResume() && !rec.Kind.UsesProjectFolder() {
 		m.syncSkills(ctx, agent, rec.ID, launchPath, env)
 	}
 	freshIfMissing := !requireNativeHistory && !reconnectOnly && providerHandoff == nil && m.providerNeverPersisted(ctx, rec)
@@ -671,7 +682,7 @@ func (m *Manager) resumeChatController(
 		Effort:                  agentConfig.Effort,
 		Permissions:             agentConfig.Permissions,
 		SystemPrompt:            systemPrompt,
-		AdditionalDirectories:   additionalDirectories,
+		AdditionalDirectories:   m.chatDirectories(rec.Kind, rec.ID, additionalDirectories),
 		MCPServers:              m.aoMCPServers(ctx, rec.Harness, env),
 		ExpectedControllerOwner: rec.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {

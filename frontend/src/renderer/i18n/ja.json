@@ -6944,5 +6944,12 @@
 	"createProject.cloneSummarySameFolder": "選択した別のリポジトリが同じフォルダー名を使っています",
 	"createProject.cloneSummaryCancelled": "開始前にキャンセルされました",
 	"createProject.cloneSummaryFolder": "フォルダー: {{path}}",
-	"createProject.cloneSummaryClose": "閉じる"
+	"createProject.cloneSummaryClose": "閉じる",
+	"planning.common.title": "プランニング",
+	"planning.panel.title": "アイデア",
+	"planning.panel.newChat": "新しいチャット",
+	"planning.chat.title": "プランニングチャット",
+	"planning.chat.document": "アイデア",
+	"planning.launch.createIssues": "Issue を作成",
+	"planning.launch.start": "オーケストレーターに渡す"
 }

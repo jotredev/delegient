@@ -22,9 +22,14 @@ import { Route as ShellSessionsIndexRouteImport } from './routes/_shell.sessions
 import { Route as ShellSessionsSessionIdRouteImport } from './routes/_shell.sessions.$sessionId'
 import { Route as ShellProjectsProjectIdRouteImport } from './routes/_shell.projects.$projectId'
 import { Route as ShellProjectsProjectIdSettingsRouteImport } from './routes/_shell.projects.$projectId_.settings'
+import { Route as ShellProjectsProjectIdPlanningRouteImport } from './routes/_shell.projects.$projectId_.planning'
+import { Route as ShellProjectsProjectIdPlanningIndexRouteImport } from './routes/_shell.projects.$projectId_.planning.index'
 import { Route as ShellProjectsProjectIdSessionsSessionIdRouteImport } from './routes/_shell.projects.$projectId_.sessions.$sessionId'
+import { Route as ShellProjectsProjectIdPlanningNewRouteImport } from './routes/_shell.projects.$projectId_.planning.new'
 import { Route as ShellHostHostIdSessionSessionIdRouteImport } from './routes/_shell.host.$hostId.session.$sessionId'
 import { Route as ShellHostHostIdProjectProjectIdRouteImport } from './routes/_shell.host.$hostId.project.$projectId'
+import { Route as ShellProjectsProjectIdPlanningIdeasIdeaIdRouteImport } from './routes/_shell.projects.$projectId_.planning.ideas.$ideaId'
+import { Route as ShellProjectsProjectIdPlanningChatsSessionIdRouteImport } from './routes/_shell.projects.$projectId_.planning.chats.$sessionId'
 import { Route as ShellHostHostIdProjectProjectIdSessionSessionIdRouteImport } from './routes/_shell.host.$hostId.project.$projectId_.session.$sessionId'
 
 const ShellRoute = ShellRouteImport.update({
@@ -92,11 +97,29 @@ const ShellProjectsProjectIdSettingsRoute =
     path: '/projects/$projectId/settings',
     getParentRoute: () => ShellRoute,
   } as any)
+const ShellProjectsProjectIdPlanningRoute =
+  ShellProjectsProjectIdPlanningRouteImport.update({
+    id: '/projects/$projectId_/planning',
+    path: '/projects/$projectId/planning',
+    getParentRoute: () => ShellRoute,
+  } as any)
+const ShellProjectsProjectIdPlanningIndexRoute =
+  ShellProjectsProjectIdPlanningIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ShellProjectsProjectIdPlanningRoute,
+  } as any)
 const ShellProjectsProjectIdSessionsSessionIdRoute =
   ShellProjectsProjectIdSessionsSessionIdRouteImport.update({
     id: '/projects/$projectId_/sessions/$sessionId',
     path: '/projects/$projectId/sessions/$sessionId',
     getParentRoute: () => ShellRoute,
+  } as any)
+const ShellProjectsProjectIdPlanningNewRoute =
+  ShellProjectsProjectIdPlanningNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => ShellProjectsProjectIdPlanningRoute,
   } as any)
 const ShellHostHostIdSessionSessionIdRoute =
   ShellHostHostIdSessionSessionIdRouteImport.update({
@@ -109,6 +132,18 @@ const ShellHostHostIdProjectProjectIdRoute =
     id: '/host/$hostId/project/$projectId',
     path: '/host/$hostId/project/$projectId',
     getParentRoute: () => ShellRoute,
+  } as any)
+const ShellProjectsProjectIdPlanningIdeasIdeaIdRoute =
+  ShellProjectsProjectIdPlanningIdeasIdeaIdRouteImport.update({
+    id: '/ideas/$ideaId',
+    path: '/ideas/$ideaId',
+    getParentRoute: () => ShellProjectsProjectIdPlanningRoute,
+  } as any)
+const ShellProjectsProjectIdPlanningChatsSessionIdRoute =
+  ShellProjectsProjectIdPlanningChatsSessionIdRouteImport.update({
+    id: '/chats/$sessionId',
+    path: '/chats/$sessionId',
+    getParentRoute: () => ShellProjectsProjectIdPlanningRoute,
   } as any)
 const ShellHostHostIdProjectProjectIdSessionSessionIdRoute =
   ShellHostHostIdProjectProjectIdSessionSessionIdRouteImport.update({
@@ -129,10 +164,15 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId': typeof ShellProjectsProjectIdRoute
   '/sessions/$sessionId': typeof ShellSessionsSessionIdRoute
   '/sessions/': typeof ShellSessionsIndexRoute
+  '/projects/$projectId/planning': typeof ShellProjectsProjectIdPlanningRouteWithChildren
   '/projects/$projectId/settings': typeof ShellProjectsProjectIdSettingsRoute
   '/host/$hostId/project/$projectId': typeof ShellHostHostIdProjectProjectIdRoute
   '/host/$hostId/session/$sessionId': typeof ShellHostHostIdSessionSessionIdRoute
+  '/projects/$projectId/planning/new': typeof ShellProjectsProjectIdPlanningNewRoute
   '/projects/$projectId/sessions/$sessionId': typeof ShellProjectsProjectIdSessionsSessionIdRoute
+  '/projects/$projectId/planning/': typeof ShellProjectsProjectIdPlanningIndexRoute
+  '/projects/$projectId/planning/chats/$sessionId': typeof ShellProjectsProjectIdPlanningChatsSessionIdRoute
+  '/projects/$projectId/planning/ideas/$ideaId': typeof ShellProjectsProjectIdPlanningIdeasIdeaIdRoute
   '/host/$hostId/project/$projectId/session/$sessionId': typeof ShellHostHostIdProjectProjectIdSessionSessionIdRoute
 }
 export interface FileRoutesByTo {
@@ -149,7 +189,11 @@ export interface FileRoutesByTo {
   '/projects/$projectId/settings': typeof ShellProjectsProjectIdSettingsRoute
   '/host/$hostId/project/$projectId': typeof ShellHostHostIdProjectProjectIdRoute
   '/host/$hostId/session/$sessionId': typeof ShellHostHostIdSessionSessionIdRoute
+  '/projects/$projectId/planning/new': typeof ShellProjectsProjectIdPlanningNewRoute
   '/projects/$projectId/sessions/$sessionId': typeof ShellProjectsProjectIdSessionsSessionIdRoute
+  '/projects/$projectId/planning': typeof ShellProjectsProjectIdPlanningIndexRoute
+  '/projects/$projectId/planning/chats/$sessionId': typeof ShellProjectsProjectIdPlanningChatsSessionIdRoute
+  '/projects/$projectId/planning/ideas/$ideaId': typeof ShellProjectsProjectIdPlanningIdeasIdeaIdRoute
   '/host/$hostId/project/$projectId/session/$sessionId': typeof ShellHostHostIdProjectProjectIdSessionSessionIdRoute
 }
 export interface FileRoutesById {
@@ -166,10 +210,15 @@ export interface FileRoutesById {
   '/_shell/projects/$projectId': typeof ShellProjectsProjectIdRoute
   '/_shell/sessions/$sessionId': typeof ShellSessionsSessionIdRoute
   '/_shell/sessions/': typeof ShellSessionsIndexRoute
+  '/_shell/projects/$projectId_/planning': typeof ShellProjectsProjectIdPlanningRouteWithChildren
   '/_shell/projects/$projectId_/settings': typeof ShellProjectsProjectIdSettingsRoute
   '/_shell/host/$hostId/project/$projectId': typeof ShellHostHostIdProjectProjectIdRoute
   '/_shell/host/$hostId/session/$sessionId': typeof ShellHostHostIdSessionSessionIdRoute
+  '/_shell/projects/$projectId_/planning/new': typeof ShellProjectsProjectIdPlanningNewRoute
   '/_shell/projects/$projectId_/sessions/$sessionId': typeof ShellProjectsProjectIdSessionsSessionIdRoute
+  '/_shell/projects/$projectId_/planning/': typeof ShellProjectsProjectIdPlanningIndexRoute
+  '/_shell/projects/$projectId_/planning/chats/$sessionId': typeof ShellProjectsProjectIdPlanningChatsSessionIdRoute
+  '/_shell/projects/$projectId_/planning/ideas/$ideaId': typeof ShellProjectsProjectIdPlanningIdeasIdeaIdRoute
   '/_shell/host/$hostId/project/$projectId_/session/$sessionId': typeof ShellHostHostIdProjectProjectIdSessionSessionIdRoute
 }
 export interface FileRouteTypes {
@@ -186,10 +235,15 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/sessions/$sessionId'
     | '/sessions/'
+    | '/projects/$projectId/planning'
     | '/projects/$projectId/settings'
     | '/host/$hostId/project/$projectId'
     | '/host/$hostId/session/$sessionId'
+    | '/projects/$projectId/planning/new'
     | '/projects/$projectId/sessions/$sessionId'
+    | '/projects/$projectId/planning/'
+    | '/projects/$projectId/planning/chats/$sessionId'
+    | '/projects/$projectId/planning/ideas/$ideaId'
     | '/host/$hostId/project/$projectId/session/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -206,7 +260,11 @@ export interface FileRouteTypes {
     | '/projects/$projectId/settings'
     | '/host/$hostId/project/$projectId'
     | '/host/$hostId/session/$sessionId'
+    | '/projects/$projectId/planning/new'
     | '/projects/$projectId/sessions/$sessionId'
+    | '/projects/$projectId/planning'
+    | '/projects/$projectId/planning/chats/$sessionId'
+    | '/projects/$projectId/planning/ideas/$ideaId'
     | '/host/$hostId/project/$projectId/session/$sessionId'
   id:
     | '__root__'
@@ -222,10 +280,15 @@ export interface FileRouteTypes {
     | '/_shell/projects/$projectId'
     | '/_shell/sessions/$sessionId'
     | '/_shell/sessions/'
+    | '/_shell/projects/$projectId_/planning'
     | '/_shell/projects/$projectId_/settings'
     | '/_shell/host/$hostId/project/$projectId'
     | '/_shell/host/$hostId/session/$sessionId'
+    | '/_shell/projects/$projectId_/planning/new'
     | '/_shell/projects/$projectId_/sessions/$sessionId'
+    | '/_shell/projects/$projectId_/planning/'
+    | '/_shell/projects/$projectId_/planning/chats/$sessionId'
+    | '/_shell/projects/$projectId_/planning/ideas/$ideaId'
     | '/_shell/host/$hostId/project/$projectId_/session/$sessionId'
   fileRoutesById: FileRoutesById
 }
@@ -326,12 +389,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellProjectsProjectIdSettingsRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/projects/$projectId_/planning': {
+      id: '/_shell/projects/$projectId_/planning'
+      path: '/projects/$projectId/planning'
+      fullPath: '/projects/$projectId/planning'
+      preLoaderRoute: typeof ShellProjectsProjectIdPlanningRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/projects/$projectId_/planning/': {
+      id: '/_shell/projects/$projectId_/planning/'
+      path: '/'
+      fullPath: '/projects/$projectId/planning/'
+      preLoaderRoute: typeof ShellProjectsProjectIdPlanningIndexRouteImport
+      parentRoute: typeof ShellProjectsProjectIdPlanningRoute
+    }
     '/_shell/projects/$projectId_/sessions/$sessionId': {
       id: '/_shell/projects/$projectId_/sessions/$sessionId'
       path: '/projects/$projectId/sessions/$sessionId'
       fullPath: '/projects/$projectId/sessions/$sessionId'
       preLoaderRoute: typeof ShellProjectsProjectIdSessionsSessionIdRouteImport
       parentRoute: typeof ShellRoute
+    }
+    '/_shell/projects/$projectId_/planning/new': {
+      id: '/_shell/projects/$projectId_/planning/new'
+      path: '/new'
+      fullPath: '/projects/$projectId/planning/new'
+      preLoaderRoute: typeof ShellProjectsProjectIdPlanningNewRouteImport
+      parentRoute: typeof ShellProjectsProjectIdPlanningRoute
     }
     '/_shell/host/$hostId/session/$sessionId': {
       id: '/_shell/host/$hostId/session/$sessionId'
@@ -346,6 +430,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/host/$hostId/project/$projectId'
       preLoaderRoute: typeof ShellHostHostIdProjectProjectIdRouteImport
       parentRoute: typeof ShellRoute
+    }
+    '/_shell/projects/$projectId_/planning/ideas/$ideaId': {
+      id: '/_shell/projects/$projectId_/planning/ideas/$ideaId'
+      path: '/ideas/$ideaId'
+      fullPath: '/projects/$projectId/planning/ideas/$ideaId'
+      preLoaderRoute: typeof ShellProjectsProjectIdPlanningIdeasIdeaIdRouteImport
+      parentRoute: typeof ShellProjectsProjectIdPlanningRoute
+    }
+    '/_shell/projects/$projectId_/planning/chats/$sessionId': {
+      id: '/_shell/projects/$projectId_/planning/chats/$sessionId'
+      path: '/chats/$sessionId'
+      fullPath: '/projects/$projectId/planning/chats/$sessionId'
+      preLoaderRoute: typeof ShellProjectsProjectIdPlanningChatsSessionIdRouteImport
+      parentRoute: typeof ShellProjectsProjectIdPlanningRoute
     }
     '/_shell/host/$hostId/project/$projectId_/session/$sessionId': {
       id: '/_shell/host/$hostId/project/$projectId_/session/$sessionId'
@@ -371,6 +469,30 @@ const ShellSessionsRouteWithChildren = ShellSessionsRoute._addFileChildren(
   ShellSessionsRouteChildren,
 )
 
+interface ShellProjectsProjectIdPlanningRouteChildren {
+  ShellProjectsProjectIdPlanningNewRoute: typeof ShellProjectsProjectIdPlanningNewRoute
+  ShellProjectsProjectIdPlanningIndexRoute: typeof ShellProjectsProjectIdPlanningIndexRoute
+  ShellProjectsProjectIdPlanningChatsSessionIdRoute: typeof ShellProjectsProjectIdPlanningChatsSessionIdRoute
+  ShellProjectsProjectIdPlanningIdeasIdeaIdRoute: typeof ShellProjectsProjectIdPlanningIdeasIdeaIdRoute
+}
+
+const ShellProjectsProjectIdPlanningRouteChildren: ShellProjectsProjectIdPlanningRouteChildren =
+  {
+    ShellProjectsProjectIdPlanningNewRoute:
+      ShellProjectsProjectIdPlanningNewRoute,
+    ShellProjectsProjectIdPlanningIndexRoute:
+      ShellProjectsProjectIdPlanningIndexRoute,
+    ShellProjectsProjectIdPlanningChatsSessionIdRoute:
+      ShellProjectsProjectIdPlanningChatsSessionIdRoute,
+    ShellProjectsProjectIdPlanningIdeasIdeaIdRoute:
+      ShellProjectsProjectIdPlanningIdeasIdeaIdRoute,
+  }
+
+const ShellProjectsProjectIdPlanningRouteWithChildren =
+  ShellProjectsProjectIdPlanningRoute._addFileChildren(
+    ShellProjectsProjectIdPlanningRouteChildren,
+  )
+
 interface ShellRouteChildren {
   ShellArtifactsRoute: typeof ShellArtifactsRoute
   ShellAutomationsRoute: typeof ShellAutomationsRoute
@@ -381,6 +503,7 @@ interface ShellRouteChildren {
   ShellUsageRoute: typeof ShellUsageRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellProjectsProjectIdRoute: typeof ShellProjectsProjectIdRoute
+  ShellProjectsProjectIdPlanningRoute: typeof ShellProjectsProjectIdPlanningRouteWithChildren
   ShellProjectsProjectIdSettingsRoute: typeof ShellProjectsProjectIdSettingsRoute
   ShellHostHostIdProjectProjectIdRoute: typeof ShellHostHostIdProjectProjectIdRoute
   ShellHostHostIdSessionSessionIdRoute: typeof ShellHostHostIdSessionSessionIdRoute
@@ -398,6 +521,8 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellUsageRoute: ShellUsageRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellProjectsProjectIdRoute: ShellProjectsProjectIdRoute,
+  ShellProjectsProjectIdPlanningRoute:
+    ShellProjectsProjectIdPlanningRouteWithChildren,
   ShellProjectsProjectIdSettingsRoute: ShellProjectsProjectIdSettingsRoute,
   ShellHostHostIdProjectProjectIdRoute: ShellHostHostIdProjectProjectIdRoute,
   ShellHostHostIdSessionSessionIdRoute: ShellHostHostIdSessionSessionIdRoute,

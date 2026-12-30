@@ -35,7 +35,8 @@ type RepoBranch struct {
 func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (SessionWork, error) {
 	var work SessionWork
 	rec, ok, err := m.store.GetSession(ctx, id)
-	if err != nil || !ok || rec.Metadata.WorkspacePath == "" {
+	if err != nil || !ok || rec.Metadata.WorkspacePath == "" || rec.Kind.UsesProjectFolder() {
+		// A planning chat's folder is the person's: nothing there is its work.
 		return work, err
 	}
 	project, err := m.loadProject(ctx, rec.ProjectID)
@@ -151,7 +152,7 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 		if err = m.store.DeleteSessionWorktrees(ctx, rec.ID); err == nil {
 			err = m.recordWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable, "", false)
 		}
-	case force && rec.Metadata.WorkspacePath != "" && !m.workspaceCleanupSettled(ctx, rec):
+	case force && rec.Metadata.WorkspacePath != "" && !rec.Kind.UsesProjectFolder() && !m.workspaceCleanupSettled(ctx, rec):
 		err = m.forceReleaseWorkspace(ctx, rec)
 	}
 	if err != nil {

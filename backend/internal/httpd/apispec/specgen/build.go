@@ -168,6 +168,34 @@ func schemaName(_ reflect.Type, defaultName string) string {
 // the drift test fails until the spec is regenerated, which flags the gap.
 var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names include reset-credit contracts; no credential value is stored here.
 	"DomainAutoSpawnPause":                                 "AutoSpawnPause",
+	"ControllersPlanningProjectParam":                      "PlanningProjectParam",
+	"ControllersPlanningIdeaParam":                         "PlanningIdeaParam",
+	"ControllersPlanningQuestionParam":                     "PlanningQuestionParam",
+	"ControllersPlanningIssueParam":                        "PlanningIssueParam",
+	"ControllersStartPlanningChatRequest":                  "StartPlanningChatRequest",
+	"ControllersPlanningChatResponse":                      "PlanningChatResponse",
+	"ControllersListPlanningChatsResponse":                 "ListPlanningChatsResponse",
+	"ControllersCreatePlanningIdeaRequest":                 "CreatePlanningIdeaRequest",
+	"ControllersUpdatePlanningIdeaRequest":                 "UpdatePlanningIdeaRequest",
+	"ControllersPlanningIdeaResponse":                      "PlanningIdeaResponse",
+	"ControllersListPlanningIdeasResponse":                 "ListPlanningIdeasResponse",
+	"ControllersListPlanningIdeaVersionsResponse":          "ListPlanningIdeaVersionsResponse",
+	"ControllersAddPlanningQuestionRequest":                "AddPlanningQuestionRequest",
+	"ControllersAnswerPlanningQuestionRequest":             "AnswerPlanningQuestionRequest",
+	"ControllersPlanningIssueResponse":                     "PlanningIssueResponse",
+	"ControllersPlanningIdeasRequest":                      "PlanningIdeasRequest",
+	"ControllersPlanningIssueResult":                       "PlanningIssueResult",
+	"ControllersCreatePlanningIssuesResponse":              "CreatePlanningIssuesResponse",
+	"ControllersLaunchPlanningIdeasResponse":               "LaunchPlanningIdeasResponse",
+	"PlanningChatView":                                     "PlanningChat",
+	"PlanningIdeaView":                                     "PlanningIdea",
+	"PlanningIdeaDetailView":                               "PlanningIdeaDetail",
+	"PlanningVersionView":                                  "PlanningIdeaVersion",
+	"PlanningQuestionView":                                 "PlanningQuestion",
+	"PlanningIssueView":                                    "PlanningIssue",
+	"PlanningIssueRefView":                                 "PlanningIssueRef",
+	"PlanningLaunchView":                                   "PlanningLaunch",
+	"PlanningProgressView":                                 "PlanningProgress",
 	"DomainChatExcerptSnapshot":                            "ChatExcerptSnapshot",
 	"DomainChatExcerptRange":                               "ChatExcerptRange",
 	"DomainChatExcerptTurnSnapshot":                        "ChatExcerptTurnSnapshot",
@@ -1020,6 +1048,7 @@ func operations() []operation {
 	ops = append(ops, linkPreviewOperations()...)
 	ops = append(ops, prPreviewOperations()...)
 	ops = append(ops, sessionSearchOperations()...)
+	ops = append(ops, planningOperations()...)
 	return ops
 }
 
