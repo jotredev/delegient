@@ -530,6 +530,8 @@
 	"sidebar.addToProject": "Zu {{name}} hinzufügen",
 	"sidebar.orchestratorActions": "Aktionen für {{name}}",
 	"sidebar.toggleWorkers": "Worker von {{name}} ein-/ausblenden",
+	"sidebar.noWorkersYet": "Noch keine Worker",
+	"sidebar.noWorkersRunning": "Kein Worker arbeitet",
 	"board.filter.attention": "Du bist dran",
 	"board.filter.prs": "Mit PR",
 	"board.filter.empty": "Keine Aufgaben für diesen Filter",

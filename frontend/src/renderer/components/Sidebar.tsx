@@ -2675,7 +2675,7 @@ function OrchestratorSessions({
 	plain: boolean;
 }) {
 	const { t } = useTranslation();
-	const { orchestrator, workers } = group;
+	const { orchestrator, workers, hasListedWorkers } = group;
 	const expanded = useSidebarOrderStore((state) => state.expandedOrchestratorIds.includes(orchestrator.id));
 	const setExpanded = useSidebarOrderStore((state) => state.setOrchestratorExpanded);
 	const [sessionOrder, setSessionOrder] = useGroupOrder(workers);
@@ -2724,18 +2724,21 @@ function OrchestratorSessions({
 	);
 	const issueNumber = useSessionWorkflowPlanQuery(orchestrator.id).plan?.issue.number;
 	const hasWorkers = workers.length > 0;
+	const rememberedWorkers = useSidebarOrderStore((state) => state.orchestratorIdsWithWorkers.includes(orchestrator.id));
+	useEffect(() => {
+		if (hasListedWorkers) useSidebarOrderStore.getState().noteOrchestratorWorkers(orchestrator.id);
+	}, [hasListedWorkers, orchestrator.id]);
 	// A question outranks a red alert, as the project's own marker does.
 	const workerIndicators = workers.filter((worker) => worker.isTerminated !== true).map((worker) => getSessionRowIndicator(worker));
 	const workerAlert = workerIndicators.find((indicator) => indicator === "input") ?? workerIndicators.find(isUrgentMarker);
 	const orchestratorRow = useMemo(
 		() => ({
 			issueNumber,
-			hasWorkers,
 			expanded,
 			onToggle: () => setExpanded(orchestrator.id, !expanded),
 			workerAlert,
 		}),
-		[expanded, hasWorkers, issueNumber, orchestrator.id, setExpanded, workerAlert],
+		[expanded, issueNumber, orchestrator.id, setExpanded, workerAlert],
 	);
 	const openOrchestrator = useLatestCallback(() => selection.goSession(workspace.id, orchestrator.id));
 	const handleOrchestratorKilled = useLatestCallback((killed: WorkspaceSession) => {
@@ -2778,6 +2781,11 @@ function OrchestratorSessions({
 						</div>
 					) : null}
 				</div>
+			) : expanded ? (
+				// Where the workers would be, level with their titles. Text only.
+				<p className="m-0 truncate py-1.5 pl-12 pr-2.5 text-xs text-passive" data-orchestrator-no-workers="">
+					{hasListedWorkers || rememberedWorkers ? t("sidebar.noWorkersRunning") : t("sidebar.noWorkersYet")}
+				</p>
 			) : null}
 		</div>
 	);
@@ -3183,7 +3191,6 @@ type SessionReorder = Pick<SortableRow, "isDragging" | "listeners" | "setActivat
 
 type OrchestratorRowProps = {
 	issueNumber?: number;
-	hasWorkers: boolean;
 	expanded: boolean;
 	onToggle: () => void;
 	/** A hidden worker's urgent marker (a question or a red alert) the collapsed row shows. */
@@ -3411,7 +3418,7 @@ const SessionRow = memo(function SessionRow({
 								// In the tree the pill starts after the arm, so the dot keeps the
 								// reference's 8px inset from the pill's edge.
 								tree ? cn("pl-0.5", TREE_ROW_HIT_CLASS) : "pl-1.5",
-								(orchestratorRow ? orchestratorRow.hasWorkers : session.isPinned || (session.lastInteractionAt ?? session.lastUserMessageAt)) ? "pr-[36px]" : "pr-2.5",
+								(orchestratorRow || session.isPinned || (session.lastInteractionAt ?? session.lastUserMessageAt)) ? "pr-[36px]" : "pr-2.5",
 								!reorder?.isDragging &&
 									"group-hover/session-row:pr-sidebar-project-actions focus-visible-in-session-row:pr-sidebar-project-actions",
 								reorder && "cursor-grab active:cursor-grabbing",
@@ -3554,7 +3561,7 @@ const SessionMessageAge = memo(function SessionMessageAge({ session }: { session
 	);
 });
 
-/** An orchestrator row's trailing controls: its ⋮ menu on hover and, with workers, their chevron. */
+/** An orchestrator row's trailing controls: its ⋮ menu on hover and the workers' chevron, always shown. */
 function OrchestratorActions({
 	session,
 	row,
@@ -3602,23 +3609,21 @@ function OrchestratorActions({
 						</DropdownMenuContent>
 					</DropdownMenu>
 				</div>
-				{row.hasWorkers ? (
-					<Button
-						size="icon-xs"
-						variant="quiet"
-						data-telemetry-id="sidebar.orchestrator_toggle"
-						aria-expanded={row.expanded}
-						aria-label={t("sidebar.toggleWorkers", { name: session.title })}
-						className={cn(SESSION_ACTION_CLASS, "pointer-events-auto")}
-						onClick={(event) => {
-							event.stopPropagation();
-							row.onToggle();
-						}}
-						type="button"
-					>
-						<ChevronRight aria-hidden="true" className={cn("transition-[rotate] duration-normal motion-reduce:transition-none", row.expanded && "rotate-90")} />
-					</Button>
-				) : null}
+				<Button
+					size="icon-xs"
+					variant="quiet"
+					data-telemetry-id="sidebar.orchestrator_toggle"
+					aria-expanded={row.expanded}
+					aria-label={t("sidebar.toggleWorkers", { name: session.title })}
+					className={cn(SESSION_ACTION_CLASS, "pointer-events-auto")}
+					onClick={(event) => {
+						event.stopPropagation();
+						row.onToggle();
+					}}
+					type="button"
+				>
+					<ChevronRight aria-hidden="true" className={cn("transition-[rotate] duration-normal motion-reduce:transition-none", row.expanded && "rotate-90")} />
+				</Button>
 			</div>
 			<SessionArchiveDialog
 				onConfirm={({ deleteArtifacts }) => {

@@ -531,6 +531,8 @@
 	"sidebar.addToProject": "Agregar a {{name}}",
 	"sidebar.orchestratorActions": "Acciones de {{name}}",
 	"sidebar.toggleWorkers": "Alternar workers de {{name}}",
+	"sidebar.noWorkersYet": "Todavía no hay workers",
+	"sidebar.noWorkersRunning": "Ningún worker trabajando",
 	"board.filter.attention": "Tu turno",
 	"board.filter.prs": "Con PR",
 	"board.filter.empty": "Ninguna tarea coincide con este filtro",

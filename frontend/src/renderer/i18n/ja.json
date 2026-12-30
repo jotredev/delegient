@@ -530,6 +530,8 @@
 	"sidebar.addToProject": "{{name}} に追加",
 	"sidebar.orchestratorActions": "{{name}} の操作",
 	"sidebar.toggleWorkers": "{{name}} のワーカーを表示/非表示",
+	"sidebar.noWorkersYet": "ワーカーはまだいません",
+	"sidebar.noWorkersRunning": "作業中のワーカーはいません",
 	"board.filter.attention": "あなたの番",
 	"board.filter.prs": "PR あり",
 	"board.filter.empty": "この条件に一致するタスクはありません",

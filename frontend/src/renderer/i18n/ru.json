@@ -486,6 +486,8 @@
 	"sidebar.addToProject": "Добавить в {{name}}",
 	"sidebar.orchestratorActions": "Действия для {{name}}",
 	"sidebar.toggleWorkers": "Показать или скрыть воркеры {{name}}",
+	"sidebar.noWorkersYet": "Воркеров пока нет",
+	"sidebar.noWorkersRunning": "Ни один воркер не работает",
 	"board.filter.attention": "Ваш ход",
 	"board.filter.prs": "С PR",
 	"board.filter.empty": "Нет задач для этого фильтра",
