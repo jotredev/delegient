@@ -3540,6 +3540,19 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 		}
 		releaseTerminals = release
 	}
+	// Deleting an orchestrator stops it first: a folder it shares with another
+	// one stays.
+	if rec.Kind == domain.KindOrchestrator {
+		if shared, err := m.sharedWorktree(ctx, rec); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: workspace ownership: %w", id, err)
+		} else if shared {
+			if err := m.recordTermination(ctx, id, true); err != nil {
+				return KillResult{}, err
+			}
+			m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+			return KillResult{}, nil
+		}
+	}
 	if ws.Path != "" && !workspaceProject && m.branchStates != nil {
 		if err := m.branchStates.ReconcileSessionBranchState(ctx, id); err != nil {
 			m.logger.Warn("kill: record worktree branch failed", "sessionID", id, "error", err)

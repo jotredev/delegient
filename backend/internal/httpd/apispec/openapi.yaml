@@ -11913,6 +11913,108 @@ paths:
       summary: Promote a queued message into the in-flight turn
       tags:
       - conversations
+  /api/v1/sessions/{sessionId}/deletion:
+    get:
+      operationId: checkOrchestratorDeletion
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrchestratorDeletionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List what deleting an orchestrator with its workers would lose
+      tags:
+      - sessions
+    post:
+      operationId: deleteOrchestrator
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteOrchestratorRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteSessionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Stop and permanently delete an orchestrator, its workers and everything
+        they occupy
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/delivered-prompts:
     get:
       operationId: listSessionDeliveredPrompts
@@ -24303,6 +24405,16 @@ components:
       - ok
       - workerId
       type: object
+    DeleteOrchestratorRequest:
+      properties:
+        acknowledged:
+          description: Keys of the pending work the person accepted losing.
+          items:
+            type: string
+          type: array
+        keepArtifacts:
+          type: boolean
+      type: object
     DeleteSessionResponse:
       properties:
         ok:
@@ -26648,6 +26760,53 @@ components:
             its tab. Trimmed; omitted or empty numbers it after the existing shells
             (Terminal N).
           type: string
+      type: object
+    OrchestratorDeletionItem:
+      properties:
+        cause:
+          enum:
+          - working
+          - waiting
+          - unmerged
+          - open_pr
+          - dirty
+          - queued
+          - unchecked
+          type: string
+        detail:
+          description: The branch or the pull request number.
+          type: string
+        key:
+          description: Sent back in acknowledged once the person has seen the item.
+          type: string
+        name:
+          type: string
+        sessionId:
+          description: Absent for a queued task.
+          type: string
+      required:
+      - key
+      - cause
+      - name
+      type: object
+    OrchestratorDeletionResponse:
+      properties:
+        keptHistories:
+          description: Claude Code histories that stay because they may not belong
+            to these worktrees.
+          items:
+            type: string
+          type: array
+        pending:
+          items:
+            $ref: '#/components/schemas/OrchestratorDeletionItem'
+          type: array
+        workers:
+          type: integer
+      required:
+      - workers
+      - pending
+      - keptHistories
       type: object
     OrchestratorResponse:
       properties:

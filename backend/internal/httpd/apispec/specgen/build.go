@@ -596,6 +596,9 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersKillSessionResponse":                      "KillSessionResponse",
 	"ControllersRollbackSessionResponse":                  "RollbackSessionResponse",
 	"ControllersDeleteSessionResponse":                    "DeleteSessionResponse",
+	"ControllersDeleteOrchestratorRequest":                "DeleteOrchestratorRequest",
+	"ControllersOrchestratorDeletionItem":                 "OrchestratorDeletionItem",
+	"ControllersOrchestratorDeletionResponse":             "OrchestratorDeletionResponse",
 	"ControllersSendSessionMessageRequest":                "SendSessionMessageRequest",
 	"ControllersSendSessionMessageResponse":               "SendSessionMessageResponse",
 	"ControllersDelegateTaskRequest":                      "DelegateTaskRequest",
@@ -4849,6 +4852,34 @@ func sessionOperations() []operation {
 				// Conflict: the session is live, its worktree is not cleaned up
 				// yet (or cleanup-first kept it), or its turns belong to a
 				// conversation that outlives it.
+				{http.StatusConflict, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/deletion", id: "checkOrchestratorDeletion", tag: "sessions",
+			summary:    "List what deleting an orchestrator with its workers would lose",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.OrchestratorDeletionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/deletion", id: "deleteOrchestrator", tag: "sessions",
+			summary:    "Stop and permanently delete an orchestrator, its workers and everything they occupy",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.DeleteOrchestratorRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.DeleteSessionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				// Conflict: there is pending work not acknowledged, or the
+				// deletion stopped halfway and can be repeated.
 				{http.StatusConflict, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},

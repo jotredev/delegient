@@ -23,7 +23,7 @@ import {
 	type PRReviewState,
 } from "./session-reviews";
 import { appI18n, type MessageKey } from "../i18n";
-import { isArchivedSession } from "./standalone-archive";
+import { archivedProjectSessions } from "./standalone-archive";
 import type { components } from "../../api/schema";
 import type { AppShortcutId } from "../../shared/shortcuts";
 import type { GlobalSettingsSection } from "../stores/ui-store";
@@ -530,7 +530,7 @@ function offersNewOrchestrator(workspace: WorkspaceSummary): boolean {
 export function buildProjectActions(workspace: WorkspaceSummary, ctx: ProjectActionContext, t: TFunction = appI18n.t): CommandItem[] {
 	const isStandalone = workspace.id === STANDALONE_WORKSPACE_ID;
 	const isAgent = Boolean(workspace.standaloneAgent);
-	const archivedCount = isStandalone ? 0 : workerSessions(workspace.sessions).filter(isArchivedSession).length;
+	const archivedCount = isStandalone ? 0 : archivedProjectSessions(workspace.sessions).length;
 	const items: CommandItem[] = [];
 	const row = (id: string, title: string, action: CommandAction, extra: Partial<CommandItem> = {}) =>
 		items.push({ id: `project-action:${id}`, group: "current", title, action, ...extra });
@@ -644,7 +644,7 @@ export function buildCommands(ctx: CommandPaletteContext, t: TFunction = appI18n
 					action: { kind: "new-orchestrator", projectId: currentProject.id, hostId: currentProject.hostId },
 				});
 			}
-			const archivedCount = workerSessions(currentProject.sessions).filter(isArchivedSession).length;
+			const archivedCount = archivedProjectSessions(currentProject.sessions).length;
 			if (archivedCount > 0) {
 				items.push({
 					id: "current-open-archive",
@@ -834,7 +834,7 @@ export function buildCommands(ctx: CommandPaletteContext, t: TFunction = appI18n
 		keywords: ["deliverables", "outputs", "documents"],
 		action: { kind: "navigate", target: { to: "/artifacts" } },
 	});
-	const archivedTotal = workspaces.reduce((sum, workspace) => sum + workerSessions(workspace.sessions).filter(isArchivedSession).length, 0);
+	const archivedTotal = workspaces.reduce((sum, workspace) => sum + archivedProjectSessions(workspace.sessions).length, 0);
 	if (archivedTotal > 0) {
 		items.push({
 			id: "global-archived-sessions",

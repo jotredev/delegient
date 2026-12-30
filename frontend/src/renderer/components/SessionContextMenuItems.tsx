@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Archive, Cloud, Code2, Copy, ExternalLink, GitBranch, GitFork, Laptop, Pencil, Pin, PinOff, Play, Tag } from "@/components/app-icons";
+import { Archive, Cloud, Code2, Copy, ExternalLink, GitBranch, GitFork, Laptop, Pencil, Pin, PinOff, Play, Tag, Trash2 } from "@/components/app-icons";
 import type { OpenTarget } from "../../shared/editor-handoff";
 import { resumeAgentOnOpen, useCanResumeAgent } from "../hooks/useCanResumeAgent";
 import { useIsCloudSessionCreator } from "../hooks/useCloudAgentSwitch";
@@ -40,6 +40,8 @@ export function useCopyToClipboard() {
 export type SessionMenuOptions = {
 	/** Absent where the session cannot be archived from here. */
 	onArchive?: () => void;
+	/** Delete orchestrator, the menu's last row; only an orchestrator's menu offers it. */
+	onDelete?: () => void;
 	/** Absent where the title is not editable here; the row shows disabled. */
 	onRename?: () => void;
 	/** Key hint for the rename row, where a focused trigger takes one. */
@@ -56,7 +58,7 @@ export type SessionMenuOptions = {
  * Radix mounts only while open, so the lookups run on demand rather than once
  * per sidebar row. An absent session yields no entries.
  */
-export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onRename, renameShortcut, renameFirst, changeType }: SessionMenuOptions = {}): MenuEntry[] {
+export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onDelete, onRename, renameShortcut, renameFirst, changeType }: SessionMenuOptions = {}): MenuEntry[] {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
@@ -210,6 +212,11 @@ export function useSessionMenuEntries(session: WorkspaceSession | undefined, { o
 			{ kind: "separator", id: "session-archive-sep" },
 			{ kind: "item", id: "session-archive", icon: <Archive aria-hidden="true" />, label: t("shell.archiveSession"), onSelect: onArchive, accelerator: "a" },
 		);
+	}
+	// No letter: a row that deletes for good is chosen on purpose.
+	if (onDelete) {
+		if (!onArchive) entries.push({ kind: "separator", id: "session-delete-sep" });
+		entries.push({ kind: "item", id: "session-delete", icon: <Trash2 aria-hidden="true" />, label: t("deleteOrchestrator.menu"), onSelect: onDelete, destructive: true });
 	}
 	const rename = renameFirst ? entries.find((entry) => entry.id === "session-rename") : undefined;
 	if (!rename) return entries;
