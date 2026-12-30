@@ -109,7 +109,12 @@ export function listsOrchestratorRows(workspace: WorkspaceSummary): boolean {
 	);
 }
 
-export type OrchestratorGroup = { orchestrator: WorkspaceSession; workers: WorkspaceSession[] };
+export type OrchestratorGroup = {
+	orchestrator: WorkspaceSession;
+	workers: WorkspaceSession[];
+	/** It has created a worker the list still knows, ended ones included. */
+	hasListedWorkers: boolean;
+};
 
 /** A project's live orchestrators, oldest first, each with its live workers. */
 export function orchestratorGroups(sessions: WorkspaceSession[]): OrchestratorGroup[] {
@@ -122,6 +127,9 @@ export function orchestratorGroups(sessions: WorkspaceSession[]): OrchestratorGr
 		.map((orchestrator) => ({
 			orchestrator,
 			workers: workers.filter((worker) => worker.orchestratorSessionId === orchestrator.id),
+			hasListedWorkers: sessions.some(
+				(session) => session.orchestratorSessionId === orchestrator.id && !isOrchestratorSession(session),
+			),
 		}));
 }
 

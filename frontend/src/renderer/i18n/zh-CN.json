@@ -530,6 +530,8 @@
 	"sidebar.addToProject": "添加到 {{name}}",
 	"sidebar.orchestratorActions": "{{name}} 的操作",
 	"sidebar.toggleWorkers": "展开或收起 {{name}} 的 worker",
+	"sidebar.noWorkersYet": "还没有 worker",
+	"sidebar.noWorkersRunning": "没有正在工作的 worker",
 	"board.filter.attention": "轮到你了",
 	"board.filter.prs": "含 PR",
 	"board.filter.empty": "没有匹配此筛选条件的任务",

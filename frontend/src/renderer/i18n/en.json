@@ -492,6 +492,8 @@
 	"sidebar.addToProject": "Add to {{name}}",
 	"sidebar.orchestratorActions": "Actions for {{name}}",
 	"sidebar.toggleWorkers": "Toggle {{name}} workers",
+	"sidebar.noWorkersYet": "No workers yet",
+	"sidebar.noWorkersRunning": "No worker is working",
 	"board.filter.attention": "Your turn",
 	"board.filter.prs": "With PR",
 	"board.filter.empty": "No tasks match this filter",

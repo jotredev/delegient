@@ -530,6 +530,8 @@
 	"sidebar.addToProject": "{{name}}에 추가",
 	"sidebar.orchestratorActions": "{{name}} 작업",
 	"sidebar.toggleWorkers": "{{name}} 워커 펼치기/접기",
+	"sidebar.noWorkersYet": "아직 워커가 없습니다",
+	"sidebar.noWorkersRunning": "작업 중인 워커가 없습니다",
 	"board.filter.attention": "내 차례",
 	"board.filter.prs": "PR 있음",
 	"board.filter.empty": "이 필터와 일치하는 작업이 없습니다",

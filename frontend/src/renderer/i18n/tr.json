@@ -492,6 +492,8 @@
 	"sidebar.addToProject": "{{name}} içine ekle",
 	"sidebar.orchestratorActions": "{{name}} için işlemler",
 	"sidebar.toggleWorkers": "{{name}} worker'larını aç/kapat",
+	"sidebar.noWorkersYet": "Henüz worker yok",
+	"sidebar.noWorkersRunning": "Çalışan worker yok",
 	"board.filter.attention": "Sıra sende",
 	"board.filter.prs": "PR ile",
 	"board.filter.empty": "Bu filtreyle eşleşen görev yok",

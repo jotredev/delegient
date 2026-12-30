@@ -4716,8 +4716,8 @@ describe("Sidebar orchestrator rows", () => {
 		expect(row("Orchestrator")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Open webhook" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Open manual task" })).not.toBeInTheDocument();
-		// Only an orchestrator with workers has a chevron.
-		expect(screen.queryByLabelText("Toggle Orchestrator workers")).not.toBeInTheDocument();
+		// Every orchestrator has its chevron, with or without workers.
+		expect(screen.getByLabelText("Toggle Orchestrator workers")).toBeInTheDocument();
 	});
 
 	it("opens and closes an orchestrator's workers and remembers it", async () => {
