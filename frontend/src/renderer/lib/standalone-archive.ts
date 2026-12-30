@@ -1,5 +1,6 @@
 import {
 	ownScratchpadWorkspaces,
+	isOrchestratorSession,
 	workerSessions,
 	type WorkspaceSession,
 	type WorkspaceSummary,
@@ -17,6 +18,14 @@ export function isArchivedSession(session: WorkspaceSession): boolean {
 		session.isTerminated === true ||
 		session.status === "terminated"
 	);
+}
+
+/**
+ * What a project's Archived sessions lists: its archived workers and its
+ * archived orchestrators, which only leave the sidebar once terminated.
+ */
+export function archivedProjectSessions(sessions: readonly WorkspaceSession[]): WorkspaceSession[] {
+	return sessions.filter((session) => (isOrchestratorSession(session) ? session.isTerminated === true : isArchivedSession(session)));
 }
 
 export function archivedStandaloneSessions(

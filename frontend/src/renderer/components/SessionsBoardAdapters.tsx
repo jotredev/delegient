@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -21,7 +22,8 @@ import { aoBridge } from "../lib/bridge";
 import { clientForHost } from "../lib/host-clients";
 import { commitSessionRename } from "../lib/commit-session-rename";
 import { MAX_SESSION_DISPLAY_NAME_LEN } from "../hooks/useSessionRename";
-import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
+import { useRemoteHostWorkspacesQuery, useWorkspaceQuery, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
+import { useWorkerQueue, workerQueueQueryKey } from "../hooks/useWorkerQueue";
 import { keptArtifactsQueryKey } from "../hooks/useKeptArtifacts";
 import { useSettings } from "../hooks/useSettings";
 import { prepareUnpublish, sessionDeleteTargets, sessionPublishedCheck, warnLinksStillLive } from "../lib/unpublish-artifacts";
@@ -34,7 +36,7 @@ import { agentLabel } from "../lib/agent-options";
 import { taskTypeLabel } from "../lib/task-type";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
 import type { WorkflowNode } from "../lib/workflow-graph";
-import { sessionDeliverables, trackerIssueLink } from "../types/workspace";
+import { isOrchestratorSession, sessionDeliverables, sessionIsActive, trackerIssueLink, workerSessions } from "../types/workspace";
 import { formatCPU, formatMemory, type SessionMemoryReading } from "../hooks/useSessionMemory";
 import type { ChipTone } from "@aoagents/product-ui";
 import { useSessionScmSummary } from "../hooks/useSessionScmSummary";
@@ -912,8 +914,105 @@ function ArchiveDeleteButton({
 	);
 }
 
+/**
+ * The one confirmation for deleting an orchestrator, running or archived: it is
+ * stopped, its folder released and its conversation deleted in one request.
+ */
+export function DeleteOrchestratorDialog({
+	onDeleted,
+	onOpenChange,
+	open,
+	session,
+}: {
+	onDeleted?: () => void;
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
+	session: WorkspaceSession;
+}) {
+	const { t } = useTranslation();
+	const queryClient = useQueryClient();
+	const navigate = useNavigate();
+	const router = useRouter({ warn: false });
+	const { hostId, workspaceId } = session;
+	const local = useWorkspaceQuery({ enabled: open && !hostId, subscribed: open && !hostId });
+	const remote = useRemoteHostWorkspacesQuery(hostId ?? "", { enabled: open && Boolean(hostId), subscribed: open && Boolean(hostId) });
+	const queue = useWorkerQueue(open ? workspaceId : undefined, hostId);
+	const [deleting, setDeleting] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) setError(null);
+	}
+	const sessions = (hostId ? remote.data : local.data)?.find((workspace) => workspace.id === workspaceId)?.sessions ?? [];
+	// What the confirmation says follows the session as it is now.
+	const working = (sessions.find((candidate) => candidate.id === session.id) ?? session).status === "working";
+	const workers = workerSessions(sessions).filter((worker) => worker.orchestratorSessionId === session.id && sessionIsActive(worker)).length;
+	const queued = queue.data?.entries.filter((entry) => entry.requestedBy === session.id).length ?? 0;
+	const confirmDelete = async () => {
+		setDeleting(true);
+		setError(null);
+		try {
+			const { error: deleteError } = await (hostId ? clientForHost(hostId) : apiClient).DELETE("/api/v1/sessions/{sessionId}", {
+				// cleanup and keepArtifacts say the same to a host too old to know stop.
+				params: { path: { sessionId: session.id }, query: { stop: true, cleanup: true, keepArtifacts: true } },
+			});
+			if (deleteError) {
+				setError((deleteError as { code?: string }).code === "ORCHESTRATOR_WORKSPACE_DIRTY"
+					? t("deleteOrchestrator.dirty")
+					: t("deleteOrchestrator.failed", { reason: apiErrorMessage(deleteError, t("deleteSession.failed")) }));
+				return;
+			}
+			onOpenChange(false);
+			onDeleted?.();
+			if (router?.state.location.pathname.split("/").includes(session.id)) {
+				void navigate(hostId
+					? { to: "/host/$hostId/project/$projectId", params: { hostId, projectId: workspaceId } }
+					: { to: "/projects/$projectId", params: { projectId: workspaceId } });
+			}
+		} catch (err) {
+			setError(t("deleteOrchestrator.failed", { reason: err instanceof Error ? err.message : t("deleteSession.failed") }));
+		} finally {
+			setDeleting(false);
+			// Also after a failure: the orchestrator may already be stopped.
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: workspaceQueryKeyForHost(hostId) }),
+				queryClient.invalidateQueries({ queryKey: workerQueueQueryKey(workspaceId, hostId) }),
+				queryClient.invalidateQueries({ queryKey: keptArtifactsQueryKey }),
+			]);
+		}
+	};
+	return (
+		<ConfirmDialog
+			busy={deleting}
+			confirmAriaLabel={t("deleteOrchestrator.confirmAria")}
+			confirmLabel={deleting ? t("deleteSession.deleting") : t("deleteSession.confirm")}
+			description={t("deleteOrchestrator.body")}
+			destructive
+			error={error}
+			initialFocus="cancel"
+			onConfirm={() => void confirmDelete()}
+			onOpenChange={onOpenChange}
+			open={open}
+			title={t("deleteOrchestrator.title", { name: session.title })}
+		>
+			{working || workers > 0 || queued > 0 ? (
+				<ul className="flex flex-col gap-1 text-control leading-5 text-foreground">
+					{working ? <li>{t("deleteOrchestrator.working")}</li> : null}
+					{workers > 0 ? <li>{t("deleteOrchestrator.workers", { count: workers })}</li> : null}
+					{queued > 0 ? <li>{t("deleteOrchestrator.queued", { count: queued })}</li> : null}
+				</ul>
+			) : null}
+		</ConfirmDialog>
+	);
+}
+
 /** The confirm behind every "delete permanently" on an archived session. */
-export function DeleteArchivedSessionDialog({
+export function DeleteArchivedSessionDialog(props: Parameters<typeof DeleteOrchestratorDialog>[0]) {
+	return isOrchestratorSession(props.session) ? <DeleteOrchestratorDialog {...props} /> : <DeleteSessionDialog {...props} />;
+}
+
+function DeleteSessionDialog({
 	onDeleted,
 	onOpenChange,
 	open,

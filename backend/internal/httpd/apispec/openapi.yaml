@@ -8507,6 +8507,20 @@ paths:
             and listed by GET /api/v1/kept-artifacts until they are deleted one by
             one. Otherwise they are deleted with the session.
           type: boolean
+      - description: 'Orchestrators only. When true, it is stopped if running, its
+          worktree is released and it is deleted, keeping its artifact files; its
+          queued worker tasks are cancelled. A worktree with uncommitted changes is
+          never forced: the orchestrator is left untouched. cleanup and keepArtifacts
+          are ignored.'
+        in: query
+        name: stop
+        schema:
+          description: 'Orchestrators only. When true, it is stopped if running, its
+            worktree is released and it is deleted, keeping its artifact files; its
+            queued worker tasks are cancelled. A worktree with uncommitted changes
+            is never forced: the orchestrator is left untouched. cleanup and keepArtifacts
+            are ignored.'
+          type: boolean
       responses:
         "200":
           content:

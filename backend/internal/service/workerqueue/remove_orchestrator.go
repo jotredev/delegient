@@ -1,0 +1,66 @@
+package workerqueue
+
+import (
+	"context"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+// RemoveOrchestrator runs remove, which deletes an orchestrator, without
+// letting any of its queued tasks start meanwhile. Once it succeeds those
+// tasks are cancelled: they would start with nobody to coordinate them and
+// their notices would reach another orchestrator. When it fails they stay.
+func (s *Service) RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func() error) error {
+	s.setRemoving(projectID, id, true)
+	defer func() {
+		s.setRemoving(projectID, id, false)
+		s.Nudge(projectID)
+	}()
+	if err := remove(); err != nil {
+		return err
+	}
+	// The orchestrator is gone, so a cancelled request must not leave its queue.
+	return s.cancelQueuedBy(context.WithoutCancel(ctx), projectID, id)
+}
+
+func (s *Service) cancelQueuedBy(ctx context.Context, projectID domain.ProjectID, id domain.SessionID) error {
+	unlock := s.lockProject(projectID)
+	defer unlock()
+	entries, err := s.d.Store.ListQueuedSpawns(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Request.ParentSessionID != id || s.isStarting(e.ID) {
+			continue
+		}
+		if _, err := s.d.Store.DeleteQueuedSpawn(ctx, e.ID); err != nil {
+			return err
+		}
+		s.d.Log.Info("worker queue: task of a deleted orchestrator cancelled", "project", projectID, "issue", e.IssueNumber, "orchestrator", id)
+	}
+	return nil
+}
+
+// setRemoving holds or releases an orchestrator's queued tasks. It takes the
+// project lock so no dispatch is halfway through claiming one.
+func (s *Service) setRemoving(projectID domain.ProjectID, id domain.SessionID, on bool) {
+	unlock := s.lockProject(projectID)
+	defer unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if on {
+		s.removing[id]++
+		return
+	}
+	s.removing[id]--
+	if s.removing[id] <= 0 {
+		delete(s.removing, id)
+	}
+}
+
+func (s *Service) isRemoving(id domain.SessionID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.removing[id] > 0
+}

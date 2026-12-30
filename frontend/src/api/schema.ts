@@ -22989,6 +22989,8 @@ export interface operations {
                 cleanup?: boolean;
                 /** @description When true, the session's artifact files are kept, view only, and listed by GET /api/v1/kept-artifacts until they are deleted one by one. Otherwise they are deleted with the session. */
                 keepArtifacts?: boolean;
+                /** @description Orchestrators only. When true, it is stopped if running, its worktree is released and it is deleted, keeping its artifact files; its queued worker tasks are cancelled. A worktree with uncommitted changes is never forced: the orchestrator is left untouched. cleanup and keepArtifacts are ignored. */
+                stop?: boolean;
             };
             header?: never;
             path: {

@@ -2506,10 +2506,49 @@ type sessionKeepingDeleteService interface {
 	DeleteKeepingArtifacts(ctx context.Context, id domain.SessionID, cleanup bool) error
 }
 
+// orchestratorDeleteService stops and deletes an orchestrator in one step.
+type orchestratorDeleteService interface {
+	DeleteOrchestrator(ctx context.Context, id domain.SessionID) error
+}
+
+// orchestratorQueue holds and then cancels a deleted orchestrator's queued
+// worker tasks. *workerqueue.Service implements it.
+type orchestratorQueue interface {
+	RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func() error) error
+}
+
+func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.Request) {
+	svc, ok := c.Svc.(orchestratorDeleteService)
+	if !ok {
+		apispec.NotImplemented(w, r, http.MethodDelete, "/api/v1/sessions/{sessionId}")
+		return
+	}
+	id := sessionID(r)
+	remove := func() error { return svc.DeleteOrchestrator(r.Context(), id) }
+	var err error
+	if queue, ok := c.Queue.(orchestratorQueue); ok {
+		var sess domain.Session
+		if sess, err = c.Svc.Get(r.Context(), id); err == nil {
+			err = queue.RemoveOrchestrator(r.Context(), sess.ProjectID, id, remove)
+		}
+	} else {
+		err = remove()
+	}
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, DeleteSessionResponse{OK: true, SessionID: id})
+}
+
 // deleteSession permanently removes a terminated session's record. The service
 // refuses a live session, and one whose worktree is not cleaned up yet unless
 // the caller asks it to clean it up first.
 func (c *SessionsController) deleteSession(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("stop") == "true" {
+		c.deleteOrchestrator(w, r)
+		return
+	}
 	svc, ok := c.Svc.(sessionDeleteService)
 	if !ok {
 		apispec.NotImplemented(w, r, http.MethodDelete, "/api/v1/sessions/{sessionId}")

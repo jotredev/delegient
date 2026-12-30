@@ -1548,6 +1548,7 @@ type RollbackSessionResponse struct {
 type DeleteSessionQuery struct {
 	Cleanup       bool `query:"cleanup,omitempty" description:"When true, a worktree that is still on disk is cleaned up first, the way session cleanup does it; a dirty or locked worktree is never forced and refuses the delete."`
 	KeepArtifacts bool `query:"keepArtifacts,omitempty" description:"When true, the session's artifact files are kept, view only, and listed by GET /api/v1/kept-artifacts until they are deleted one by one. Otherwise they are deleted with the session."`
+	Stop          bool `query:"stop,omitempty" description:"Orchestrators only. When true, it is stopped if running, its worktree is released and it is deleted, keeping its artifact files; its queued worker tasks are cancelled. A worktree with uncommitted changes is never forced: the orchestrator is left untouched. cleanup and keepArtifacts are ignored."`
 }
 
 // ListKeptArtifactsResponse is the body of GET /api/v1/kept-artifacts.
