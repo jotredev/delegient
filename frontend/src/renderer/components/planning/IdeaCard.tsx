@@ -3,7 +3,6 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { FileText, MessageSquare, MoreVertical } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
-import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
@@ -12,7 +11,7 @@ import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { IdeaLaunchActions } from "./IdeaLaunchActions";
-import { IDEA_STATUS } from "./presentation";
+import { IdeaStatusBadge } from "./IdeaStatusBadge";
 import { useAnswerPlanningQuestion, useDeletePlanningIdea, useSetPlanningIdeaDone, type PlanningIdea } from "./usePlanning";
 
 /** The oldest unanswered question, answered in place. */
@@ -67,7 +66,6 @@ export function IdeaCard({ idea }: { idea: PlanningIdea }) {
 	const setDone = useSetPlanningIdeaDone(idea.id);
 	const remove = useDeletePlanningIdea();
 	const [confirming, setConfirming] = useState(false);
-	const status = IDEA_STATUS[idea.status];
 	const openDocument = () =>
 		void navigate({ to: "/projects/$projectId/planning/ideas/$ideaId", params: { projectId: idea.projectId, ideaId: idea.id } });
 	const chatId = idea.chatSessionId;
@@ -81,10 +79,7 @@ export function IdeaCard({ idea }: { idea: PlanningIdea }) {
 	return (
 		<article aria-label={idea.title} className="mb-3 flex break-inside-avoid flex-col gap-3 rounded-xl bg-(--group) p-4">
 			<header className="flex items-center justify-between gap-2">
-				<span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", status.tone)}>
-					{status.Icon ? <status.Icon aria-hidden="true" className={cn(status.spin && "animate-spin motion-reduce:animate-none")} /> : <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
-					{t(status.label)}
-				</span>
+				<IdeaStatusBadge status={idea.status} />
 				<time dateTime={idea.updatedAt} className="shrink-0 text-xs tabular-nums text-muted-foreground">
 					{formatTimeCompact(idea.updatedAt)}
 				</time>

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileText } from "@/components/app-icons";
+import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { IdeaLaunchActions } from "./IdeaLaunchActions";
 import { IdeaStatusBadge } from "./IdeaStatusBadge";
@@ -11,7 +12,8 @@ import { usePlanningIdeas } from "./usePlanning";
 export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string; sessionId: string }) {
 	const { t } = useTranslation();
 	// In the order they came up in the chat, so a card never jumps while the agent saves.
-	const ideas = (usePlanningIdeas(projectId).data ?? [])
+	const read = usePlanningIdeas(projectId);
+	const ideas = (read.data ?? [])
 		.filter((idea) => idea.chatSessionId === sessionId)
 		.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -28,7 +30,7 @@ export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string;
 	return (
 		<aside aria-label={title} className="flex w-68 shrink-0 flex-col rounded-2xl bg-raised">
 			<h2 className="px-4 pb-2 pt-4 text-sm font-semibold text-foreground">
-				{title} <span className="font-normal text-muted-foreground">{ideas.length}</span>
+				{title} {read.data ? <span className="font-normal text-muted-foreground">{ideas.length}</span> : null}
 			</h2>
 			<ul className="board-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2">
 				{ideas.map((idea) => (
@@ -53,7 +55,18 @@ export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string;
 						</Link>
 					</li>
 				))}
-				{ideas.length === 0 ? <li className="px-1 text-caption text-muted-foreground">{t("planning.chat.noIdeas")}</li> : null}
+				{read.isPending ? (
+					<li role="status" className="px-1 text-caption text-muted-foreground">{t("planning.panel.loading")}</li>
+				) : read.isError && !read.data ? (
+					<li role="alert" className="flex flex-col items-start gap-2 px-1 text-caption text-destructive">
+						{t("planning.panel.ideasFailed")}
+						<Button type="button" size="sm" variant="secondary" onClick={() => void read.refetch()}>
+							{t("planning.panel.retry")}
+						</Button>
+					</li>
+				) : ideas.length === 0 ? (
+					<li className="px-1 text-caption text-muted-foreground">{t("planning.chat.noIdeas")}</li>
+				) : null}
 			</ul>
 			<div className="flex flex-col gap-2 px-3 pb-3">
 				{selected.length > 0 ? <p className="px-1 text-caption text-muted-foreground">{t("planning.chat.selected", { count: selected.length })}</p> : null}

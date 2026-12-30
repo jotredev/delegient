@@ -102,6 +102,33 @@ describe("PlanningChatView", () => {
 		expect(await screen.findByText("Atajos")).toBeInTheDocument();
 	});
 
+	it("never says there are no ideas before a read has answered", () => {
+		GET.mockImplementation(async (path: string) =>
+			path === "/api/v1/sessions/{sessionId}" ? { data: { session } } : new Promise(() => {}),
+		);
+		renderView();
+		return screen.findByRole("complementary").then((panel) => {
+			expect(within(panel).getByRole("status")).toHaveTextContent("Loading…");
+			expect(within(panel).queryByText("No ideas yet")).not.toBeInTheDocument();
+			expect(within(panel).queryByText("0")).not.toBeInTheDocument();
+		});
+	});
+
+	it("says the ideas could not be read and reads them again", async () => {
+		const user = userEvent.setup();
+		const answer = GET.getMockImplementation()!;
+		let failing = true;
+		GET.mockImplementation(async (path: string) =>
+			failing && path.endsWith("/planning/ideas") ? { error: { code: "X", message: "nope" } } : answer(path),
+		);
+		renderView();
+		const panel = await screen.findByRole("complementary");
+		expect(await within(panel).findByRole("alert")).toHaveTextContent("Couldn’t load the ideas");
+		failing = false;
+		await user.click(within(panel).getByRole("button", { name: "Retry" }));
+		expect(await within(panel).findByText("Dictado")).toBeInTheDocument();
+	});
+
 	it("opens a closed chat to read and resume", async () => {
 		session = { ...session, status: "terminated", isTerminated: true };
 		renderView();
