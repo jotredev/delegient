@@ -201,6 +201,9 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewe
 // rule names. Not "dontAsk": it would also refuse the review POST, and newer
 // adapters drop it from their mode list.
 func claudeReadOnlySession(cfg acpdriver.LaunchConfig, record func(reviewID, launchID, label string)) acpdriver.ReadOnlySession {
+	if ports.IsPlanningChatEnv(cfg.Env) {
+		return planningSession(cfg.Permissions)
+	}
 	var denied func(label string)
 	if reviewID := strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_SESSION_ID"]); reviewID != "" && record != nil {
 		launchID := strings.TrimSpace(cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"])
@@ -585,7 +588,7 @@ func validateClaudeACPExecutable(binary, goos string) error {
 func claudeSessionMeta(cfg acpdriver.LaunchConfig) map[string]any {
 	meta := map[string]any{}
 	standing := strings.TrimSpace(cfg.SystemPrompt)
-	if !cfg.DisableTools && claudeTodoToolsEnabled(cfg.Env) {
+	if !cfg.DisableTools && !ports.IsPlanningChatEnv(cfg.Env) && claudeTodoToolsEnabled(cfg.Env) {
 		if standing != "" {
 			standing += "\n\n"
 		}
@@ -614,6 +617,8 @@ func claudeSessionMeta(cfg acpdriver.LaunchConfig) map[string]any {
 		options["tools"] = []string{}
 		options["strictMcpConfig"] = true
 		options["disallowedTools"] = []string{"mcp__*"}
+	} else if cfg.ReadOnly && ports.IsPlanningChatEnv(cfg.Env) {
+		applyPlanningOptions(options)
 	} else if cfg.ReadOnly {
 		// The adapter passes these to Claude Code as --allowedTools and
 		// --disallowedTools; deny rules hold in every permission mode.

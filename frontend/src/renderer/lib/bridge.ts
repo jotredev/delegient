@@ -126,6 +126,17 @@ export const aoBridge: AoBridge =
 				await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(bytes)], { type: "image/png" }) })]);
 			},
 		},
+		// Outside the desktop app a browser can only download the file.
+		planningDocument: async ({ action, title, content }) => {
+			if (action !== "save") return { done: false };
+			const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `${title}.md`;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 0);
+			return { done: true };
+		},
 		chatImage: {
 			fetch: async (url: string) => {
 				const response = await fetch(url);

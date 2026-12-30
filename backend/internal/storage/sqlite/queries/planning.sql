@@ -115,3 +115,29 @@ SELECT * FROM planning_idea_launches WHERE idea_id = ? ORDER BY created_at, rowi
 
 -- name: MarkPlanningLaunchIntegrated :exec
 UPDATE planning_idea_launches SET integrated_at = ? WHERE id = ? AND integrated_at IS NULL;
+
+-- name: GetPlanningLaunchState :one
+SELECT * FROM planning_launch_state WHERE launch_id = ?;
+
+-- name: UpsertPlanningLaunchState :exec
+INSERT INTO planning_launch_state (launch_id, plan_id, pending_workers) VALUES (?, ?, ?)
+ON CONFLICT (launch_id) DO UPDATE SET plan_id = excluded.plan_id, pending_workers = excluded.pending_workers;
+
+-- name: ListPlanningLaunchPRs :many
+SELECT * FROM planning_launch_prs WHERE launch_id = ? ORDER BY url;
+
+-- name: UpsertPlanningLaunchPR :exec
+INSERT INTO planning_launch_prs (launch_id, url, number, merged, closed, is_final) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (launch_id, url) DO UPDATE SET number = excluded.number, merged = excluded.merged, closed = excluded.closed, is_final = excluded.is_final;
+
+-- name: KeepPlanningLaunchPRs :exec
+-- The pull requests of an orchestrator being replaced, seen or not by a sweep.
+INSERT OR IGNORE INTO planning_launch_prs (launch_id, url, number, merged, closed)
+SELECT l.id, p.url, p.number, p.pr_state = 'merged', p.pr_state = 'closed'
+FROM planning_idea_launches l
+JOIN pr p ON p.session_id = l.orchestrator_session_id
+WHERE l.orchestrator_session_id = sqlc.arg(from_id);
+
+-- name: ReassignPlanningLaunches :exec
+UPDATE planning_idea_launches SET orchestrator_session_id = sqlc.arg(to_id)
+WHERE orchestrator_session_id = sqlc.arg(from_id);

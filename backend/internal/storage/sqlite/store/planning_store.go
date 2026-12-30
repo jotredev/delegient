@@ -373,6 +373,58 @@ func (s *Store) MarkPlanningLaunchIntegrated(ctx context.Context, id string, at 
 	return s.qw.MarkPlanningLaunchIntegrated(ctx, gen.MarkPlanningLaunchIntegratedParams{ID: id, IntegratedAt: sql.NullTime{Time: at, Valid: true}})
 }
 
+// GetPlanningLaunchWork reads what was last seen of a launch's work; a launch
+// never looked at has none.
+func (s *Store) GetPlanningLaunchWork(ctx context.Context, launchID string) (domain.PlanningLaunchWork, error) {
+	var work domain.PlanningLaunchWork
+	state, err := s.qr.GetPlanningLaunchState(ctx, launchID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return work, fmt.Errorf("read work of launch %s: %w", launchID, err)
+	default:
+		work.PlanID = state.PlanID
+		if err := json.Unmarshal([]byte(state.PendingWorkers), &work.PendingWorkers); err != nil {
+			return work, fmt.Errorf("read pending workers of launch %s: %w", launchID, err)
+		}
+	}
+	rows, err := s.qr.ListPlanningLaunchPRs(ctx, launchID)
+	if err != nil {
+		return work, fmt.Errorf("list pull requests of launch %s: %w", launchID, err)
+	}
+	for _, r := range rows {
+		work.PRs = append(work.PRs, domain.PlanningLaunchPR{
+			URL: r.URL, Number: int(r.Number), Merged: r.Merged, Closed: r.Closed, Final: r.IsFinal,
+		})
+	}
+	return work, nil
+}
+
+// SavePlanningLaunchWork records what was seen of a launch's work.
+func (s *Store) SavePlanningLaunchWork(ctx context.Context, launchID string, work domain.PlanningLaunchWork) error {
+	pending, err := json.Marshal(append([]domain.SessionID{}, work.PendingWorkers...))
+	if err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.inTx(ctx, "save planning launch work", func(q *gen.Queries) error {
+		if err := q.UpsertPlanningLaunchState(ctx, gen.UpsertPlanningLaunchStateParams{
+			LaunchID: launchID, PlanID: work.PlanID, PendingWorkers: string(pending),
+		}); err != nil {
+			return err
+		}
+		for _, pr := range work.PRs {
+			if err := q.UpsertPlanningLaunchPR(ctx, gen.UpsertPlanningLaunchPRParams{
+				LaunchID: launchID, URL: pr.URL, Number: int64(pr.Number), Merged: pr.Merged, Closed: pr.Closed, IsFinal: pr.Final,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func planningIdeaWritten(rows int64, err error) error {
 	if err != nil {
 		return err

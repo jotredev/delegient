@@ -1,4 +1,5 @@
 import type { GitHubIssueArtifact, GitHubIssueArtifactResult, GitHubIssueChoice } from "./shared/github-issue-artifact";
+import { PLANNING_DOCUMENT_CHANNEL, type PlanningDocumentRequest, type PlanningDocumentResult } from "./shared/planning-document";
 import type { TriageResult } from "./main/triage-launch";
 import type { VaultListResult } from "./main/browser-vault-ipc";
 import type { VaultAuditEntry, VaultItemInput, VaultItemSummary } from "./main/browser-vault-store";
@@ -591,6 +592,8 @@ const api = {
 		readText: () => ipcRenderer.invoke("clipboard:readText") as Promise<string>,
 		writeImage: (bytes: Uint8Array) => ipcRenderer.invoke("clipboard:writeImage", bytes) as Promise<void>,
 	},
+	planningDocument: (request: PlanningDocumentRequest) =>
+		ipcRenderer.invoke(PLANNING_DOCUMENT_CHANNEL, request) as Promise<PlanningDocumentResult>,
 	chatImage: {
 		fetch: (url: string) => ipcRenderer.invoke("chatImage:fetch", url) as Promise<{ bytes: Uint8Array; mimeType: string }>,
 		save: (input: { name: string; bytes: Uint8Array }) => ipcRenderer.invoke("chatImage:save", input) as Promise<boolean>,

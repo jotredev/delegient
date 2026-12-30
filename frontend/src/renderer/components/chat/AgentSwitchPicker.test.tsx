@@ -48,7 +48,7 @@ vi.mock("../../hooks/useAgentModelsQuery", () => ({
 	}),
 }));
 
-function open(pending?: PendingAgentSwitch, terminal = false, harness = "claude-code", extra: Partial<PickerSource> = {}, loading = false, loadingModels = false, savedModel?: string, account?: AccountChoice) {
+function open(pending?: PendingAgentSwitch, terminal = false, harness = "claude-code", extra: Partial<PickerSource> = {}, loading = false, loadingModels = false, savedModel?: string, account?: AccountChoice, only?: string[]) {
 	const onPendingChange = vi.fn();
 	const current: PickerSource = {
 		models: [{ id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }],
@@ -69,7 +69,7 @@ function open(pending?: PendingAgentSwitch, terminal = false, harness = "claude-
 				loading={loading}
 				loadingModels={loadingModels}
 				savedModel={savedModel}
-				agentSwitch={{ projectId: "p", pending, onPendingChange, account }}
+				agentSwitch={{ projectId: "p", pending, onPendingChange, account, only }}
 			/>
 		</QueryClientProvider>,
 	);
@@ -559,6 +559,15 @@ describe("AgentModelPicker", () => {
 		await vi.waitFor(() => expect(rail.queryByRole("radio", { name: /^Hermes/ })).not.toBeInTheDocument());
 		expect(rail.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label") ?? radio.textContent))
 			.toEqual(["Claude Code", "Codex", "AGY", "Grok"]);
+	});
+
+	it("offers only the agents it is limited to", async () => {
+		hostSettings.value = { chatHarnesses: ["claude-code", "codex", "grok", "agy"] };
+		const user = userEvent.setup();
+		open(undefined, false, "claude-code", {}, false, false, undefined, undefined, ["claude-code", "codex"]);
+		await user.click(screen.getByRole("button", { name: /Agent, model and reasoning effort/ }));
+		const rail = within(screen.getByRole("radiogroup", { name: "Agents" }));
+		expect(rail.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label") ?? radio.textContent)).toEqual(["Claude Code", "Codex"]);
 	});
 
 	it("hides agents that are not installed or signed in", async () => {

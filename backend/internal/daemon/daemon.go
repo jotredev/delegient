@@ -1433,12 +1433,17 @@ func Run(buildVersion string) (retErr error) {
 	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, workerQueue, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
 	planningSvc.SetPlans(workflowSvc)
+	planningSvc.SetCards(chatSvc)
+	chatSvc.SetPlanningAnswers(planningSvc)
+	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
+	planningSweepDone := startPlanningSweep(ctx, planningLauncher)
+	defer func() { stop(); <-planningSweepDone }()
 	stopWorkerQueue := workerQueue.Start(ctx, cdcPipe.Broadcaster)
 	defer stopWorkerQueue()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
 		Workflow:           workflowSvc,
-		Planning:           planningSvc,
+		Planning:           planningLauncher,
 		PlannerSessions:    planningSvc,
 		SpawnQueue:         workerQueue,
 		PowerChanged:       powerChanged(workflowTracker),

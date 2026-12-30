@@ -411,6 +411,12 @@ func (a *API) Register(root chi.Router) {
 						clone.ServeHTTP(w, req)
 						return
 					}
+					// planning_ask holds its request until the person answers.
+					if chi.RouteContext(req.Context()).RoutePattern() == "/api/v1/planning/ideas/{ideaId}/questions" &&
+						req.URL.Query().Get("ask") == "true" {
+						next.ServeHTTP(w, req)
+						return
+					}
 					// A run_steps batch may run for the driver's full 60 s before
 					// its step report and closing window read, and an action is
 					// followed by its own read: either outlasts the REST budget.

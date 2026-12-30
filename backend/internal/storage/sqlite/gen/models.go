@@ -729,6 +729,21 @@ type PlanningIdeaVersion struct {
 	CreatedAt time.Time
 }
 
+type PlanningLaunchPR struct {
+	LaunchID string
+	URL      string
+	Number   int64
+	Merged   bool
+	Closed   bool
+	IsFinal  bool
+}
+
+type PlanningLaunchState struct {
+	LaunchID       string
+	PlanID         string
+	PendingWorkers string
+}
+
 type PlanningQuestion struct {
 	ID            string
 	IdeaID        string

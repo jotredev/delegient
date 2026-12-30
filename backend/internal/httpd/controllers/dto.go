@@ -5658,21 +5658,21 @@ type PlanningIssueResponse struct {
 	Issue planning.IssueView `json:"issue"`
 }
 
-// PlanningIdeasRequest names the ideas to act on.
-type PlanningIdeasRequest struct {
+// CreatePlanningIssuesRequest publishes ideas as issues, one per idea.
+type CreatePlanningIssuesRequest struct {
 	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
-}
-
-// PlanningIssueResult is what creating one idea's issue did.
-type PlanningIssueResult struct {
-	IdeaID string                 `json:"ideaId"`
-	Issue  *planning.IssueRefView `json:"issue,omitempty"`
-	Error  string                 `json:"error,omitempty"`
+	// Preview reports the repository and titles and creates nothing.
+	Preview bool `json:"preview,omitempty"`
 }
 
 // CreatePlanningIssuesResponse reports each idea's issue.
-type CreatePlanningIssuesResponse struct {
-	Results []PlanningIssueResult `json:"results" nullable:"false"`
+type CreatePlanningIssuesResponse planning.IssuesResult
+
+// LaunchPlanningIdeasRequest takes ideas to one orchestrator.
+type LaunchPlanningIdeasRequest struct {
+	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
+	// RequestID stays the same when the same request is sent again.
+	RequestID string `json:"requestId" required:"true"`
 }
 
 // LaunchPlanningIdeasResponse names the orchestrator the ideas went to.

@@ -2660,7 +2660,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create issues from ideas (not available yet) */
+        /** Create one issue per idea, or preview it */
         post: operations["createPlanningIssues"];
         delete?: never;
         options?: never;
@@ -2694,7 +2694,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Launch ideas into an orchestrator (not available yet) */
+        /** Launch ideas into an orchestrator */
         post: operations["launchPlanningIdeas"];
         delete?: never;
         options?: never;
@@ -8542,7 +8542,13 @@ export interface components {
             summary?: string;
             title: string;
         };
+        CreatePlanningIssuesRequest: {
+            ideaIds: string[];
+            preview?: boolean;
+        };
         CreatePlanningIssuesResponse: {
+            provider: string;
+            repo: string;
             results: components["schemas"]["PlanningIssueResult"][];
         };
         CreateReportRequest: {
@@ -9058,6 +9064,10 @@ export interface components {
             freed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        LaunchPlanningIdeasRequest: {
+            ideaIds: string[];
+            requestId: string;
         };
         LaunchPlanningIdeasResponse: {
             sessionId: string;
@@ -9748,9 +9758,6 @@ export interface components {
             title: string;
             version: number;
         };
-        PlanningIdeasRequest: {
-            ideaIds: string[];
-        };
         PlanningIssue: {
             body: string;
             labels: string[];
@@ -9772,8 +9779,10 @@ export interface components {
         };
         PlanningIssueResult: {
             error?: string;
+            errorCode?: string;
             ideaId: string;
             issue?: components["schemas"]["PlanningIssueRef"];
+            title: string;
         };
         PlanningLaunch: {
             /** Format: date-time */
@@ -21922,7 +21931,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlanningIdeasRequest"];
+                "application/json": components["schemas"]["CreatePlanningIssuesRequest"];
             };
         };
         responses: {
@@ -22064,7 +22073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlanningIdeasRequest"];
+                "application/json": components["schemas"]["LaunchPlanningIdeasRequest"];
             };
         };
         responses: {
@@ -22097,6 +22106,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

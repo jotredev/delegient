@@ -96,6 +96,11 @@ type Service struct {
 	deliverMu sync.Mutex
 	// fileMu keeps an older document from replacing a newer file.
 	fileMu sync.Mutex
+
+	cards Cards
+	// waiting holds, by question ID, the questions an agent is waiting on.
+	waitMu  sync.Mutex
+	waiting map[string]chan struct{}
 }
 
 // New builds the service.

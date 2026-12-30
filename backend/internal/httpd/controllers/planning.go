@@ -27,9 +27,12 @@ type PlanningService interface {
 	Versions(ctx context.Context, id string) ([]planning.VersionView, error)
 	AddQuestion(ctx context.Context, ideaID, text string, options []string, actor planning.Actor) (planning.IdeaDetailView, error)
 	AnswerQuestion(ctx context.Context, ideaID, questionID, answer string, actor planning.Actor) (planning.IdeaDetailView, error)
+	AskQuestion(ctx context.Context, ideaID, text string, options []string, actor planning.Actor) (planning.IdeaDetailView, error)
 	DeleteQuestion(ctx context.Context, ideaID, questionID string, actor planning.Actor) (planning.IdeaDetailView, error)
 	SetDone(ctx context.Context, id string, done bool) (planning.IdeaDetailView, error)
 	Issue(ctx context.Context, projectID domain.ProjectID, number string) (planning.IssueView, error)
+	CreateIssues(ctx context.Context, projectID domain.ProjectID, in planning.IssuesInput) (planning.IssuesResult, error)
+	Launch(ctx context.Context, projectID domain.ProjectID, in planning.LaunchInput) (domain.SessionID, error)
 }
 
 // PlanningController serves the project planning routes. A nil Svc answers 501.
@@ -53,8 +56,8 @@ func (c *PlanningController) Register(r chi.Router) {
 	route(http.MethodGet, "/projects/{projectId}/planning/ideas", c.ideas)
 	route(http.MethodPost, "/projects/{projectId}/planning/ideas", c.createIdea)
 	route(http.MethodGet, "/projects/{projectId}/planning/issues/{number}", c.issue)
-	route(http.MethodPost, "/projects/{projectId}/planning/issues", c.notAvailable)
-	route(http.MethodPost, "/projects/{projectId}/planning/launch", c.notAvailable)
+	route(http.MethodPost, "/projects/{projectId}/planning/issues", c.createIssues)
+	route(http.MethodPost, "/projects/{projectId}/planning/launch", c.launch)
 	route(http.MethodGet, "/planning/ideas/{ideaId}", c.idea)
 	route(http.MethodPatch, "/planning/ideas/{ideaId}", c.updateIdea)
 	route(http.MethodDelete, "/planning/ideas/{ideaId}", c.deleteIdea)
@@ -185,7 +188,13 @@ func (c *PlanningController) addQuestion(w http.ResponseWriter, r *http.Request)
 	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
 		return
 	}
-	idea, err := c.Svc.AddQuestion(r.Context(), chi.URLParam(r, "ideaId"), req.Text, req.Options, planningActor(r))
+	add := c.Svc.AddQuestion
+	// planning_ask: show the question in the asking chat and answer once the
+	// person has.
+	if r.URL.Query().Get("ask") == "true" {
+		add = c.Svc.AskQuestion
+	}
+	idea, err := add(r.Context(), chi.URLParam(r, "ideaId"), req.Text, req.Options, planningActor(r))
 	writePlanning(w, r, http.StatusCreated, PlanningIdeaResponse{Idea: idea}, err)
 }
 
@@ -215,8 +224,20 @@ func (c *PlanningController) issue(w http.ResponseWriter, r *http.Request) {
 	writePlanning(w, r, http.StatusOK, PlanningIssueResponse{Issue: issue}, err)
 }
 
-// notAvailable holds the contract of creating issues and launching until they
-// are built.
-func (c *PlanningController) notAvailable(w http.ResponseWriter, r *http.Request) {
-	envelope.WriteAPIError(w, r, http.StatusNotImplemented, "not_implemented", "PLANNING_NOT_AVAILABLE", "This is not available yet", nil)
+func (c *PlanningController) createIssues(w http.ResponseWriter, r *http.Request) {
+	var req CreatePlanningIssuesRequest
+	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
+		return
+	}
+	out, err := c.Svc.CreateIssues(r.Context(), planningProject(r), planning.IssuesInput{IdeaIDs: req.IdeaIDs, Preview: req.Preview})
+	writePlanning(w, r, http.StatusOK, CreatePlanningIssuesResponse(out), err)
+}
+
+func (c *PlanningController) launch(w http.ResponseWriter, r *http.Request) {
+	var req LaunchPlanningIdeasRequest
+	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
+		return
+	}
+	session, err := c.Svc.Launch(r.Context(), planningProject(r), planning.LaunchInput{IdeaIDs: req.IdeaIDs, RequestID: req.RequestID})
+	writePlanning(w, r, http.StatusCreated, LaunchPlanningIdeasResponse{SessionID: string(session)}, err)
 }

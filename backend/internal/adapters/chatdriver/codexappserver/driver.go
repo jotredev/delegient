@@ -427,6 +427,7 @@ func (d *Driver) Start(ctx context.Context, cfg ports.ChatStartConfig) (ports.Ch
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	if cfg.Ephemeral {
 		params["ephemeral"] = true
 	}
@@ -549,6 +550,7 @@ func (d *Driver) Resume(ctx context.Context, cfg ports.ChatResumeConfig) (ports.
 	if cfg.SystemPrompt != "" {
 		params["developerInstructions"] = cfg.SystemPrompt
 	}
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	resumeCtx, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var resp struct {
@@ -635,6 +637,9 @@ func threadConfig(effort string, servers []ports.ChatMCPServerConfig) map[string
 		if server.Name == "delegient" {
 			entry["default_tools_approval_mode"] = "approve"
 			entry["tool_timeout_sec"] = aoToolTimeoutSec
+			if ports.IsPlanningChatEnv(server.Env) {
+				entry["tool_timeout_sec"] = planningToolTimeoutSec
+			}
 		}
 		if server.Type == "http" {
 			entry["url"] = server.URL
@@ -686,6 +691,12 @@ func (d *Driver) connectSession(
 	providerScopeID string,
 	reconnectOnly bool,
 ) (*conversation, bool, error) {
+	planning := ports.IsPlanningChatEnv(env)
+	env, err := planningEnv(dataDir, workdir, env)
+	if err != nil {
+		return nil, false, err
+	}
+	prepareEnv = planningPrepare(dataDir, workdir, prepareEnv)
 	// Injected driver tests intentionally retain the direct pipe launcher. The
 	// shipped driver uses spawnAppServer and therefore the persistent host.
 	if !d.persistent {
@@ -700,6 +711,9 @@ func (d *Driver) connectSession(
 			}
 		}
 		conv, err := d.connect(ctx, workdir, env, providerScopeID)
+		if conv != nil {
+			conv.planning = planning
+		}
 		return conv, false, err
 	}
 	var bin string
@@ -758,6 +772,7 @@ func (d *Driver) connectSession(
 	}
 	conv := newConversation(proc, d.log, providerScopeID)
 	conv.codexHome = env["CODEX_HOME"]
+	conv.planning = planning
 	if transport.Reconnected {
 		// A daemon stopped mid-initialize leaves a host whose app-server never
 		// was, failing every call "Not initialized". An initialized one refuses
@@ -843,7 +858,7 @@ func approvalReviewer(mode ports.PermissionMode) string {
 // no network (AO never grants it), while full access and the read-only
 // reviewer sandbox do.
 func (c *conversation) SandboxAllowsNetwork(turnMode ports.PermissionMode) bool {
-	if c.disableNetwork {
+	if c.disableNetwork || c.planning {
 		return false
 	}
 	if c.readOnly {
@@ -867,7 +882,7 @@ func launchApprovalSettings(mode ports.PermissionMode, readOnly bool) (policy, s
 // appServerArgs are the arguments that start `codex app-server` for env,
 // including the overrides for a custom endpoint the env carries.
 func appServerArgs(env map[string]string) []string {
-	return append(codexagent.EndpointArgs(env), "app-server")
+	return append(append(codexagent.EndpointArgs(env), "app-server"), planningArgs(env)...)
 }
 
 // envFromSlice reads a KEY=VALUE environment list back into a map.
@@ -996,6 +1011,7 @@ func (d *Driver) ForkIntoHost(ctx context.Context, sourceProviderConversationID,
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	params["lastTurnId"] = conv.nativeID(lastProviderTurnID)
 	// The child retains native context; copied turns are not needed in this response.
 	params["excludeTurns"] = true
