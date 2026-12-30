@@ -34,6 +34,7 @@ Use these files to inspect the approved references. They show current behavior a
 | Bandeja de notificaciones | [NotificationCenter](frontend/src/renderer/components/NotificationCenter.tsx), [consulta de historial](frontend/src/renderer/hooks/useNotificationsQuery.ts) |
 | Mapa de flujo de trabajo | [pestaña](frontend/src/renderer/components/workflow/WorkflowTab.tsx), [mapa](frontend/src/renderer/components/workflow/WorkflowMap.tsx), [tarjeta base](frontend/src/renderer/components/workflow/WorkflowNodeShell.tsx), [conexiones](frontend/src/renderer/components/workflow/WorkflowEdge.tsx), [estilos](frontend/src/renderer/components/workflow/workflow-map.css), [`components/workflow/*`](frontend/src/renderer/components/workflow), [paneles](frontend/src/renderer/components/workflow/panel) |
 | Menú `/` del chat | [ComposerSuggestMenu](frontend/src/renderer/components/chat/ComposerSuggestMenu.tsx), [búsqueda y tipos de sugerencias](frontend/src/renderer/components/chat/composerSuggest.ts) |
+| Planeación | [marco](frontend/src/renderer/components/planning/PlanningLayout.tsx), [columna de chats](frontend/src/renderer/components/planning/PlanningChatList.tsx), [muro](frontend/src/renderer/components/planning/IdeasWall.tsx), [tarjeta de idea](frontend/src/renderer/components/planning/IdeaCard.tsx), [chat nuevo](frontend/src/renderer/components/planning/PlanningNewChat.tsx), [diseño y capturas](docs/superpowers/specs/2026-12-29-project-planning-design.md) |
 
 When a referenced file and this guide disagree, follow this guide for new work and log a targeted migration rather than spreading the discrepancy.
 
@@ -105,6 +106,13 @@ The layout is desktop-first. On constrained widths, preserve task content first,
 - El diálogo «Nuevo orquestador» pide solo el nombre (100 caracteres como máximo): Enter crea, Escape cancela y «Crear» se activa en cuanto hay texto. Al crearlo se abre su chat vacío.
 - La pestaña del orquestador abierto dice «Orquestador · <nombre>», o solo «Orquestador» si no tiene nombre.
 - Con varios orquestadores vivos, el botón «Orquestador» del Tablero abre un menú con sus nombres (y el «#N» de su issue, tenue) y, tras un separador, «Nuevo orquestador». Con uno o ninguno actúa directamente.
+
+### Planeación
+
+- Se entra desde el menú ⋮ del proyecto, bajo «Abrir el Tablero», y desde la paleta de comandos; solo en proyectos locales. Si un chat espera respuesta, la entrada lleva a su derecha el «?» ámbar. Los chats de planeación nunca son filas de la barra lateral.
+- Una columna fija de 216 px (`--group`) con «Nuevo chat», «Todas las ideas», «Tus chats» y «Cerrados»; cada fila dice título, número de ideas y estado con icono. Renombrar, cerrar, retomar y borrar viven en su menú ⋮; borrar pide confirmación y avisa que las ideas se conservan.
+- El muro reparte tarjetas en columnas de al menos 15 rem: estado con icono y texto, hora, título, resumen, chat de origen, documento y menú. Filtros en un `Segmented`; las hechas quedan tras un botón discreto al final. Una pregunta pendiente se responde en la propia tarjeta.
+- El chat nuevo se guarda con su primer mensaje, del que toma el nombre. Ofrece solo Claude Code y Codex, y donde iría el permiso del agente dice «Solo lectura».
 
 ### Shell resize grips
 
@@ -604,3 +612,4 @@ Capturas de Electron en macOS con datos de ejemplo. Cada enlace abre la imagen a
 | 2026-12-29 | A project runs several orchestrators: «New orchestrator» asks only for a name in a small dialog, the open orchestrator's tab reads «Orchestrator · <name>», and the board's Orchestrator button lists them in a menu once there is more than one | The name is how the person tells them apart; one orchestrator keeps the single click |
 | 2026-12-29 | A project's terminals open as tabs beside Board, each a plain shell in the project's real folder, with a header showing the folder and branch; they are not listed in the sidebar | The person wants a quick shell on their own checkout, as in Orca, without starting an agent or an orchestrator, and the sidebar stays a directory of agent work |
 | 2026-12-29 | An orchestrator is deleted from its own menu (⋮ and right-click) in one step, and archived orchestrators appear in Archived sessions (#160) | Orchestrators could be archived but never found again or removed; to the person one is a conversation they can throw away |
+| 2026-12-30 | Project planning lives on its own screen: a chat column beside an idea wall, entered from the project menu and the command palette; planning chats are never sidebar rows (#157) | Ideas outlive the chats that produced them, and the sidebar is for work in progress |

@@ -4,7 +4,7 @@ import { CloudMark } from "./CloudMark";
 import { NotificationHistory, type NotificationHistoryPosition } from "./NotificationHistory";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import {
 	ArrowUpRight,
 	AtSign,
@@ -61,6 +61,7 @@ import { Button } from "./ui/button";
 import { Pressable } from "./ui/pressable";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { TooltipProvider } from "./ui/tooltip";
+import { planningChatsQueryOptions } from "./planning/usePlanning";
 import { useCloudNotifications } from "../hooks/useCloudNotifications";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useCloudOrg } from "../hooks/useCloudOrg";
@@ -106,15 +107,33 @@ function oldestNotificationBoundary(notifications: NotificationDTO[]): Notificat
 
 function useNotificationTargetNavigation() {
 	const navigateToSession = useNavigateToSession();
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const openSession = useCallback(
 		(notification: NotificationDTO, hostId: HostId = LOCAL_HOST) => {
 			const sessionId = notification.target.sessionId || notification.sessionId;
 			if (!sessionId) return;
-			recordManualWorkerOpen(sessionId);
 			void captureRendererEvent("ao.notifications.opened", { target: "session" });
-			navigateToSession(notification.projectId, sessionId, hostId);
+			const projectId = notification.projectId;
+			const openSessionView = () => {
+				recordManualWorkerOpen(sessionId);
+				navigateToSession(projectId, sessionId, hostId);
+			};
+			// A planning chat is read-only, so waiting for the person is all it can
+			// report. It opens inside Planning, which only local projects have.
+			if (notification.type !== "needs_input" || hostId !== LOCAL_HOST || !projectId) {
+				openSessionView();
+				return;
+			}
+			void queryClient
+				.fetchQuery({ ...planningChatsQueryOptions(projectId), staleTime: 0 })
+				.then((chats) => {
+					if (!chats.some((chat) => chat.sessionId === sessionId)) return openSessionView();
+					void navigate({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId, sessionId } });
+				})
+				.catch(openSessionView);
 		},
-		[navigateToSession],
+		[navigate, navigateToSession, queryClient],
 	);
 
 	const openPrimary = useCallback(
