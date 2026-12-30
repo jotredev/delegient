@@ -288,15 +288,19 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 			owned[branch] = true
 		}
 		// A local branch under another name is the worker's copy only when its
-		// session records it and it follows a branch of that same worker.
-		if copied := worker.Metadata.Branch; slices.Contains(branches, local[copied]) && !slices.Contains(branches, copied) {
+		// session records it and it follows a branch of that same worker or, for a
+		// plan's worker spawned on an existing base, the issue branch.
+		copied := worker.Metadata.Branch
+		follows := slices.Contains(branches, local[copied]) || job.issueBranch != "" && local[copied] == job.issueBranch
+		if follows && !slices.Contains(branches, copied) {
 			copies[copied] = local[copied]
 		}
 	}
 	for branch, upstream := range copies {
 		if !owned[branch] {
 			owned[branch] = true
-			if head, ok := heads[upstream]; ok {
+			// Work that follows the issue branch has to be in the final PR.
+			if head, ok := heads[upstream]; ok && upstream != job.issueBranch {
 				heads[branch] = head
 			}
 		} else {

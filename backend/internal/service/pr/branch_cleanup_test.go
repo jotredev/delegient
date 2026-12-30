@@ -389,6 +389,16 @@ func TestBranchCleanup_LocalCopiesNeedProofOfOwnership(t *testing.T) {
 	}
 }
 
+// A worker spawned on an existing base follows the issue branch with its copy.
+// The person's copy follows it too, and no worker session records it.
+func TestBranchCleanup_DeletesTheRecordedCopyThatFollowsTheIssueBranch(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.repo, "config", "branch.fix/second.merge", "refs/heads/"+issueBranchName)
+	w.run()
+
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root"}, []string{})
+}
+
 func TestBranchCleanup_ComparesEachBranchWithThePRThatMergedIt(t *testing.T) {
 	w := newCleanupWorld(t)
 	w.git(w.repo, "switch", "-c", "fix/other", "main")
