@@ -19,6 +19,7 @@ import { Archive, Check, Copy, File, GitBranch, LoaderCircle, RotateCcw, Share2,
 import type { MessageKey } from "../i18n";
 import type { components } from "../../api/schema";
 import { apiClient, apiErrorMessage } from "../lib/api-client";
+import { apiErrorException } from "../lib/api-error-exception";
 import { aoBridge } from "../lib/bridge";
 import { clientForHost } from "../lib/host-clients";
 import { commitSessionRename } from "../lib/commit-session-rename";
@@ -1001,7 +1002,7 @@ export function DeleteOrchestratorDialog({
 		refetchOnReconnect: false,
 		queryFn: async () => {
 			const { data, error } = await client.GET("/api/v1/sessions/{sessionId}/deletion", { params: { path: { sessionId: session.id } } });
-			if (error || !data) throw new Error(apiErrorMessage(error, t("deleteSession.failed")));
+			if (error || !data) throw apiErrorException(error, t("deleteSession.failed"));
 			return data;
 		},
 	});
