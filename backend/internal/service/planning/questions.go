@@ -10,6 +10,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 )
 
 const (
@@ -156,7 +157,7 @@ func (s *Service) deliver(ctx context.Context, question domain.PlanningQuestion)
 	}
 	quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
 	// The message ID makes the chat keep one copy however often this runs.
-	if err := s.messenger.SendAsPerson(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID); err != nil {
+	if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID); err != nil {
 		return fmt.Errorf("send to chat %s: %w", chat.ID, err)
 	}
 	return s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now())
@@ -182,4 +183,21 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 	s.wake(questionID)
 	s.writeFile(ctx, ideaID)
 	return s.Idea(ctx, ideaID)
+}
+
+// sendToChat sends the person's words to a planning chat, starting its agent
+// first when the chat stayed open without one, as after a daemon restart. The
+// message ID keeps one copy of a repeated send.
+func (s *Service) sendToChat(ctx context.Context, id domain.SessionID, message, clientMessageID string) error {
+	err := s.messenger.SendAsPerson(ctx, id, message, clientMessageID)
+	if !errors.Is(err, chatsvc.ErrNoController) {
+		return err
+	}
+	if _, err := s.sessions.ResumeAgent(ctx, id); err != nil {
+		var apiError *apierr.Error
+		if !errors.As(err, &apiError) || apiError.Code != "AGENT_NOT_EXITED" {
+			return fmt.Errorf("resume agent: %w", err)
+		}
+	}
+	return s.messenger.SendAsPerson(ctx, id, message, clientMessageID)
 }

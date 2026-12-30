@@ -3,14 +3,17 @@ package planning_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
@@ -25,6 +28,12 @@ type fakeAgents struct {
 	sent    map[string]string
 	sends   int
 	sendErr error
+	// stopped is a chat left open with nobody running it, as after a restart.
+	stopped   bool
+	resumed   []domain.SessionID
+	resumeErr error
+	// startsOnResume leaves the agent running even though resume reported resumeErr.
+	startsOnResume bool
 }
 
 func (f *fakeAgents) Spawn(context.Context, ports.SpawnConfig) (domain.Session, int, int, error) {
@@ -38,7 +47,16 @@ func (f *fakeAgents) Restore(ctx context.Context, id domain.SessionID) (sessions
 		return sessionsvc.RestoreOutcome{}, err
 	}
 	rec.IsTerminated = false
+	f.stopped = false
 	return sessionsvc.RestoreOutcome{}, f.store.UpdateSession(ctx, rec)
+}
+
+func (f *fakeAgents) ResumeAgent(_ context.Context, id domain.SessionID) (sessionsvc.ResumeAgentOutcome, error) {
+	f.resumed = append(f.resumed, id)
+	if f.resumeErr == nil || f.startsOnResume {
+		f.stopped = false
+	}
+	return sessionsvc.ResumeAgentOutcome{}, f.resumeErr
 }
 
 func (f *fakeAgents) ProjectIssue(context.Context, domain.ProjectID, int) (domain.Issue, error) {
@@ -48,6 +66,9 @@ func (f *fakeAgents) ProjectIssue(context.Context, domain.ProjectID, int) (domai
 func (f *fakeAgents) SendAsPerson(_ context.Context, _ domain.SessionID, message, id string) error {
 	if f.sendErr != nil {
 		return f.sendErr
+	}
+	if f.stopped {
+		return fmt.Errorf("send: %w", chatsvc.ErrNoController)
 	}
 	f.sends++
 	f.sent[id] = message
@@ -279,6 +300,86 @@ func TestAnswerReachesAClosedChatOnceAcrossARestart(t *testing.T) {
 	}
 	if got.Questions[0].Answer != "Phones" {
 		t.Fatalf("a second answer replaced the first: %q", got.Questions[0].Answer)
+	}
+}
+
+// stoppedChat is an idea with a pending question whose chat stayed open across a
+// restart without its agent.
+func stoppedChat(t *testing.T) (*fixture, string, string) {
+	t.Helper()
+	f := newFixture(t)
+	idea := f.idea()
+	asked, err := f.svc.AddQuestion(context.Background(), idea.ID, "Which devices?", nil, planning.Actor{Session: f.chat})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.restart()
+	f.agents.stopped = true
+	return f, idea.ID, asked.Questions[0].ID
+}
+
+func TestAnAnswerResumesAnOpenChatWhoseAgentStopped(t *testing.T) {
+	f, idea, question := stoppedChat(t)
+	ctx := context.Background()
+	if _, err := f.svc.AnswerQuestion(ctx, idea, question, "Phones", planning.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.DeliverPendingAnswers(ctx)
+	if len(f.agents.resumed) != 1 || len(f.agents.restored) != 0 || f.agents.sends != 1 {
+		t.Fatalf("resumed %v, restored %v, sends %d", f.agents.resumed, f.agents.restored, f.agents.sends)
+	}
+	if message := f.agents.sent["planning-answer-"+question]; !strings.Contains(message, "Phones") {
+		t.Fatalf("message = %q", message)
+	}
+}
+
+func TestAnAnswerStaysPendingWhileItsAgentCannotStart(t *testing.T) {
+	f, idea, question := stoppedChat(t)
+	ctx := context.Background()
+	f.agents.resumeErr = apierr.Conflict("SESSION_OPEN_ELSEWHERE", "open elsewhere", nil)
+	got, err := f.svc.AnswerQuestion(ctx, idea, question, "Phones", planning.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Questions[0].Answer != "Phones" || f.agents.sends != 0 {
+		t.Fatalf("answer %q, sends %d", got.Questions[0].Answer, f.agents.sends)
+	}
+	// The next daemon start delivers it, so it was never marked as delivered.
+	f.restart()
+	f.svc.DeliverPendingAnswers(ctx)
+	if f.agents.sends != 1 {
+		t.Fatalf("sends = %d, want the pending answer delivered", f.agents.sends)
+	}
+}
+
+// Another path can start the agent between the failed send and the resume.
+func TestAnAnswerIsSentWhenItsAgentIsAlreadyRunning(t *testing.T) {
+	f, idea, question := stoppedChat(t)
+	f.agents.resumeErr = apierr.Conflict("AGENT_NOT_EXITED", "still running", nil)
+	f.agents.startsOnResume = true
+	if _, err := f.svc.AnswerQuestion(context.Background(), idea, question, "Phones", planning.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if f.agents.sends != 1 {
+		t.Fatalf("sends = %d", f.agents.sends)
+	}
+}
+
+func TestTwoDeliveriesAtOnceSendTheAnswerOnce(t *testing.T) {
+	f, idea, question := stoppedChat(t)
+	ctx := context.Background()
+	f.agents.resumeErr = apierr.Conflict("SESSION_OPEN_ELSEWHERE", "open elsewhere", nil)
+	if _, err := f.svc.AnswerQuestion(ctx, idea, question, "Phones", planning.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	f.agents.resumeErr, f.agents.resumed = nil, nil
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { f.svc.DeliverPendingAnswers(ctx) })
+	}
+	wg.Wait()
+	if len(f.agents.resumed) != 1 || f.agents.sends != 1 {
+		t.Fatalf("resumed %v, sends %d", f.agents.resumed, f.agents.sends)
 	}
 }
 
