@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import type { components } from "../../../api/schema";
 import { apiClient } from "../../lib/api-client";
 import { apiErrorException } from "../../lib/api-error-exception";
@@ -15,7 +16,7 @@ export type UpdatePlanningIdeaInput = components["schemas"]["UpdatePlanningIdeaR
 
 function unwrap<T>({ data, error }: { data?: T; error?: unknown }): T {
 	if (error) throw apiErrorException(error);
-	if (!data) throw new Error("Planning response was empty");
+	if (!data) throw new AoError("PLANNING_EMPTY_RESPONSE", "Planning response was empty");
 	return data;
 }
 
