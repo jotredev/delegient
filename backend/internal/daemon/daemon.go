@@ -1433,6 +1433,8 @@ func Run(buildVersion string) (retErr error) {
 	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, workerQueue, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
 	planningSvc.SetPlans(workflowSvc)
+	planningSvc.SetCards(chatSvc)
+	chatSvc.SetPlanningAnswers(planningSvc)
 	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher)
 	defer func() { stop(); <-planningSweepDone }()

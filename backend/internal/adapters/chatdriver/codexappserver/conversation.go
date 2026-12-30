@@ -66,6 +66,8 @@ type conversation struct {
 	codexHome      string
 	readOnly       bool
 	disableNetwork bool
+	// planning is a planning chat: no network from its shell.
+	planning bool
 	// launchMode is the permission mode the thread started or resumed with;
 	// a turn without its own approval setting runs under it.
 	launchMode ports.PermissionMode
@@ -508,7 +510,7 @@ func (c *conversation) SendTurn(ctx context.Context, msg ports.ChatUserMessage) 
 		// must not produce a second turn.
 		params["clientUserMessageId"] = msg.ClientMessageID
 	}
-	applyTurnSettings(params, msg.Settings, c.readOnly, c.disableNetwork)
+	applyTurnSettings(params, msg.Settings, c.readOnly, c.disableNetwork || c.planning)
 	// A service tier sticks to the thread once set, so leaving the fast tier
 	// has to be said: an explicit null returns the thread to its default.
 	if msg.Settings.Fast {

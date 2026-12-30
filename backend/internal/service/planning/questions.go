@@ -83,15 +83,22 @@ func (s *Service) AnswerQuestion(ctx context.Context, ideaID, questionID, answer
 	if err := validText("answer", answer, maxAnswerRunes); err != nil {
 		return IdeaDetailView{}, err
 	}
-	if _, err := s.store.GetPlanningQuestion(ctx, ideaID, questionID); err != nil {
+	before, err := s.store.GetPlanningQuestion(ctx, ideaID, questionID)
+	if err != nil {
 		return IdeaDetailView{}, apiError(err)
 	}
-	// The chat's own agent recording an answer already has it.
-	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID
+	// An agent still waiting on the chat card gets the answer as its tool's
+	// result; the chat's own agent recording one already has it.
+	waiting := false
+	if before.Pending() {
+		waiting = s.closeCard(ctx, idea.ChatSessionID, questionRequestID(ideaID, questionID), answer) && s.isWaiting(questionID)
+	}
+	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID && !waiting
 	if _, err := s.store.AnswerPlanningQuestion(ctx, ideaID, questionID, answer, needsDelivery, s.now()); err != nil {
 		return IdeaDetailView{}, apiError(err)
 	}
 	s.writeFile(ctx, ideaID)
+	s.wake(questionID)
 	question, err := s.store.GetPlanningQuestion(ctx, ideaID, questionID)
 	if err != nil {
 		return IdeaDetailView{}, apiError(err)
@@ -171,6 +178,8 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 	if err := s.store.DeletePlanningQuestion(ctx, ideaID, questionID, s.now()); err != nil {
 		return IdeaDetailView{}, apiError(err)
 	}
+	s.closeCard(ctx, idea.ChatSessionID, questionRequestID(ideaID, questionID), "")
+	s.wake(questionID)
 	s.writeFile(ctx, ideaID)
 	return s.Idea(ctx, ideaID)
 }

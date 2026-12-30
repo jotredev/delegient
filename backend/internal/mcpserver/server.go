@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // This is the stdio MCP server AO passes to every chat session (delegient-mcp, or
@@ -127,6 +129,10 @@ func (s *server) handleMCP(ctx context.Context, state *mcpState, line []byte) *m
 	case "ping":
 		resp.Result = map[string]any{}
 	case "tools/list":
+		if planningChat() {
+			resp.Result = map[string]any{"tools": planningTools}
+			break
+		}
 		tools := append(append([]map[string]any{}, mcpTools...), s.cuaTools(ctx, state)...)
 		resp.Result = map[string]any{"tools": tools}
 	case "tools/call":
@@ -135,6 +141,14 @@ func (s *server) handleMCP(ctx context.Context, state *mcpState, line []byte) *m
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		_ = json.Unmarshal(req.Params, &p)
+		if planningChat() {
+			if !slices.Contains(ports.PlanningToolNames, p.Name) {
+				resp.Error = &mcpError{Code: -32602, Message: fmt.Sprintf("unknown tool %q", p.Name)}
+				break
+			}
+			resp.Result = s.callPlanning(ctx, p.Name, p.Arguments)
+			break
+		}
 		switch p.Name {
 		case "html_preview":
 			resp.Result = s.callHTMLPreview(ctx, p.Arguments)
