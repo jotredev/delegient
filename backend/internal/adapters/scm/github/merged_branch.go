@@ -86,8 +86,13 @@ func (p *Provider) DeleteMergedBranch(ctx context.Context, repo ports.SCMRepo, b
 			return "it has commits that are not in the merged pull request", nil
 		}
 	}
-	_, err = p.client.doGraphQL(ctx, deleteRefMutation, map[string]any{
-		"repo": state.RepoID, "name": "refs/heads/" + branch, "before": state.Tip, "after": strings.Repeat("0", len(state.Tip)),
+	return p.deleteRef(ctx, repo, state.RepoID, branch, state.Tip)
+}
+
+// deleteRef removes branch only while it still points at tip.
+func (p *Provider) deleteRef(ctx context.Context, repo ports.SCMRepo, repoID, branch, tip string) (string, error) {
+	_, err := p.client.doGraphQL(ctx, deleteRefMutation, map[string]any{
+		"repo": repoID, "name": "refs/heads/" + branch, "before": tip, "after": strings.Repeat("0", len(tip)),
 	})
 	if err == nil {
 		return "", nil
@@ -98,7 +103,7 @@ func (p *Provider) DeleteMergedBranch(ctx context.Context, repo ports.SCMRepo, b
 		return "", err
 	case after.Tip == "":
 		return "", nil
-	case after.Tip != state.Tip:
+	case after.Tip != tip:
 		return "it changed while it was being checked", nil
 	case errors.Is(err, errGraphQL) && refusesDelete(err):
 		return "GitHub refused to delete it: " + err.Error(), nil

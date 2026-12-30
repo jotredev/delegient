@@ -21,6 +21,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
@@ -101,7 +102,12 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 		LookPath: func(string) (string, error) { return "/usr/bin/true", nil },
 	})
 	lcm.SetCompletionTerminator(manager)
-	svc := sessionsvc.NewWithDeps(sessionsvc.Deps{Manager: manager, Store: store, DataDir: data,
+	branches := &prsvc.BranchDiscard{Store: store, Git: workspace, Logger: slog.New(slog.DiscardHandler),
+		DefaultBranch: func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil },
+		SessionBranches: func(project domain.ProjectRecord, rec domain.SessionRecord) []string {
+			return sessionmanager.GeneratedBranches(project, rec, data)
+		}}
+	svc := sessionsvc.NewWithDeps(sessionsvc.Deps{Manager: manager, Store: store, DataDir: data, Branches: branches,
 		ArtifactDeleter: artifactversions.New(store, data, slog.New(slog.NewTextHandler(io.Discard, nil)))})
 	before := snapshot()
 
@@ -139,6 +145,16 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 	}
 	runGit(t, git, rec.Metadata.WorkspacePath, "commit", "-q", "--allow-empty", "-m", "not integrated")
 
+	runGit(t, git, rec.Metadata.WorkspacePath, "push", "-q", "origin", "HEAD")
+	var created []string
+	for _, id := range []domain.SessionID{orchestrator.ID, worker.ID} {
+		rec, _, err := store.GetSession(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		created = append(created, rec.Metadata.Branch)
+	}
+
 	check, err := svc.CheckOrchestratorDeletion(ctx, orchestrator.ID, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -150,8 +166,22 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 	if check.Workers != 1 || !slices.ContainsFunc(check.Pending, func(item sessionsvc.DeletionItem) bool { return item.Cause == sessionsvc.PendingUnmerged }) {
 		t.Fatalf("check = %+v, want one worker with a commit missing from main", check)
 	}
-	if err := svc.DeleteOrchestrator(ctx, orchestrator.ID, sessionsvc.DeleteOrchestratorOptions{Acknowledged: acknowledged}); err != nil {
+	var kept []domain.KeptBranch
+	if err := svc.DeleteOrchestrator(ctx, orchestrator.ID, sessionsvc.DeleteOrchestratorOptions{
+		Acknowledged: acknowledged,
+		BranchesKept: func(got []domain.KeptBranch) { kept = got },
+	}); err != nil {
 		t.Fatal(err)
+	}
+	for _, branch := range created {
+		if out, err := exec.Command(git, "-C", repo, "for-each-ref", "refs/heads/"+branch).Output(); err != nil || len(out) != 0 {
+			t.Fatalf("branch %s remains: %s (%v)", branch, out, err)
+		}
+	}
+	// With no provider connected, the pushed copy stays and is named.
+	want := []domain.KeptBranch{{Branch: created[1], Remote: true, Reason: domain.KeptNoProvider}}
+	if !slices.Equal(kept, want) {
+		t.Fatalf("kept = %+v, want %+v", kept, want)
 	}
 
 	left := slices.DeleteFunc(snapshot(), func(path string) bool {

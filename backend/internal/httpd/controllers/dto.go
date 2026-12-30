@@ -1572,6 +1572,23 @@ type DeleteOrchestratorRequest struct {
 	KeepArtifacts bool     `json:"keepArtifacts,omitempty"`
 }
 
+// OrchestratorKeptBranch is a branch, or the provider's copy of it, that
+// deleting an orchestrator could not remove.
+type OrchestratorKeptBranch struct {
+	Repo   string `json:"repo,omitempty" description:"Repository of a workspace project."`
+	Branch string `json:"branch,omitempty"`
+	Remote bool   `json:"remote,omitempty" description:"Only the provider's copy stayed."`
+	Reason string `json:"reason" enum:"default,protected,in_use,other_pr,new_commits,checked_out,not_created,unreachable,no_provider,refused,failed"`
+	Detail string `json:"detail,omitempty" description:"The session, folder or error behind the reason."`
+}
+
+// DeleteOrchestratorResponse is the body of POST /api/v1/sessions/{sessionId}/deletion.
+type DeleteOrchestratorResponse struct {
+	OK           bool                     `json:"ok"`
+	SessionID    domain.SessionID         `json:"sessionId"`
+	KeptBranches []OrchestratorKeptBranch `json:"keptBranches"`
+}
+
 // ListKeptArtifactsResponse is the body of GET /api/v1/kept-artifacts.
 type ListKeptArtifactsResponse struct {
 	Sets []KeptArtifactsView `json:"sets"`
