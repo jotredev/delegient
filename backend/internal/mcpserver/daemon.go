@@ -20,16 +20,26 @@ import (
 
 // NewDaemonClient calls the daemon the run file names, as the delegient CLI does.
 func NewDaemonClient() Daemon {
-	return daemonClient{http: &http.Client{Timeout: 2 * time.Minute}}
+	return daemonClient{http: &http.Client{Timeout: 2 * time.Minute}, wait: &http.Client{}}
 }
 
-type daemonClient struct{ http *http.Client }
+// wait has no timeout: planning_ask stays open until the person answers.
+type daemonClient struct{ http, wait *http.Client }
 
 func (d daemonClient) GetJSON(ctx context.Context, path string, out any) error {
 	return d.do(ctx, http.MethodGet, path, nil, out)
 }
 
 func (d daemonClient) PostJSON(ctx context.Context, path string, body, out any) error {
+	return d.do(ctx, http.MethodPost, path, body, out)
+}
+
+func (d daemonClient) PatchJSON(ctx context.Context, path string, body, out any) error {
+	return d.do(ctx, http.MethodPatch, path, body, out)
+}
+
+func (d daemonClient) PostAndWaitJSON(ctx context.Context, path string, body, out any) error {
+	d.http = d.wait
 	return d.do(ctx, http.MethodPost, path, body, out)
 }
 

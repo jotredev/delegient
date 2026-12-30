@@ -105,8 +105,12 @@ Una idea con issue pero sin orquestador conserva su estado y muestra el número 
 
 - Leer el proyecto, buscar en la web, leer issues y preguntar.
 - Guardar y actualizar ideas, solo por medio de Delegient.
-- **No puede** cambiar archivos del proyecto, crear ramas, lanzar workers ni crear issues.
-- El bloqueo es real, no una instrucción **(IA)**: no tiene terminal con salida a la red ni herramientas que escriban, y los permisos propios de la persona no lo abren. Delegient también rechaza esas acciones si vienen de un chat de planeación.
+- Con las herramientas propias del agente **no puede** cambiar archivos del proyecto ni crear ramas, lanzar workers ni crear issues, y no recibe las de controlar la computadora que da Delegient.
+- El bloqueo es real, no una instrucción **(IA)**: no tiene terminal con salida a la red ni herramientas propias que escriban, y unos permisos amplios de la persona no lo abren. Delegient también rechaza esas acciones si vienen de un chat de planeación.
+- **Lo que la persona tiene conectado se carga y se usa como en cualquier chat**: MCP, plugins, conectores, hooks, skills e instrucciones, con sus permisos de siempre. No se bloquean ni se filtran; si una de esas herramientas escribe o publica algo, es la herramienta de la persona y está aceptado (decidido el 30 de diciembre de 2026).
+- Para las herramientas de la persona usa el permiso de sus otros chats del proyecto (`auto` si no hay uno configurado): pregunta con la tarjeta de siempre cuando ellos preguntarían.
+- En Codex, un proyecto con `.codex/rules` se abre como no confiado, solo en ese caso: sus reglas sacarían comandos del sandbox. Entonces no carga su `.codex/config.toml` ni sus hooks de proyecto.
+- En Codex, un inicio de sesión guardado solo en el llavero no se puede usar en Planeación, y el chat lo dice.
 - La primera versión funciona con **Claude Code y Codex**, los únicos chats que hoy admiten solo lectura **(IA)**.
 - No aparece en el Tablero ni en la barra lateral, y no ocupa lugar en el límite de 5 workers.
 

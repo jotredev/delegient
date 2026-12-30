@@ -56,6 +56,9 @@ type SessionReader interface {
 
 // Service owns the live Chat controllers.
 type Service struct {
+	// planningAnswers takes the answers of the question cards planning raises.
+	planningAnswers PlanningAnswers
+
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
 	store                  Store
@@ -550,9 +553,10 @@ func (s *Service) Start(ctx context.Context, cfg StartConfig) (*Controller, erro
 func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller, error) {
 	startedAt := s.now()
 	owner := conversationOwner(cfg)
-	if owner.Kind == domain.ConversationOwnerReview || cfg.Kind == domain.KindPlanner {
+	if owner.Kind == domain.ConversationOwnerReview {
 		cfg.ReadOnly = true
 	}
+	applyPlanningLaunch(&cfg)
 	if target := cfg.AwakeReconnectTarget; target != nil {
 		s.mu.Lock()
 		candidate, exists := s.awakeInterrupted[owner]
@@ -1942,6 +1946,9 @@ func (s *Service) ResolveInput(
 ) error {
 	if _, err := s.requireChatSession(ctx, id); err != nil {
 		return err
+	}
+	if strings.HasPrefix(requestID, ports.PlanningQuestionRequestPrefix) && s.planningAnswers != nil {
+		return s.planningAnswers.AnswerCard(ctx, id, requestID, response)
 	}
 	controller, err := s.Controller(id)
 	if err != nil {

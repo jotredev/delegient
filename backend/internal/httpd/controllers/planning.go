@@ -26,6 +26,7 @@ type PlanningService interface {
 	Versions(ctx context.Context, id string) ([]planning.VersionView, error)
 	AddQuestion(ctx context.Context, ideaID, text string, options []string, actor planning.Actor) (planning.IdeaDetailView, error)
 	AnswerQuestion(ctx context.Context, ideaID, questionID, answer string, actor planning.Actor) (planning.IdeaDetailView, error)
+	AskQuestion(ctx context.Context, ideaID, text string, options []string, actor planning.Actor) (planning.IdeaDetailView, error)
 	DeleteQuestion(ctx context.Context, ideaID, questionID string, actor planning.Actor) (planning.IdeaDetailView, error)
 	SetDone(ctx context.Context, id string, done bool) (planning.IdeaDetailView, error)
 	Issue(ctx context.Context, projectID domain.ProjectID, number string) (planning.IssueView, error)
@@ -172,7 +173,13 @@ func (c *PlanningController) addQuestion(w http.ResponseWriter, r *http.Request)
 	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
 		return
 	}
-	idea, err := c.Svc.AddQuestion(r.Context(), chi.URLParam(r, "ideaId"), req.Text, req.Options, planningActor(r))
+	add := c.Svc.AddQuestion
+	// planning_ask: show the question in the asking chat and answer once the
+	// person has.
+	if r.URL.Query().Get("ask") == "true" {
+		add = c.Svc.AskQuestion
+	}
+	idea, err := add(r.Context(), chi.URLParam(r, "ideaId"), req.Text, req.Options, planningActor(r))
 	writePlanning(w, r, http.StatusCreated, PlanningIdeaResponse{Idea: idea}, err)
 }
 

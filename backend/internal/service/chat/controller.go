@@ -284,6 +284,8 @@ type Controller struct {
 	// activeTurn maps a provider turn id to AO's turn id for the turn currently
 	// in flight, so a completion can be attributed without a round trip.
 	pendingTurnID string
+	// questionTurns is the turn each open planning question card was raised in.
+	questionTurns map[string]string
 	// dispatchedApproval is the approval mode the latest turn was sent with,
 	// the one its sandbox runs under; settings hold the next turn's. Unset
 	// until this controller sends a turn.

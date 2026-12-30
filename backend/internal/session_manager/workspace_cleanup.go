@@ -533,6 +533,10 @@ func (m *Manager) DeleteSession(ctx context.Context, id domain.SessionID, cleanu
 		if err := os.RemoveAll(m.plannerFilesDir(id)); err != nil {
 			m.logger.Warn("delete: planning chat attachments", "sessionID", id, "error", err)
 		}
+		// RemoveAll removes the links, never what they point to.
+		if err := os.RemoveAll(m.plannerCodexHome(id)); err != nil {
+			m.logger.Warn("delete: planning chat Codex folder", "sessionID", id, "error", err)
+		}
 	}
 	return nil
 }
