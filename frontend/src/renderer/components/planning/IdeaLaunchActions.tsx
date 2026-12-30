@@ -45,25 +45,24 @@ export function IdeaLaunchActions({ ideas, layout }: { ideas: PlanningIdea[]; la
 		);
 	};
 	const size = layout === "card" ? "sm" : "default";
-	// In a card the two buttons share a row, and stack if a language needs it.
-	const share = layout === "card" ? "flex-1" : undefined;
 
 	return (
 		<div className="flex min-w-0 flex-col gap-2" data-layout={layout}>
-			<div className={layout === "card" ? "flex flex-wrap gap-2" : "flex flex-col gap-2"}>
+			{/* One row in both layouts; the buttons stack only where they do not fit. */}
+			<div className="flex flex-wrap gap-2">
 				{shared ? (
-					<Button type="button" size={size} onClick={() => open(shared)}>
+					<Button type="button" size={size} className={layout === "panel" ? "flex-1" : undefined} onClick={() => open(shared)}>
 						{t("planning.launch.view")}
 					</Button>
 				) : (
 					<>
 						{!running.length && ideas.some((idea) => !idea.issue) ? (
-							<IdeaLaunchIssues projectId={projectId} ideas={ideas} size={size} className={share} />
+							<IdeaLaunchIssues projectId={projectId} ideas={ideas} size={size} className="flex-1" />
 						) : null}
 						<Button
 							type="button"
 							size={size}
-							className={share}
+							className="flex-1"
 							disabled={Boolean(blocked) || launch.isPending}
 							onClick={() => (pending.length ? setAsking(true) : start())}
 						>
