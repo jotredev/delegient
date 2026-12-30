@@ -152,12 +152,12 @@ describe("worker and reviewer cards", () => {
 	it("issue node says it waits for your answer while the orchestrator asks, and its plan status otherwise", () => {
 		const plan = mid();
 		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
-		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(screen.getByText("Needs you")).toBeInTheDocument();
 		expect(document.querySelector(".wf-tone-needs-you")).not.toBeNull();
 		unmount();
 		renderNode(IssueNode, plan, mapId.issue);
-		expect(screen.queryByText("Waiting for your answer")).toBeNull();
-		expect(screen.getByText("Issue in progress")).toBeInTheDocument();
+		expect(screen.queryByText("Needs you")).toBeNull();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
 	});
 
 	it("a card whose pill needs the person carries data-needs-you; others do not", () => {
@@ -416,7 +416,7 @@ describe("issue, final PR, sync and end nodes", () => {
 		renderNode(IssueNode, mid(), "issue");
 		expect(screen.getByText("#40")).toBeInTheDocument();
 		expect(screen.getByText("Inicio de sesión con Google y GitHub")).toBeInTheDocument();
-		expect(screen.getByText("Issue in progress")).toBeInTheDocument();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
 		expect(screen.getByText(/^Orchestrator/)).toBeInTheDocument();
 		expect(screen.getByText("feat/40-login-social")).toBeInTheDocument();
 	});
@@ -439,7 +439,7 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("sync ghost is marked ghost and idle", () => {
 		const { container } = renderNode(SyncNode, mid(), "sync");
 		expect(container.querySelector("[data-ghost='true']")).not.toBeNull();
-		expect(screen.getByText("Not needed yet")).toBeInTheDocument();
+		expect(screen.getByText("Not needed")).toBeInTheDocument();
 		expect(screen.getByText("merge, never rebase")).toBeInTheDocument();
 	});
 
