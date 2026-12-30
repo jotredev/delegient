@@ -7166,6 +7166,7 @@
 	"planning.chat.document": "Idea",
 	"planning.launch.createIssues": "Crear issue",
 	"planning.launch.start": "Abrir orquestador",
+	"planning.launch.startShort": "Lanzar",
 	"planning.launch.view": "Ver orquestador",
 	"planning.launch.createIssuesMany": "Crear issues",
 	"planning.launch.opening": "Abriendo…",

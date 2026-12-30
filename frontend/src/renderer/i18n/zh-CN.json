@@ -6934,6 +6934,7 @@
 	"planning.chat.document": "想法",
 	"planning.launch.createIssues": "创建 Issue",
 	"planning.launch.start": "打开编排器",
+	"planning.launch.startShort": "启动",
 	"planning.launch.view": "查看编排器",
 	"planning.launch.createIssuesMany": "创建 issue",
 	"planning.launch.opening": "正在打开…",

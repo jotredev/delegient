@@ -6952,6 +6952,7 @@
 	"planning.chat.document": "アイデア",
 	"planning.launch.createIssues": "Issue を作成",
 	"planning.launch.start": "オーケストレーターを開く",
+	"planning.launch.startShort": "起動",
 	"planning.launch.view": "オーケストレーターを表示",
 	"planning.launch.createIssuesMany": "issue を作成",
 	"planning.launch.opening": "開いています…",

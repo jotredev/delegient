@@ -6,7 +6,17 @@ import { useLaunchErrorText, usePlanningIssues, type IssuesOutcome } from "./Ide
 import type { PlanningIdea } from "./usePlanning";
 
 /** "Create issue": shows the repository and titles first, then each outcome. */
-export function IdeaLaunchIssues({ projectId, ideas, size }: { projectId: string; ideas: PlanningIdea[]; size: "sm" | "default" }) {
+export function IdeaLaunchIssues({
+	projectId,
+	ideas,
+	size,
+	className,
+}: {
+	projectId: string;
+	ideas: PlanningIdea[];
+	size: "sm" | "default";
+	className?: string;
+}) {
 	const { t } = useTranslation();
 	const errorText = useLaunchErrorText();
 	const issues = usePlanningIssues(projectId);
@@ -26,7 +36,7 @@ export function IdeaLaunchIssues({ projectId, ideas, size }: { projectId: string
 
 	return (
 		<>
-			<Button type="button" variant="outline" size={size} disabled={issues.isPending} onClick={() => ask(true)}>
+			<Button type="button" variant="outline" size={size} className={className} disabled={issues.isPending} onClick={() => ask(true)}>
 				{label}
 			</Button>
 			{issues.error && !outcome ? (

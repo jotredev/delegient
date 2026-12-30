@@ -47,11 +47,11 @@ const running = (id: string, session: string) =>
 
 const failure = (code: string, message: string) => ({ error: { code, message }, response: { status: 409 } });
 
-function show(ideas: PlanningIdea[]) {
+function show(ideas: PlanningIdea[], layout: "card" | "panel" = "card") {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
 		<QueryClientProvider client={client}>
-			<IdeaLaunchActions ideas={ideas} layout="card" />
+			<IdeaLaunchActions ideas={ideas} layout={layout} />
 		</QueryClientProvider>,
 	);
 }
@@ -66,11 +66,16 @@ beforeEach(() => {
 });
 
 describe("IdeaLaunchActions", () => {
+	it("names the launch in full outside the cards", () => {
+		show([idea()], "panel");
+		expect(screen.getByRole("button", { name: "Open orchestrator" })).toBeEnabled();
+	});
+
 	it("launches the ideas and opens the orchestrator", async () => {
 		postMock.mockResolvedValue({ data: { sessionId: "p-9" } });
 		show([idea(), idea({ id: "b", title: "Beta" })]);
 
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 
 		await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(toOrchestrator));
 		expect(postMock.mock.calls[0][0]).toBe("/api/v1/projects/{projectId}/planning/launch");
@@ -81,9 +86,9 @@ describe("IdeaLaunchActions", () => {
 		postMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({ data: { sessionId: "p-9" } });
 		show([idea()]);
 
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 		expect(await screen.findByRole("alert")).toHaveTextContent("It will not open twice");
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 
 		await waitFor(() => expect(navigateMock).toHaveBeenCalled());
 		expect(sent(1).requestId).toBe(sent(0).requestId);
@@ -93,9 +98,9 @@ describe("IdeaLaunchActions", () => {
 		postMock.mockResolvedValueOnce(failure("PLANNING_PROMPT_TOO_LONG", "raw")).mockResolvedValue({ data: { sessionId: "p-9" } });
 		show([idea()]);
 
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 		expect(await screen.findByRole("alert")).toHaveTextContent("do not fit in one orchestrator");
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 
 		await waitFor(() => expect(navigateMock).toHaveBeenCalled());
 		expect(sent(1).requestId).not.toBe(sent(0).requestId);
@@ -110,7 +115,7 @@ describe("IdeaLaunchActions", () => {
 			}),
 		]);
 
-		await userEvent.click(screen.getByRole("button", { name: "Open orchestrator" }));
+		await userEvent.click(screen.getByRole("button", { name: "Launch" }));
 		expect(screen.getByRole("dialog")).toHaveTextContent("Which color?");
 		expect(postMock).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("button", { name: "Open anyway" }));
@@ -121,7 +126,7 @@ describe("IdeaLaunchActions", () => {
 	it("opens the running orchestrator instead of launching again", async () => {
 		show([running("a", "p-9")]);
 
-		expect(screen.queryByRole("button", { name: "Open orchestrator" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Launch" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "Create issue" })).toBeNull();
 		await userEvent.click(screen.getByRole("button", { name: "View orchestrator" }));
 
@@ -131,12 +136,12 @@ describe("IdeaLaunchActions", () => {
 
 	it("does not mix a running idea with others, or different issues", () => {
 		const { unmount } = show([running("a", "p-9"), idea({ id: "b", title: "Beta" })]);
-		expect(screen.getByRole("button", { name: "Open orchestrator" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
 		expect(screen.getByText(/Already being worked on/)).toBeInTheDocument();
 		unmount();
 
 		show([idea({ issue: issue(1) }), idea({ id: "b", issue: issue(2) })]);
-		expect(screen.getByRole("button", { name: "Open orchestrator" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
 		expect(screen.getByText(/different issues/)).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Create issues" })).toBeNull();
 	});

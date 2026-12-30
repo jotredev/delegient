@@ -6952,6 +6952,7 @@
 	"planning.chat.document": "아이디어",
 	"planning.launch.createIssues": "이슈 만들기",
 	"planning.launch.start": "오케스트레이터 열기",
+	"planning.launch.startShort": "실행",
 	"planning.launch.view": "오케스트레이터 보기",
 	"planning.launch.createIssuesMany": "issue 만들기",
 	"planning.launch.opening": "여는 중…",

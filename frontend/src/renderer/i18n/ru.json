@@ -7369,6 +7369,7 @@
 	"planning.chat.document": "Идея",
 	"planning.launch.createIssues": "Создать issue",
 	"planning.launch.start": "Открыть оркестратора",
+	"planning.launch.startShort": "Запустить",
 	"planning.launch.view": "Показать оркестратора",
 	"planning.launch.createIssuesMany": "Создать issue",
 	"planning.launch.opening": "Открываем…",

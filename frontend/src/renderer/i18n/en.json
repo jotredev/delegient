@@ -6932,6 +6932,7 @@
 	"planning.chat.document": "Idea",
 	"planning.launch.createIssues": "Create issue",
 	"planning.launch.start": "Open orchestrator",
+	"planning.launch.startShort": "Launch",
 	"planning.launch.view": "View orchestrator",
 	"planning.launch.createIssuesMany": "Create issues",
 	"planning.launch.opening": "Opening…",

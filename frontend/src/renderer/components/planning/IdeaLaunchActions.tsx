@@ -45,6 +45,8 @@ export function IdeaLaunchActions({ ideas, layout }: { ideas: PlanningIdea[]; la
 		);
 	};
 	const size = layout === "card" ? "sm" : "default";
+	// In a card the two buttons share a row, and stack if a language needs it.
+	const share = layout === "card" ? "flex-1" : undefined;
 
 	return (
 		<div className="flex min-w-0 flex-col gap-2" data-layout={layout}>
@@ -56,15 +58,16 @@ export function IdeaLaunchActions({ ideas, layout }: { ideas: PlanningIdea[]; la
 				) : (
 					<>
 						{!running.length && ideas.some((idea) => !idea.issue) ? (
-							<IdeaLaunchIssues projectId={projectId} ideas={ideas} size={size} />
+							<IdeaLaunchIssues projectId={projectId} ideas={ideas} size={size} className={share} />
 						) : null}
 						<Button
 							type="button"
 							size={size}
+							className={share}
 							disabled={Boolean(blocked) || launch.isPending}
 							onClick={() => (pending.length ? setAsking(true) : start())}
 						>
-							{launch.isPending ? t("planning.launch.opening") : t("planning.launch.start")}
+							{launch.isPending ? t("planning.launch.opening") : t(layout === "card" ? "planning.launch.startShort" : "planning.launch.start")}
 						</Button>
 					</>
 				)}
