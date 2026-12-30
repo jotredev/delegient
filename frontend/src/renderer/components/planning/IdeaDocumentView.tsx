@@ -113,11 +113,11 @@ function IdeaDocument({ idea }: { idea: PlanningIdeaDetail }) {
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
-			<header className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2.5">
+			<header className="flex shrink-0 flex-wrap items-center gap-1.5 px-2 py-2.5">
 				<IdeaStatusBadge status={idea.status} />
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
-						<Button type="button" variant="quiet" size="sm" className="text-muted-foreground">
+						<Button type="button" variant="quiet" size="sm" className="px-1.5 text-muted-foreground">
 							{t("planning.chat.version", { version: idea.version })}
 						</Button>
 					</DropdownMenuTrigger>
@@ -134,8 +134,8 @@ function IdeaDocument({ idea }: { idea: PlanningIdeaDetail }) {
 						))}
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<div className="ml-auto flex flex-wrap items-center gap-2">
-					<Segmented aria-label={t("planning.chat.viewMode")} display="full" className="w-52 shrink-0" value={mode} onValueChange={(value) => { setMode(value as typeof mode); setPreviewed(undefined); }}>
+				<div className="ml-auto flex flex-wrap items-center gap-1.5">
+					<Segmented aria-label={t("planning.chat.viewMode")} display="full" className="w-40 shrink-0" value={mode} onValueChange={(value) => { setMode(value as typeof mode); setPreviewed(undefined); }}>
 						<SegmentedItem value="reading">{t("planning.chat.reading")}</SegmentedItem>
 						<SegmentedItem value="markdown">{t("planning.chat.markdown")}</SegmentedItem>
 					</Segmented>
