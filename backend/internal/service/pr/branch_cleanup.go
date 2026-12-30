@@ -2,6 +2,7 @@ package pr
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -180,8 +181,8 @@ func (s cleanupState) job(owner domain.SessionID, pr domain.PullRequest) (cleanu
 	job := cleanupJob{project: s.project, pr: pr}
 	isFinal, inPlan := false, false
 	for _, plan := range s.plans {
-		final := plan.FinalPRURL != "" && (plan.FinalPRURL == pr.URL || plan.FinalPRURL == pr.HTMLURL) ||
-			plan.FinalPRURL == "" && plan.IssueBranch != "" && plan.IssueBranch == pr.SourceBranch
+		// Only a recorded URL says so: a later plan can reuse a branch name.
+		final := plan.FinalPRURL != "" && (plan.FinalPRURL == pr.URL || plan.FinalPRURL == pr.HTMLURL)
 		for _, node := range plan.Nodes {
 			worker, ok := s.sessions[node.WorkerSessionID]
 			if !ok {
@@ -364,12 +365,18 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 				return false, false, err
 			}
 		}
-		if err := c.Messenger.Send(ports.WithClientMessageID(ctx, "branch-cleanup:"+job.pr.URL), job.orchestrator, job.notice); err != nil {
+		if err := c.Messenger.Send(ports.WithClientMessageID(ctx, noticeID(job.pr.URL)), job.orchestrator, job.notice); err != nil {
 			return false, false, err
 		}
 		notified = true
 	}
 	return len(waiting) == 0 && (len(notes) == 0 || notified), notified, nil
+}
+
+// noticeID names the delivery of one pull request's notice. A terminal accepts
+// only letters, digits, ':', '-' and '_' in it, so the URL is hashed.
+func noticeID(prURL string) string {
+	return fmt.Sprintf("branch-cleanup:%x", sha256.Sum256([]byte(prURL)))
 }
 
 // branchHeads maps a branch a worker merged into the default branch through

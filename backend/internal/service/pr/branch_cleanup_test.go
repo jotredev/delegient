@@ -110,7 +110,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 	}
 	w.prs["mer-1"] = []domain.PullRequest{w.pr(10, issueBranchName, "main")}
 	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", issueBranchName)}
-	w.plans = []domain.WorkflowPlan{{ProjectID: "mer", OrchestratorSessionID: "mer-1", IssueBranch: issueBranchName,
+	w.plans = []domain.WorkflowPlan{{FinalPRURL: "https://github.com/o/r/pull/" + issueBranchName, ProjectID: "mer", OrchestratorSessionID: "mer-1", IssueBranch: issueBranchName,
 		Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: "mer-2"}}}}
 	w.remote = map[string]string{issueBranchName: "", "fix/part": ""}
 	w.reportCreated()
@@ -122,7 +122,8 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 func (w *cleanupWorld) pr(number int, source, target string) domain.PullRequest {
 	return domain.PullRequest{URL: "https://github.com/o/r/pull/" + source, Number: number, Merged: true,
 		Provider: "github", Host: "github.com", Repo: "o/r", SourceBranch: source, TargetBranch: target,
-		CreatedAtProvider: workerStarted.Add(time.Hour)}
+		CreatedAtProvider: workerStarted.Add(time.Hour),
+		MergedAtProvider:  workerStarted.Add(2 * time.Hour)}
 }
 
 // direct turns the world into a lone worker whose pull requests go straight
@@ -578,5 +579,22 @@ func TestBranchCleanup_RepeatsTheSameNoticeDeliveryWhenSavingItFailed(t *testing
 	}
 	if w.messageIDs[0] == "" || w.messageIDs[0] != w.messageIDs[1] {
 		t.Errorf("message ids = %q", w.messageIDs)
+	}
+	// A terminal orchestrator confirms the delivery by finding its id.
+	if id, ok := domain.CoordinationDeliveryID(domain.WrapSessionDelivery(w.messageIDs[0], w.notices[0])); !ok || id != w.messageIDs[0] {
+		t.Errorf("delivery id = %q, recognized = %v", id, ok)
+	}
+}
+
+// A plan that has not recorded its final PR may reuse the branch of one that was
+// merged before.
+func TestBranchCleanup_LeavesAPlanWithoutARecordedFinalPRAlone(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.plans[0].FinalPRURL = ""
+	w.run()
+
+	w.wantBranches(everyLocal, everyRemote)
+	if len(w.killed) != 0 || len(w.notices) != 0 {
+		t.Errorf("closed = %v, notices = %q", w.killed, w.notices)
 	}
 }

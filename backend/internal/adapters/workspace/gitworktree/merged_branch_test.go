@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,5 +159,24 @@ func TestCreateReportsWhetherItCreatedTheBranch(t *testing.T) {
 		if err != nil || info.CreatedBranch != want {
 			t.Errorf("%s: created = %v, err = %v (git %s)", branch, info.CreatedBranch, err, git)
 		}
+	}
+}
+
+// Another process can make the requested branch while the folder is prepared.
+func TestCreateDoesNotClaimABranchMadeByAnotherProcess(t *testing.T) {
+	ws, git, repo, _ := mergedRepo(t)
+	run, lists := ws.run, 0
+	ws.run = func(ctx context.Context, binary string, args ...string) ([]byte, error) {
+		// The second listing is the last look before the branch is read.
+		if slices.Contains(args, "list") && slices.Contains(args, "--porcelain") {
+			if lists++; lists == 2 {
+				runGit(t, git, repo, "branch", "raced", "work")
+			}
+		}
+		return run(ctx, binary, args...)
+	}
+	info, err := ws.Create(context.Background(), ports.WorkspaceConfig{ProjectID: "p", SessionID: "p-raced", Branch: "raced", RepoPath: repo, BaseBranch: "main"})
+	if err != nil || info.CreatedBranch || lists < 2 {
+		t.Fatalf("created = %v, lists = %d, err = %v", info.CreatedBranch, lists, err)
 	}
 }

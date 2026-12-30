@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
 func TestBranchCleanupProgress(t *testing.T) {
@@ -36,5 +38,27 @@ func TestBranchCleanupProgress(t *testing.T) {
 	}
 	if _, _, notice, err := s.GetBranchCleanup(ctx, url); err != nil || notice != "left alone" {
 		t.Fatalf("notice = %q, err = %v", notice, err)
+	}
+}
+
+func TestSessionCreatedBranch(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	seedProject(t, s, "mer")
+	first, err := s.CreateSession(ctx, sampleRecord("mer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.CreateSession(ctx, sampleRecord("mer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSessionCreatedBranch(ctx, first.ID, "fix/x"); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[domain.SessionID]string{first.ID: "fix/x", other.ID: ""} {
+		if got, err := s.GetSessionCreatedBranch(ctx, id); err != nil || got != want {
+			t.Errorf("%s: branch = %q, want %q, err = %v", id, got, want, err)
+		}
 	}
 }
