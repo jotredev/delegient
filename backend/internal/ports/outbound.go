@@ -711,6 +711,9 @@ type WorkspaceInfo struct {
 	// BaseSHA pins the branch tip when this worktree was created. Speculative
 	// cleanup uses it to avoid deleting any later user commit.
 	BaseSHA string
+	// CreatedBranch reports that Create made the local branch, rather than
+	// checking out one that was already there.
+	CreatedBranch bool
 	// BaseRef is the repository-default ref selected for session comparisons.
 	// It can differ from the remote session ref used to seed the worktree.
 	BaseRef   string

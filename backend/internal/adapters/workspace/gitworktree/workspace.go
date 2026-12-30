@@ -384,6 +384,10 @@ func (w *Workspace) Create(ctx context.Context, cfg ports.WorkspaceConfig) (port
 			return ports.WorkspaceInfo{}, err
 		}
 	}
+	existed, err := w.refExists(ctx, repo, "refs/heads/"+cfg.Branch)
+	if err != nil {
+		return ports.WorkspaceInfo{}, err
+	}
 	baseRef, err := w.addWorktree(ctx, repo, path, cfg.Branch, cfg.BaseBranch, cfg.BaseRef, seedRef, true, cfg.RequireNewBranch)
 	if err != nil {
 		// An occupied path is refused before git runs, so there is no prepared
@@ -405,7 +409,7 @@ func (w *Workspace) Create(ctx context.Context, cfg ports.WorkspaceConfig) (port
 		baseSHA = seedSHA
 	}
 	w.deleteOrphanedFileSnapshots(ctx, repo)
-	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseSHA: baseSHA, BaseRef: baseRef, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: repo}, nil
+	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseSHA: baseSHA, CreatedBranch: !existed, BaseRef: baseRef, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: repo}, nil
 }
 
 // rollbackPreparedAdd cleans only the exact registered worktree, without

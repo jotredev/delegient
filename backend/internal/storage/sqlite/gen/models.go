@@ -243,6 +243,7 @@ type BranchCleanup struct {
 	PRURL     string
 	Done      bool
 	Notified  bool
+	Notice    string
 	UpdatedAt time.Time
 }
 
@@ -935,6 +936,11 @@ type SessionCleanupFact struct {
 	NextAttemptAt        sql.NullTime
 	FailureCode          string
 	ReportOnly           bool
+}
+
+type SessionCreatedBranch struct {
+	SessionID string
+	Branch    string
 }
 
 type SessionDeliveredPrompt struct {

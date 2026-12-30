@@ -11,7 +11,7 @@ import (
 )
 
 const getBranchCleanup = `-- name: GetBranchCleanup :one
-SELECT pr_url, done, notified, updated_at FROM branch_cleanup WHERE pr_url = ?
+SELECT pr_url, done, notified, notice, updated_at FROM branch_cleanup WHERE pr_url = ?
 `
 
 func (q *Queries) GetBranchCleanup(ctx context.Context, prUrl string) (BranchCleanup, error) {
@@ -21,9 +21,21 @@ func (q *Queries) GetBranchCleanup(ctx context.Context, prUrl string) (BranchCle
 		&i.PRURL,
 		&i.Done,
 		&i.Notified,
+		&i.Notice,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getSessionCreatedBranch = `-- name: GetSessionCreatedBranch :one
+SELECT branch FROM session_created_branch WHERE session_id = ?
+`
+
+func (q *Queries) GetSessionCreatedBranch(ctx context.Context, sessionID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getSessionCreatedBranch, sessionID)
+	var branch string
+	err := row.Scan(&branch)
+	return branch, err
 }
 
 const saveBranchCleanup = `-- name: SaveBranchCleanup :exec
@@ -49,5 +61,40 @@ func (q *Queries) SaveBranchCleanup(ctx context.Context, arg SaveBranchCleanupPa
 		arg.Notified,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const saveBranchCleanupNotice = `-- name: SaveBranchCleanupNotice :exec
+INSERT INTO branch_cleanup (pr_url, notice, updated_at)
+VALUES (?, ?, ?)
+ON CONFLICT (pr_url) DO UPDATE SET
+    notice = excluded.notice,
+    updated_at = excluded.updated_at
+`
+
+type SaveBranchCleanupNoticeParams struct {
+	PRURL     string
+	Notice    string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SaveBranchCleanupNotice(ctx context.Context, arg SaveBranchCleanupNoticeParams) error {
+	_, err := q.db.ExecContext(ctx, saveBranchCleanupNotice, arg.PRURL, arg.Notice, arg.UpdatedAt)
+	return err
+}
+
+const setSessionCreatedBranch = `-- name: SetSessionCreatedBranch :exec
+INSERT INTO session_created_branch (session_id, branch)
+VALUES (?, ?)
+ON CONFLICT (session_id) DO UPDATE SET branch = excluded.branch
+`
+
+type SetSessionCreatedBranchParams struct {
+	SessionID string
+	Branch    string
+}
+
+func (q *Queries) SetSessionCreatedBranch(ctx context.Context, arg SetSessionCreatedBranchParams) error {
+	_, err := q.db.ExecContext(ctx, setSessionCreatedBranch, arg.SessionID, arg.Branch)
 	return err
 }

@@ -989,6 +989,20 @@ func TestSessionLifecycleMessengerCarriesClientMessageID(t *testing.T) {
 	}
 }
 
+// The branch cleanup takes the daemon's messenger, which tells a Chat
+// orchestrator once per client message id.
+func TestModeAwareMessengerDeliversAChatNotice(t *testing.T) {
+	fake := &fakeSessionLifecycle{}
+	messenger := newModeAwareMessenger()
+	messenger.Bind(sessionLifecycleMessenger{fake})
+	if err := messenger.Send(ports.WithClientMessageID(context.Background(), "branch-cleanup:1"), "o-1", "left alone"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(fake.sends, ","); got != "branch-cleanup:1:left alone" {
+		t.Fatalf("sends = %q", got)
+	}
+}
+
 func (f *fakeSessionLifecycle) Kill(_ context.Context, _ domain.SessionID) (bool, error) {
 	return false, nil
 }

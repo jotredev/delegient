@@ -19,7 +19,8 @@ type SCMBranchCleaner interface {
 	DeleteMergedBranch(ctx context.Context, repo SCMRepo, branch, mergedHead string) (kept string, err error)
 }
 
-// MergedBranchWorkspace is the local half of the same cleanup.
+// MergedBranchWorkspace is the local half of the same cleanup. A branch checked
+// out in a folder is ErrWorkspaceBranchCheckedOutElsewhere: it may be free later.
 type MergedBranchWorkspace interface {
 	FetchMergedHead(ctx context.Context, repo string, number int, sha string) error
 	LocalBranches(ctx context.Context, repo string) (map[string]string, error)

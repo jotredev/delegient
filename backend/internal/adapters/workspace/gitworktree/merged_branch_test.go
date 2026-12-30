@@ -2,10 +2,15 @@ package gitworktree
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // mergedRepo returns a clone whose branch "work" has one commit, with that
@@ -65,8 +70,9 @@ func TestDeleteMergedBranchKeepsACheckedOutBranch(t *testing.T) {
 	ws, git, repo, head := mergedRepo(t)
 	runGit(t, git, repo, "switch", "work")
 
+	// An error, not a reason to keep it for good: the folder may let it go.
 	kept, err := ws.DeleteMergedBranch(context.Background(), repo, "work", head)
-	if err != nil || !strings.Contains(kept, "checked out") {
+	if !errors.Is(err, ports.ErrWorkspaceBranchCheckedOutElsewhere) {
 		t.Fatalf("kept = %q, err = %v", kept, err)
 	}
 	if !branchThere(t, git, repo, "work") {
@@ -141,5 +147,16 @@ func TestUnsavedWork(t *testing.T) {
 	check("detached commit", true)
 	if reason, err := ws.UnsavedWork(ctx, filepath.Join(repo, "missing"), head); err != nil || reason != "" {
 		t.Fatalf("missing folder: reason = %q, err = %v", reason, err)
+	}
+}
+
+// Spawn tells a branch it made from one that was already there.
+func TestCreateReportsWhetherItCreatedTheBranch(t *testing.T) {
+	ws, git, repo, _ := mergedRepo(t)
+	for branch, want := range map[string]bool{"made-here": true, "work": false} {
+		info, err := ws.Create(context.Background(), ports.WorkspaceConfig{ProjectID: "p", SessionID: domain.SessionID("p-" + branch), Branch: branch, RepoPath: repo, BaseBranch: "main"})
+		if err != nil || info.CreatedBranch != want {
+			t.Errorf("%s: created = %v, err = %v (git %s)", branch, info.CreatedBranch, err, git)
+		}
 	}
 }

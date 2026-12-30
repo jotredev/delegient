@@ -394,6 +394,9 @@ type Store interface {
 	UpdateSessionEffort(ctx context.Context, id domain.SessionID, effort string) (bool, error)
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
 	SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) error
+	// SetSessionCreatedBranch records the local branch a spawn created, which
+	// the branch cleanup later needs to tell it from one the session reused.
+	SetSessionCreatedBranch(ctx context.Context, id domain.SessionID, branch string) error
 	SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) (bool, error)
 	// UpdateSessionArtifactOutput is the only write that changes artifact_dir
 	// and session_output_type on an existing row; UpdateSession leaves them
@@ -2739,6 +2742,13 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 			// Leave the occupied worktree intact; the adapter selects an unused suffix.
 			workspaceCfg.FreshBranch = true
 			ws, err = m.workspace.Create(ctx, workspaceCfg)
+		}
+		if err == nil && ws.CreatedBranch {
+			// Without the record the cleanup keeps the branch, so a failure
+			// here does not fail the spawn.
+			if recordErr := m.store.SetSessionCreatedBranch(ctx, id, ws.Branch); recordErr != nil {
+				m.logger.Warn("record created branch", "session", id, "err", recordErr)
+			}
 		}
 		return ws, nil, err
 	}

@@ -26,12 +26,16 @@ var workerStarted = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 // mer-2 built one part in its own folder, and the orchestrator mer-1 owns the
 // final PR. Its methods stand in for the store, GitHub and the session manager.
 type cleanupWorld struct {
-	t        *testing.T
-	repo     string
-	worktree string
-	ws       *gitworktree.Workspace
-	head     string
-	heads    map[int]string // last commit of a pull request other than head
+	created      map[domain.SessionID]string
+	savedNotices map[string]string
+	saveErr      error
+	messageIDs   []string
+	t            *testing.T
+	repo         string
+	worktree     string
+	ws           *gitworktree.Workspace
+	head         string
+	heads        map[int]string // last commit of a pull request other than head
 
 	sessions []domain.SessionRecord
 	prs      map[domain.SessionID][]domain.PullRequest
@@ -109,6 +113,9 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 	w.plans = []domain.WorkflowPlan{{ProjectID: "mer", OrchestratorSessionID: "mer-1", IssueBranch: issueBranchName,
 		Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: "mer-2"}}}}
 	w.remote = map[string]string{issueBranchName: "", "fix/part": ""}
+	w.reportCreated()
+	// Spawning mer-2 created its local branch.
+	w.created = map[domain.SessionID]string{"mer-2": "fix/second"}
 	return w
 }
 
@@ -163,16 +170,30 @@ func (w *cleanupWorld) GetSession(_ context.Context, id domain.SessionID) (domai
 func (w *cleanupWorld) ListReportedPRURLs(_ context.Context, id domain.SessionID) ([]string, error) {
 	return w.reported[id], nil
 }
+func (w *cleanupWorld) GetSessionCreatedBranch(_ context.Context, id domain.SessionID) (string, error) {
+	return w.created[id], nil
+}
 func (w *cleanupWorld) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
 	return w.prs[id], nil
 }
 func (w *cleanupWorld) ListWorkflowPlans(context.Context, domain.ProjectID) ([]domain.WorkflowPlan, error) {
 	return w.plans, nil
 }
-func (w *cleanupWorld) GetBranchCleanup(_ context.Context, url string) (bool, bool, error) {
-	return w.progress[url][0], w.progress[url][1], nil
+func (w *cleanupWorld) GetBranchCleanup(_ context.Context, url string) (bool, bool, string, error) {
+	return w.progress[url][0], w.progress[url][1], w.savedNotices[url], nil
+}
+func (w *cleanupWorld) SaveBranchCleanupNotice(_ context.Context, url, notice string, _ time.Time) error {
+	if w.savedNotices == nil {
+		w.savedNotices = map[string]string{}
+	}
+	w.savedNotices[url] = notice
+	return nil
 }
 func (w *cleanupWorld) SaveBranchCleanup(_ context.Context, url string, done, notified bool, _ time.Time) error {
+	if err := w.saveErr; err != nil {
+		w.saveErr = nil
+		return err
+	}
 	w.progress[url] = [2]bool{done, notified}
 	return nil
 }
@@ -219,7 +240,8 @@ func (w *cleanupWorld) CleanupSession(ctx context.Context, id domain.SessionID) 
 	}
 	return "", w.ws.Destroy(ctx, ports.WorkspaceInfo{Path: rec.Metadata.WorkspacePath, ProjectID: rec.ProjectID, SessionID: id})
 }
-func (w *cleanupWorld) Send(_ context.Context, id domain.SessionID, message string) error {
+func (w *cleanupWorld) Send(ctx context.Context, id domain.SessionID, message string) error {
+	w.messageIDs = append(w.messageIDs, ports.ClientMessageIDFromContext(ctx))
 	w.notices = append(w.notices, string(id)+": "+message)
 	return nil
 }
@@ -310,7 +332,8 @@ func TestBranchCleanup_LeavesAWorkerThatIsNotDone(t *testing.T) {
 				w.t.Fatal(err)
 			}
 		}, "unsaved changes"},
-		"still working": {func(w *cleanupWorld) { w.session("mer-2").Activity.State = domain.ActivityActive }, "still working"},
+		"still working":    {func(w *cleanupWorld) { w.session("mer-2").Activity.State = domain.ActivityActive }, "still working"},
+		"set to stay open": {func(w *cleanupWorld) { w.session("mer-2").TerminateOnPRMerge = false }, "stay open"},
 		"open PR": {func(w *cleanupWorld) {
 			open := w.pr(12, "fix/next", issueBranchName)
 			open.Merged = false
@@ -430,6 +453,7 @@ func TestBranchCleanup_DoesNotCloseAWorkerThatStartedWorking(t *testing.T) {
 func TestBranchCleanup_KeepsADirectPRTheWorkerDidNotCreate(t *testing.T) {
 	w := newCleanupWorld(t)
 	w.direct("fix/part")
+	w.reported = nil
 	w.run()
 	w.run()
 
@@ -442,9 +466,11 @@ func TestBranchCleanup_KeepsADirectPRTheWorkerDidNotCreate(t *testing.T) {
 	}
 }
 
-func TestBranchCleanup_KeepsAPartWhosePRIsOlderThanTheWorker(t *testing.T) {
+// Claiming someone's pull request into the issue branch, even one opened after
+// the worker started, does not make its branch the worker's.
+func TestBranchCleanup_KeepsAPartTheWorkerOnlyClaimed(t *testing.T) {
 	w := newCleanupWorld(t)
-	w.prs["mer-2"][0].CreatedAtProvider = workerStarted.Add(-time.Hour)
+	w.reported = nil
 	w.run()
 
 	if !slices.Contains(w.localBranches(), "fix/part") || w.remote["fix/part"] != "" || len(w.remote) != 1 {
@@ -504,5 +530,53 @@ func TestBranchCleanup_RetriesAfterAGitHubFailure(t *testing.T) {
 	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", issueBranchName}, []string{issueBranchName})
 	if len(w.notices) != 1 {
 		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+// The person made this branch, and the worker was spawned on it.
+func TestBranchCleanup_KeepsARecordedBranchTheSessionOnlyReused(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.repo, "config", "branch.fix/second.merge", "refs/heads/"+issueBranchName)
+	w.created = nil
+	w.run()
+
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", "fix/second"}, []string{})
+}
+
+func TestBranchCleanup_WaitsForACheckedOutBranchToBeFree(t *testing.T) {
+	w := newCleanupWorld(t)
+	held := filepath.Join(t.TempDir(), "held")
+	w.git(w.repo, "worktree", "add", held, issueBranchName)
+	w.run()
+	w.run()
+	if !slices.Contains(w.localBranches(), issueBranchName) || len(w.remote) != 1 || len(w.notices) != 1 ||
+		!strings.Contains(w.notices[0], issueBranchName+": ") || !strings.Contains(w.notices[0], "checked out") {
+		t.Fatalf("local = %v, GitHub = %v, notices = %q", w.localBranches(), w.remote, w.notices)
+	}
+
+	w.git(held, "switch", "--detach")
+	w.run()
+
+	w.wantBranches(keptLocal, []string{})
+	if len(w.notices) != 1 {
+		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+// The notice was sent but saving that failed, as after a daemon stop. The next
+// pass repeats the same delivery, which Chat takes only once.
+func TestBranchCleanup_RepeatsTheSameNoticeDeliveryWhenSavingItFailed(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.remote[issueBranchName] = "an open pull request uses it"
+	w.saveErr = errors.New("database locked")
+	w.run()
+	w.remote[issueBranchName] = "it changed"
+	w.run()
+
+	if len(w.notices) != 2 || w.notices[0] != w.notices[1] {
+		t.Fatalf("notices = %q", w.notices)
+	}
+	if w.messageIDs[0] == "" || w.messageIDs[0] != w.messageIDs[1] {
+		t.Errorf("message ids = %q", w.messageIDs)
 	}
 }

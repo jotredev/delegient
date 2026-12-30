@@ -83,7 +83,7 @@ func (w *Workspace) mergedBranchTip(ctx context.Context, repo, branch, mergedHea
 		return "", "", err
 	}
 	if record, checkedOut := findWorktreeByBranch(records, branch); checkedOut {
-		return "", "the local branch is checked out in " + record.Path, nil
+		return "", "", fmt.Errorf("the local branch is checked out in %s: %w", record.Path, ports.ErrWorkspaceBranchCheckedOutElsewhere)
 	}
 	if tip, err = w.revParse(ctx, repo, ref); err != nil {
 		return "", "", err

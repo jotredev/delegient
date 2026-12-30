@@ -68,6 +68,7 @@ func TestSeedRecordAutoInjectFollowsProjectDefaults(t *testing.T) {
 }
 
 type fakeStore struct {
+	createdBranch                      map[domain.SessionID]string
 	cleanupMu                          sync.Mutex
 	cleanupFacts                       map[domain.SessionID]domain.SessionCleanupRecord
 	sessions                           map[domain.SessionID]domain.SessionRecord
@@ -1302,10 +1303,11 @@ type missingAgents struct{}
 func (missingAgents) Agent(domain.AgentHarness) (ports.Agent, bool) { return nil, false }
 
 type fakeWorkspace struct {
-	createErr   error
-	createCount int
-	destroyErr  error
-	destroyed   int
+	createdBranch bool
+	createErr     error
+	createCount   int
+	destroyErr    error
+	destroyed     int
 	// destroyReclaim, when set, is the reclaim outcome DestroyReclaim reports.
 	destroyReclaim ports.WorkspaceReclaim
 	// destroyReclaimByPath overrides destroyReclaim for one workspace path, so a
@@ -1430,7 +1432,7 @@ func (w *fakeWorkspace) Create(_ context.Context, cfg ports.WorkspaceConfig) (po
 	if baseRef == "" {
 		baseRef = cfg.BaseBranch
 	}
-	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseRef: baseRef, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: w.createRepoPath}, nil
+	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseRef: baseRef, CreatedBranch: w.createdBranch, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: w.createRepoPath}, nil
 }
 func (w *fakeWorkspace) CreateWorkspaceProject(_ context.Context, cfg ports.WorkspaceProjectConfig) (ports.WorkspaceProjectInfo, error) {
 	if w.projectErr != nil {
@@ -1774,6 +1776,14 @@ func TestSend_RejectsAttachmentWithEmptyWorkspace(t *testing.T) {
 	if len(msg.msgs) != 0 {
 		t.Errorf("messenger calls = %v, want none: the send must not proceed after the attachment write fails", msg.msgs)
 	}
+}
+
+func (s *fakeStore) SetSessionCreatedBranch(_ context.Context, id domain.SessionID, branch string) error {
+	if s.createdBranch == nil {
+		s.createdBranch = map[domain.SessionID]string{}
+	}
+	s.createdBranch[id] = branch
+	return nil
 }
 
 func newManager() (*Manager, *fakeStore, *fakeRuntime, *fakeWorkspace) {

@@ -2,6 +2,7 @@ package pr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -21,7 +22,9 @@ type BranchCleanupStore interface {
 	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
 	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
 	ListReportedPRURLs(ctx context.Context, id domain.SessionID) ([]string, error)
-	GetBranchCleanup(ctx context.Context, prURL string) (done, notified bool, err error)
+	GetSessionCreatedBranch(ctx context.Context, id domain.SessionID) (string, error)
+	GetBranchCleanup(ctx context.Context, prURL string) (done, notified bool, notice string, err error)
+	SaveBranchCleanupNotice(ctx context.Context, prURL, notice string, at time.Time) error
 	SaveBranchCleanup(ctx context.Context, prURL string, done, notified bool, at time.Time) error
 }
 
@@ -77,6 +80,7 @@ type cleanupJob struct {
 	direct        bool
 	workers       []domain.SessionRecord
 	orchestrator  domain.SessionID // the one to tell, "" when none is live
+	notice        string           // the text already composed for it, if any
 }
 
 // cleanupState is what one project's pass works from.
@@ -136,7 +140,7 @@ func (c *BranchCleanup) runProject(ctx context.Context, state cleanupState) erro
 			if !pr.Merged || pr.Provider != "github" || pr.HeadFromFork {
 				continue
 			}
-			done, notified, err := c.Store.GetBranchCleanup(ctx, pr.URL)
+			done, notified, notice, err := c.Store.GetBranchCleanup(ctx, pr.URL)
 			if err != nil {
 				return err
 			}
@@ -156,7 +160,7 @@ func (c *BranchCleanup) runProject(ctx context.Context, state cleanupState) erro
 			if !ok {
 				continue
 			}
-			job.defaultBranch = defaultBranch
+			job.defaultBranch, job.notice = defaultBranch, notice
 			done, notified, err = c.clean(ctx, state, job, notified)
 			if err != nil {
 				c.Logger.Warn("branch cleanup: will retry", "pr", pr.URL, "err", err)
@@ -287,12 +291,16 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		for _, branch := range branches {
 			owned[branch] = true
 		}
+		created, err := c.Store.GetSessionCreatedBranch(ctx, worker.ID)
+		if err != nil {
+			return false, notified, err
+		}
 		// A local branch under another name is the worker's copy only when its
-		// session records it and it follows a branch of that same worker or, for a
+		// session created it, still records it and it follows a branch of that same worker or, for a
 		// plan's worker spawned on an existing base, the issue branch.
 		copied := worker.Metadata.Branch
 		follows := slices.Contains(branches, local[copied]) || job.issueBranch != "" && local[copied] == job.issueBranch
-		if follows && !slices.Contains(branches, copied) {
+		if copied == created && follows && !slices.Contains(branches, copied) {
 			copies[copied] = local[copied]
 		}
 	}
@@ -332,6 +340,10 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		} else {
 			reason, err = c.deleteBranch(ctx, repo, path, branch, head, local)
 		}
+		if errors.Is(err, ports.ErrWorkspaceBranchCheckedOutElsewhere) {
+			waiting = append(waiting, fmt.Sprintf("%s: %v", branch, err))
+			continue
+		}
 		if err != nil {
 			return false, notified, err
 		}
@@ -342,9 +354,17 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 
 	notes := slices.Concat(waiting, kept)
 	if len(notes) > 0 && !notified && job.orchestrator != "" {
-		if err := c.Messenger.Send(ctx, job.orchestrator, fmt.Sprintf(
-			"Delegient cleaned up branches after %s was merged, and left these alone:\n- %s\nTell the person. Do not delete them yourself.",
-			job.pr.URL, strings.Join(notes, "\n- "))); err != nil {
+		// A Chat takes one client message id once, and only with the same
+		// text, so the text is saved before it is first sent.
+		if job.notice == "" {
+			job.notice = fmt.Sprintf(
+				"Delegient cleaned up branches after %s was merged, and left these alone:\n- %s\nTell the person. Do not delete them yourself.",
+				job.pr.URL, strings.Join(notes, "\n- "))
+			if err := c.Store.SaveBranchCleanupNotice(ctx, job.pr.URL, job.notice, time.Now()); err != nil {
+				return false, false, err
+			}
+		}
+		if err := c.Messenger.Send(ports.WithClientMessageID(ctx, "branch-cleanup:"+job.pr.URL), job.orchestrator, job.notice); err != nil {
 			return false, false, err
 		}
 		notified = true
@@ -453,24 +473,20 @@ func stayReason(worker domain.SessionRecord, prs []domain.PullRequest) string {
 // workerBranches splits the branches of a worker into the ones something shows
 // it created and the sources of its other pull requests. A claim associates
 // anyone's pull request with a session, and the branch recorded for a session
-// is whatever its folder has checked out, so neither proves anything. A branch
-// is the worker's when it is named after the session, the session reported
-// creating its pull request, or it is a part of the plan: a pull request into
-// the issue branch, opened after the worker existed.
+// is whatever its folder has checked out, so neither proves anything, and nor do
+// a pull request's target or date. A branch is the worker's when it is named
+// after the session or the session reported creating its pull request.
 func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob, generated string, local map[string]string, reported []string) (own, others []string) {
 	for branch := range local {
 		if namedAfter(branch, generated) {
 			own = append(own, branch)
 		}
 	}
-	born := worker.CreatedAt.Truncate(time.Second)
 	for _, pr := range s.prs[worker.ID] {
 		if pr.Repo != job.pr.Repo || pr.HeadFromFork || pr.SourceBranch == "" {
 			continue
 		}
-		part := job.issueBranch != "" && pr.TargetBranch == job.issueBranch &&
-			!pr.CreatedAtProvider.IsZero() && !pr.CreatedAtProvider.Before(born)
-		if part || namedAfter(pr.SourceBranch, generated) || slices.Contains(reported, pr.URL) ||
+		if namedAfter(pr.SourceBranch, generated) || slices.Contains(reported, pr.URL) ||
 			pr.HTMLURL != "" && slices.Contains(reported, pr.HTMLURL) {
 			own = append(own, pr.SourceBranch)
 		} else {

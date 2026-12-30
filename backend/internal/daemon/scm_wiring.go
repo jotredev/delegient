@@ -61,7 +61,7 @@ const branchCleanupInterval = 2 * time.Minute
 
 // startBranchCleanup deletes the branches of work that reached the default
 // branch. It is GitHub only: without a GitHub provider nothing is deleted.
-func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store, sessions any, messenger ports.AgentMessenger, logger *slog.Logger) <-chan struct{} {
+func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store, sessions any, messenger *modeAwareMessenger, logger *slog.Logger) <-chan struct{} {
 	closer, ok := sessions.(prsvc.BranchCleanupSessions)
 	if !ok {
 		return closedDone()
