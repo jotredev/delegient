@@ -159,3 +159,53 @@ func TestRestoringAnOrchestratorLeavesLiveOnesRunning(t *testing.T) {
 		t.Fatalf("destroyed runtimes=%d worktrees=%d", rt.destroyed, ws.destroyed)
 	}
 }
+
+// A finished session can still have processes: replacing a chat orchestrator
+// leaves its host running. They stop before anything it holds is removed, and
+// one that will not stop keeps everything for a later try.
+func TestReleaseSessionForDeleteStopsItsProcesses(t *testing.T) {
+	for name, stopErr := range map[string]error{"stops": nil, "will not stop": errors.New("host is hung")} {
+		t.Run(name, func(t *testing.T) {
+			_, st, rt, ws := newManager()
+			chat := &stopRecordingChat{recordingLauncher: &recordingLauncher{}, err: stopErr}
+			dataDir := t.TempDir()
+			m := New(Deps{Runtime: rt, Agents: fakeAgents{}, Workspace: ws, Store: st, Chat: chat,
+				Lifecycle: &fakeLCM{store: st}, DataDir: dataDir})
+			seedTerminal(st, "mer-1", domain.SessionMetadata{WorkspacePath: filepath.Join(dataDir, "worktrees", "mer-1"), Branch: "b", RuntimeHandleID: "tmux-mer-1"})
+			host := filepath.Join(dataDir, "chat-hosts", "mer-1")
+			if err := os.MkdirAll(host, 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			err := m.ReleaseSessionForDelete(context.Background(), "mer-1", true)
+			if !errors.Is(err, stopErr) {
+				t.Fatalf("err = %v, want %v", err, stopErr)
+			}
+			if !slices.Equal(chat.stopped, []domain.SessionID{"mer-1"}) {
+				t.Fatalf("stopped chats = %v", chat.stopped)
+			}
+			_, statErr := os.Stat(host)
+			if stopErr != nil {
+				if statErr != nil || len(ws.calls) != 0 {
+					t.Fatalf("removed before the process stopped: %v, %v", statErr, ws.calls)
+				}
+				return
+			}
+			if rt.destroyed != 1 || !errors.Is(statErr, os.ErrNotExist) {
+				t.Fatalf("destroyed = %d, host folder = %v", rt.destroyed, statErr)
+			}
+		})
+	}
+}
+
+type stopRecordingChat struct {
+	*recordingLauncher
+	err error
+}
+
+func (c *stopRecordingChat) StopChat(ctx context.Context, id domain.SessionID) error {
+	if err := c.recordingLauncher.StopChat(ctx, id); err != nil {
+		return err
+	}
+	return c.err
+}

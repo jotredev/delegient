@@ -504,3 +504,57 @@ func TestDeletingAnOrchestratorRemovesTheFolderItSharedWithItsPredecessor(t *tes
 		t.Fatalf("the shared folder %s remains", folder)
 	}
 }
+
+// A terminal orchestrator has no chat to tell whom it replaced.
+func TestDeletingAReplacedTerminalOrchestratorTakesItsPredecessors(t *testing.T) {
+	l := newChatLab(t)
+	first, err := l.svc.SpawnOrchestrator(l.ctx, sessionsvc.SpawnOrchestratorInput{ProjectID: "mer", New: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doomed := []traces{l.use(first.ID)}
+	current := first.ID
+	for range 2 {
+		next, err := l.svc.SpawnOrchestrator(l.ctx, sessionsvc.SpawnOrchestratorInput{ProjectID: "mer", Clean: true, ReplaceSessionID: current})
+		if err != nil {
+			t.Fatal(err)
+		}
+		current = next.ID
+		doomed = append(doomed, l.use(current))
+	}
+	if err := l.delete(current, keys(l.check(current))); err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := l.store.ListSessions(l.ctx, "mer")
+	if err != nil || len(sessions) != 0 {
+		t.Fatalf("left: %v (%v)", sessions, err)
+	}
+	for _, s := range doomed {
+		for _, ref := range []string{"refs/heads/" + s.branch, "refs/ao/preserved/" + string(s.id)} {
+			if l.hasRef(ref) {
+				t.Errorf("%s remains", ref)
+			}
+		}
+		if exists(s.history) || exists(s.worktree) {
+			t.Errorf("files of %s remain", s.id)
+		}
+	}
+}
+
+// Switching between chat and terminal keeps the chat, which still has to go.
+func TestDeletingAnOrchestratorThatSwitchedModeTakesItsConversation(t *testing.T) {
+	for _, mode := range []domain.SessionMode{domain.SessionModeChat, domain.SessionModeTUI} {
+		t.Run(string(mode), func(t *testing.T) {
+			c := newChain(t, 1, true)
+			rec := c.record(c.current)
+			rec.Mode = mode
+			if err := c.store.UpdateSession(c.ctx, rec); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.delete(c.current, keys(c.check(c.current))); err != nil {
+				t.Fatal(err)
+			}
+			c.assertGone(c.conversation, c.doomed)
+		})
+	}
+}

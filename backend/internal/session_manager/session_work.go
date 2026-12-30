@@ -131,7 +131,7 @@ func (m *Manager) sessionRepos(ctx context.Context, rec domain.SessionRecord) ([
 }
 
 // ReleaseSessionForDelete prepares a terminated session for deletion: it
-// removes the files AO keeps for it, and with force, its worktrees even with
+// stops whatever process it still has, removes the files AO keeps for it, and with force, its worktrees even with
 // uncommitted changes. Without force the delete itself releases them and keeps
 // a dirty one. It can be repeated.
 func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.SessionID, force bool) error {
@@ -141,6 +141,11 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	}
 	if !rec.IsTerminated {
 		return fmt.Errorf("release %s: %w", id, ErrSessionNotTerminated)
+	}
+	// A finished session can still have processes, which would outlive it and
+	// write into what is removed below.
+	if err := m.stopSessionProcesses(ctx, rec); err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
 	}
 	// Before the worktree records that name its folders are gone.
 	if _, err := m.sessionHistories(ctx, rec, true); err != nil {
@@ -172,10 +177,24 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	return m.removeSessionFiles(id)
 }
 
-func (m *Manager) forceReleaseWorkspace(ctx context.Context, rec domain.SessionRecord) error {
-	if h := runtimeHandle(rec.Metadata); h.ID != "" && m.runtime != nil {
-		_ = m.runtime.Destroy(ctx, h) // best effort; usually already gone
+// stopSessionProcesses stops the session's chat host and terminal runtime, with
+// their agents. Both are asked whatever mode it is in now, which it may have
+// changed, and both accept a session that has none.
+func (m *Manager) stopSessionProcesses(ctx context.Context, rec domain.SessionRecord) error {
+	if m.chat != nil {
+		if err := m.chat.StopChat(ctx, rec.ID); err != nil {
+			return fmt.Errorf("stop chat: %w", err)
+		}
 	}
+	if h := runtimeHandle(rec.Metadata); h.ID != "" && m.runtime != nil {
+		if err := m.destroySessionRuntime(ctx, h); err != nil {
+			return fmt.Errorf("stop runtime: %w", err)
+		}
+	}
+	return nil
+}
+
+func (m *Manager) forceReleaseWorkspace(ctx context.Context, rec domain.SessionRecord) error {
 	release, err := m.beginShellTerminalTeardown(ctx, rec.ID)
 	if err != nil {
 		return err
