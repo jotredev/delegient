@@ -19,6 +19,8 @@ import {
 	RESTART_FILE,
 	RESTART_FLAG,
 	swapApp,
+	stagingPath,
+	swapDetached,
 	systemIo,
 } from "./install-local-app.mjs";
 
@@ -133,8 +135,9 @@ function machine(t, { open = true, answer = "accepted", starts = "ready", agents
 			events.push(`open ${version()}`);
 			state.version = version();
 			const outcome = state.version === "new" ? starts : "ready";
-			state.app = outcome !== "gone";
-			state.daemon = outcome === "ready";
+			state.app = outcome === "ready" || outcome === "stuck";
+			// "orphan": the app exits while its daemon is still starting.
+			state.daemon = outcome === "ready" || outcome === "orphan";
 		},
 		daemonReady: (pids) => pids.length > 0,
 		now: () => state.time,
@@ -294,7 +297,7 @@ test("stays to reopen the app however long its draft dialog takes", async (t) =>
 	m.io.request = (bundle, argument) => {
 		request(bundle, argument);
 		answered = JSON.parse(readFileSync(join(m.root, RESTART_FILE), "utf8")).id;
-		writeFileSync(join(m.root, RESTART_FILE), JSON.stringify({ id: answered, status: "accepted" }));
+		writeFileSync(join(m.root, RESTART_FILE), JSON.stringify({ id: answered, status: "asking" }));
 		m.state.app = m.state.daemon = true;
 	};
 	m.io.sleep = async (ms) => {
@@ -374,6 +377,88 @@ test("does not create the state directory just to write its log", (t) => {
 	assert.equal(existsSync(stateDir), false);
 	mkdirSync(stateDir);
 	assert.equal(logDirectory(stateDir), join(stateDir, "logs"));
+});
+
+// Puts the fake app in the state an answer leaves behind when it never quits.
+function neverQuits(m, afterAnswer) {
+	const request = m.io.request;
+	m.io.request = (bundle, argument) => {
+		request(bundle, argument);
+		const file = join(m.root, RESTART_FILE);
+		writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), status: "accepted" }));
+		m.state.app = m.state.daemon = true;
+		afterAnswer?.(file);
+	};
+	const sleep = m.io.sleep;
+	m.io.sleep = async (ms) => {
+		assert.ok(m.state.time < 60 * 60_000, "the installer is still waiting after an hour");
+		await sleep(ms);
+	};
+}
+
+test("stops waiting for an accepted restart that never quits", async (t) => {
+	const m = machine(t);
+	neverQuits(m);
+	await assert.rejects(swapApp(m, m.io), /did not quit/);
+	assert.equal(m.version(), "old");
+	assert.equal(m.state.app, true);
+});
+
+test("takes a withdrawn answer as cancelled", async (t) => {
+	const m = machine(t);
+	neverQuits(m);
+	// Removed after the script has read it, as a cancellation that could not be written.
+	const sleep = m.io.sleep;
+	m.io.sleep = async (ms) => {
+		rmSync(join(m.root, RESTART_FILE), { force: true });
+		await sleep(ms);
+	};
+	await assert.rejects(swapApp(m, m.io), /cancelled/);
+	assert.deepEqual(m.events, ["request old"]);
+	assert.ok(m.state.time < 1000);
+});
+
+test("waits for the new version's daemon before restoring the old one", async (t) => {
+	const m = machine(t, { starts: "orphan" });
+	const sleep = m.io.sleep;
+	m.io.sleep = async (ms) => {
+		await sleep(ms);
+		if (m.state.time > 50_000 && m.state.version === "new") m.state.daemon = false;
+	};
+	let aliveAtRestore;
+	m.io.fs.rename = (from, to) => {
+		if (to === m.staging) aliveAtRestore = m.state.daemon;
+		renameSync(from, to);
+	};
+	await assert.rejects(swapApp(m, m.io), /did not start. Restored/);
+	assert.equal(aliveAtRestore, false);
+	assert.equal(m.version(), "old");
+});
+
+test("keeps the previous version while the new one's daemon stays alive", async (t) => {
+	const m = machine(t, { starts: "orphan" });
+	await assert.rejects(swapApp(m, m.io), /still running. The previous version is at/);
+	assert.equal(m.version(), "new");
+	assert.equal(existsSync(join(m.root, ".Delegient.app.previous")), true);
+	assert.deepEqual(m.events, ["request old", "open new", "open new"]);
+});
+
+test("installing before the first launch leaves an older install's state to migrate", macOnly, async (t) => {
+	const home = packageDir(t);
+	const dest = join(home, "Delegient.app");
+	mkdirSync(join(home, ".ao"));
+	mkdirSync(stagingPath(dest));
+	const lock = claimInstall(dest);
+	await swapDetached(systemIo({ HOME: home }).stateDir, lock, {
+		HOME: home,
+		PATH: process.env.PATH,
+		DELEGIENT_APP_DEST: dest,
+	});
+	closeSync(lock);
+	assert.equal(process.exitCode, 0);
+	assert.equal(existsSync(dest), true);
+	assert.equal(existsSync(join(home, ".ao")), true);
+	assert.equal(existsSync(join(home, ".delegient")), false);
 });
 
 test("runs the binary by its real name", () => {

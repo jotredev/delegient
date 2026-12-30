@@ -2,13 +2,15 @@
 // can replace the bundle. The request arrives only as the arguments of a second
 // instance, which Electron's single-instance socket forwards between processes of
 // the same user on this machine. The answer goes in a file beside running.json.
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export const LOCAL_UPDATE_RESTART_FLAG = "--delegient-update-restart=";
 export const LOCAL_UPDATE_RESTART_FILE = "local-update-restart.json";
 
-export type LocalUpdateRestartStatus = "accepted" | "cancelled" | "quitting";
+// "asking" means the quit waits on the user's answer about an unsent draft, the
+// only state the script waits in without a time limit.
+export type LocalUpdateRestartStatus = "accepted" | "asking" | "cancelled" | "quitting";
 
 const REQUEST = /^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}):(\d{1,15})$/;
 
@@ -41,6 +43,8 @@ export function createLocalUpdateRestart(options: {
 	now(): number;
 	/** Quit the way a planned relaunch does, keeping agents alive. */
 	quitKeepingAgents(): void;
+	/** Whether quitting now stops to ask about an unsent draft. */
+	asksAboutDraft(): boolean;
 	log(error: unknown): void;
 }) {
 	let pending: string | undefined;
@@ -53,6 +57,15 @@ export function createLocalUpdateRestart(options: {
 			return false;
 		}
 	};
+	const writeCancelled = (id: string) => {
+		if (write(id, "cancelled")) return;
+		// The script reads a missing answer as cancelled too.
+		try {
+			rmSync(path.join(options.stateDir(), LOCAL_UPDATE_RESTART_FILE), { force: true });
+		} catch (error) {
+			options.log(error);
+		}
+	};
 	return {
 		/** Handles a second instance's arguments; true when they were a restart request. */
 		handleSecondInstance(argv: readonly string[]): boolean {
@@ -60,9 +73,13 @@ export function createLocalUpdateRestart(options: {
 			const id = parseLocalUpdateRestart(argv, options.now());
 			// Without an answer the script keeps the old app, so never quit
 			// unannounced, nor when writing it took past the deadline.
-			if (id && write(id, "accepted") && parseLocalUpdateRestart(argv, options.now())) {
-				pending = id;
-				options.quitKeepingAgents();
+			if (id && write(id, options.asksAboutDraft() ? "asking" : "accepted")) {
+				if (parseLocalUpdateRestart(argv, options.now())) {
+					pending = id;
+					options.quitKeepingAgents();
+				} else {
+					writeCancelled(id);
+				}
 			}
 			return true;
 		},
@@ -73,7 +90,7 @@ export function createLocalUpdateRestart(options: {
 		/** The quit was cancelled. Returns true when it had come from a restart request. */
 		cancel(): boolean {
 			if (!pending) return false;
-			write(pending, "cancelled");
+			writeCancelled(pending);
 			pending = undefined;
 			return true;
 		},

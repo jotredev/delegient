@@ -41,6 +41,7 @@ export const TIMEOUTS = {
 	// this script has stopped waiting for its answer.
 	requestTtl: 15_000,
 	answer: 20_000,
+	quit: 120_000,
 	daemonExit: 60_000,
 	ready: 180_000,
 	appStart: 30_000,
@@ -209,12 +210,19 @@ export async function quitForUpdate(bundle, io) {
 	const running = () => appProcesses(bundle, io.ps());
 	let cancelled = false;
 	try {
-		// No time limit: the app can still quit whenever its dialog is answered,
-		// and then only this script reopens it.
+		let deadline = io.now() + TIMEOUTS.quit;
 		await waitFor(io, Number.POSITIVE_INFINITY, () => {
-			cancelled = readAnswer(io, id) === "cancelled";
-			return cancelled || running().app.length === 0;
+			const status = readAnswer(io, id);
+			// Only a decision about an unsent draft may take as long as it takes:
+			// the app can still quit then, and only this script reopens it.
+			if (status === "asking") deadline = io.now() + TIMEOUTS.quit;
+			// The app removes an answer it could not overwrite with "cancelled".
+			cancelled = status === "cancelled" || !existsSync(join(io.stateDir, RESTART_FILE));
+			return cancelled || running().app.length === 0 || io.now() >= deadline;
 		});
+		if (!cancelled && running().app.length > 0) {
+			throw new Error("Delegient accepted the restart but did not quit.");
+		}
 		// The app writes this as it quits. Without it the app closed some other
 		// way, or a cancelled quit could not be written down: change nothing.
 		if (!cancelled && readAnswer(io, id) !== "quitting") {
@@ -317,6 +325,16 @@ export async function swapApp({ dest, staging }, io) {
 		}
 	}
 	if (state !== "ready") {
+		// Its daemon may outlive it, still holding the data the old one would open.
+		try {
+			const gone = () => count(appProcesses(dest, io.ps())) === 0;
+			if (!(await waitFor(io, TIMEOUTS.daemonExit, gone))) {
+				throw new Error("The new version did not start and its daemon or helpers are still running.");
+			}
+		} catch (error) {
+			io.open(dest);
+			throw new Error(`${error.message} The previous version is at ${previous}.`);
+		}
 		restore();
 		throw new Error("The new version did not start. Restored and reopened the previous version.");
 	}
@@ -402,12 +420,14 @@ export const logDirectory = (stateDir) => (existsSync(stateDir) ? join(stateDir,
 
 // Restarting the app can close the terminal this runs in, so the swap continues
 // in its own session and this process only relays its output.
-async function swapDetached(logDir, lock) {
+export async function swapDetached(stateDir, lock, env = process.env) {
+	const logDir = logDirectory(stateDir);
 	mkdirSync(logDir, { recursive: true });
 	const logPath = join(logDir, "local-install.log");
 	const log = openSync(logPath, "w");
 	const child = spawn(process.execPath, [scriptPath, "--swap"], {
 		detached: true,
+		env,
 		// The fourth descriptor keeps the install locked while the swap runs.
 		stdio: ["ignore", log, log, lock],
 	});
@@ -465,7 +485,7 @@ async function main(argv) {
 		prepareApp({ root: repoRoot, dest, arch: process.arch, exec: run });
 		// Always detached: the app may be opened at any moment, and restarting it
 		// must not depend on this terminal.
-		await swapDetached(logDirectory(io.stateDir), lock);
+		await swapDetached(io.stateDir, lock);
 	} finally {
 		closeSync(lock);
 	}

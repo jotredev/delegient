@@ -572,6 +572,7 @@ const desktopQuit = createDesktopQuitController({
 const localUpdateRestart = createLocalUpdateRestart({
 	stateDir: editorStateDir,
 	now: () => Date.now(),
+	asksAboutDraft: () => chatDraftRisks.length > 0 && !chatDraftQuitConfirmed,
 	quitKeepingAgents: () => {
 		exitFeedbackGate.bypass();
 		preserveAgentsOnQuit = true;

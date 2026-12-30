@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,9 +22,15 @@ afterEach(() => rmSync(stateDir, { recursive: true, force: true }));
 
 const status = () => JSON.parse(readFileSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE), "utf8"));
 
-function setup() {
+function setup(asksAboutDraft = false) {
 	const quitKeepingAgents = vi.fn();
-	const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => 1000, quitKeepingAgents, log: vi.fn() });
+	const restart = createLocalUpdateRestart({
+		stateDir: () => stateDir,
+		now: () => 1000,
+		asksAboutDraft: () => asksAboutDraft,
+		quitKeepingAgents,
+		log: vi.fn(),
+	});
 	return { restart, quitKeepingAgents };
 }
 
@@ -71,7 +77,12 @@ describe("createLocalUpdateRestart", () => {
 		expect(status()).toEqual({ id, status: "quitting" });
 	});
 
-	it("never confirms a cancelled quit, even when the cancellation cannot be written", () => {
+	it("says when the quit waits on an unsent draft", () => {
+		setup(true).restart.handleSecondInstance(argv(`${id}:2000`));
+		expect(status()).toEqual({ id, status: "asking" });
+	});
+
+	it("never confirms a cancelled quit, and withdraws its answer when the cancellation cannot be written", () => {
 		const { restart } = setup();
 		restart.handleSecondInstance(argv(`${id}:2000`));
 		// A directory where the temporary file goes makes the write fail.
@@ -80,15 +91,16 @@ describe("createLocalUpdateRestart", () => {
 		restart.cancel();
 		rmSync(blocker, { recursive: true });
 		restart.confirmQuit();
-		expect(status()).toEqual({ id, status: "accepted" });
+		expect(existsSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE))).toBe(false);
 	});
 
 	it("does not quit when accepting took past the deadline", () => {
 		const quitKeepingAgents = vi.fn();
 		const times = [1000, 3000];
-		const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => times.shift() ?? 3000, quitKeepingAgents, log: vi.fn() });
+		const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => times.shift() ?? 3000, asksAboutDraft: () => false, quitKeepingAgents, log: vi.fn() });
 		restart.handleSecondInstance(argv(`${id}:2000`));
 		expect(quitKeepingAgents).not.toHaveBeenCalled();
+		expect(status()).toEqual({ id, status: "cancelled" });
 	});
 
 	it("shuts the daemon down with stopAgents false, while a manual quit still stops agents", async () => {
@@ -96,6 +108,7 @@ describe("createLocalUpdateRestart", () => {
 		const restart = createLocalUpdateRestart({
 			stateDir: () => stateDir,
 			now: () => 1000,
+			asksAboutDraft: () => false,
 			quitKeepingAgents: () => {
 				preserve = true;
 			},
