@@ -8,6 +8,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Dialog, IpcMain } from "electron";
+import { AoError } from "../../../packages/shared/telemetry/ao-error";
 import { PLANNING_DOCUMENT_CHANNEL, type PlanningDocumentRequest, type PlanningDocumentResult } from "../shared/planning-document";
 
 export type PlanningDocumentIpcDeps = {
@@ -38,7 +39,7 @@ function parseRequest(input: unknown): PlanningDocumentRequest {
 		(action !== "save" && action !== "open" && action !== "reveal") ||
 		typeof ideaId !== "string" || typeof title !== "string" || typeof content !== "string"
 	) {
-		throw new Error("Unknown planning document request");
+		throw new AoError("PLANNING_DOCUMENT_REQUEST_INVALID", "Unknown planning document request");
 	}
 	return { action, ideaId, title, content };
 }
@@ -64,7 +65,7 @@ export function registerPlanningDocumentIpc(deps: PlanningDocumentIpcDeps): void
 			deps.showItemInFolder(filePath);
 		} else {
 			const failure = await deps.openPath(filePath);
-			if (failure) throw new Error(failure);
+			if (failure) throw new AoError("PLANNING_DOCUMENT_OPEN_FAILED", failure);
 		}
 		return { done: true };
 	});
