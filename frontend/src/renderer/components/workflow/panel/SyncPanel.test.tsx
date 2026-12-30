@@ -26,15 +26,15 @@ describe("SyncPanel", () => {
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Sync with main");
 	});
 
-	it("says «Not needed yet» while the plan is not syncing", () => {
+	it("says «Not needed» while the plan is not syncing", () => {
 		show();
-		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Not needed yet");
+		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Not needed");
 	});
 
 	it("says «Syncing» while the plan syncs", () => {
 		show({ ...midflight, status: "syncing" });
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Syncing");
-		expect(screen.getByTestId("workflow-detail-panel")).not.toHaveTextContent("Not needed yet");
+		expect(screen.getByTestId("workflow-detail-panel")).not.toHaveTextContent("Not needed");
 	});
 
 	it("shows how far main is from the issue branch when the daemon says so, and that it was never synced", () => {
