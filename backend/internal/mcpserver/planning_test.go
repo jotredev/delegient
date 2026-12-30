@@ -1,12 +1,14 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -124,5 +126,41 @@ func TestAConflictHandsTheAgentThePersonsVersion(t *testing.T) {
 	text := result["content"].([]any)[0].(map[string]any)["text"].(string)
 	if result["isError"] != true || !strings.Contains(text, `"version":3`) {
 		t.Fatalf("result = %v", text)
+	}
+}
+
+type slowPlanningDaemon struct{ recordingPlanningDaemon }
+
+func (d *slowPlanningDaemon) PostAndWaitJSON(context.Context, string, any, any) error {
+	time.Sleep(60 * time.Millisecond)
+	return nil
+}
+
+// A waiting question tells the agent it is still alive, so its idle limit does
+// not end it. No other call does.
+func TestAWaitingQuestionReportsProgress(t *testing.T) {
+	t.Setenv(ports.EnvPlanningChat, "1")
+	t.Setenv("DELEGIENT_SESSION_ID", "p-1")
+	t.Setenv("DELEGIENT_PROJECT_ID", "proj")
+	defer func(every time.Duration) { progressEvery = every }(progressEvery)
+	progressEvery = 5 * time.Millisecond
+	serve := func(name string) string {
+		var out bytes.Buffer
+		in := `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"` + name +
+			`","arguments":{"ideaId":"i","question":"q"},"_meta":{"progressToken":"tok"}}}` + "\n"
+		if err := Serve(context.Background(), strings.NewReader(in), &out, &slowPlanningDaemon{}, "test"); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	lines := strings.Split(strings.TrimSpace(serve("planning_ask")), "\n")
+	if len(lines) < 2 || !strings.Contains(lines[0], `"notifications/progress"`) || !strings.Contains(lines[0], `"progressToken":"tok"`) {
+		t.Fatalf("output = %v", lines)
+	}
+	if !strings.Contains(lines[len(lines)-1], `"id":7`) {
+		t.Fatalf("the answer is not last: %v", lines)
+	}
+	if got := serve("planning_list_ideas"); strings.Contains(got, "notifications/progress") {
+		t.Fatalf("output = %s", got)
 	}
 }

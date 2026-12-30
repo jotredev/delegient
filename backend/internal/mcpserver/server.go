@@ -12,6 +12,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -74,12 +76,21 @@ type mcpResponse struct {
 func (s *server) serveMCP(ctx context.Context, in io.Reader, out io.Writer) error {
 	reader := bufio.NewReader(in)
 	encoder := json.NewEncoder(out)
+	var writing sync.Mutex
+	send := func(message any) error {
+		writing.Lock()
+		defer writing.Unlock()
+		return encoder.Encode(message)
+	}
 	state := &mcpState{}
 	for {
 		line, readErr := reader.ReadBytes('\n')
 		if line = bytes.TrimSpace(line); len(line) > 0 {
-			if resp := s.handleMCP(ctx, state, line); resp != nil {
-				if err := encoder.Encode(resp); err != nil {
+			stop := reportProgress(line, send)
+			resp := s.handleMCP(ctx, state, line)
+			stop()
+			if resp != nil {
+				if err := send(resp); err != nil {
 					return err
 				}
 			}
@@ -90,6 +101,48 @@ func (s *server) serveMCP(ctx context.Context, in io.Reader, out io.Writer) erro
 		if readErr != nil {
 			return readErr
 		}
+	}
+}
+
+// progressEvery is how often a waiting question reports that it is alive.
+var progressEvery = time.Minute
+
+// reportProgress sends progress notifications while a planning_ask call waits
+// for the person, so the agent's idle limit for tool calls does not end it. The
+// returned stop waits for the last one.
+func reportProgress(line []byte, send func(any) error) (stop func()) {
+	var req struct {
+		Method string `json:"method"`
+		Params struct {
+			Name string `json:"name"`
+			Meta struct {
+				ProgressToken json.RawMessage `json:"progressToken"`
+			} `json:"_meta"`
+		} `json:"params"`
+	}
+	if !planningChat() || json.Unmarshal(line, &req) != nil || req.Method != "tools/call" ||
+		req.Params.Name != "planning_ask" || req.Params.Meta.ProgressToken == nil {
+		return func() {}
+	}
+	done, stopped := make(chan struct{}), make(chan struct{})
+	ticker := time.NewTicker(progressEvery)
+	go func() {
+		defer close(stopped)
+		defer ticker.Stop()
+		for count := 1; ; count++ {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				// A failed write shows up when the answer is sent.
+				_ = send(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress",
+					"params": map[string]any{"progressToken": req.Params.Meta.ProgressToken, "progress": count}})
+			}
+		}
+	}()
+	return func() {
+		close(done)
+		<-stopped
 	}
 }
 

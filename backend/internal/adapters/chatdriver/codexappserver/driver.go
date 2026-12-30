@@ -427,6 +427,7 @@ func (d *Driver) Start(ctx context.Context, cfg ports.ChatStartConfig) (ports.Ch
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
+	conv.applyPlanningPolicy(params)
 	if cfg.Ephemeral {
 		params["ephemeral"] = true
 	}
@@ -549,6 +550,7 @@ func (d *Driver) Resume(ctx context.Context, cfg ports.ChatResumeConfig) (ports.
 	if cfg.SystemPrompt != "" {
 		params["developerInstructions"] = cfg.SystemPrompt
 	}
+	conv.applyPlanningPolicy(params)
 	resumeCtx, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var resp struct {
@@ -690,11 +692,11 @@ func (d *Driver) connectSession(
 	reconnectOnly bool,
 ) (*conversation, bool, error) {
 	planning := ports.IsPlanningChatEnv(env)
-	env, err := planningEnv(dataDir, env)
+	env, err := planningEnv(dataDir, workdir, env)
 	if err != nil {
 		return nil, false, err
 	}
-	prepareEnv = planningPrepare(dataDir, prepareEnv)
+	prepareEnv = planningPrepare(dataDir, workdir, prepareEnv)
 	// Injected driver tests intentionally retain the direct pipe launcher. The
 	// shipped driver uses spawnAppServer and therefore the persistent host.
 	if !d.persistent {
@@ -1009,6 +1011,7 @@ func (d *Driver) ForkIntoHost(ctx context.Context, sourceProviderConversationID,
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
+	conv.applyPlanningPolicy(params)
 	params["lastTurnId"] = conv.nativeID(lastProviderTurnID)
 	// The child retains native context; copied turns are not needed in this response.
 	params["excludeTurns"] = true

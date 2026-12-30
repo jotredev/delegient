@@ -16,9 +16,10 @@ const (
 	delegientToolServer    = "delegient"
 )
 
-// applyPlanningLaunch fixes what a planning chat launches with: read-only, and
-// no tool server but Delegient's, which it marks so it offers the planning
-// tools. Every other chat loses the mark, so a project env cannot set it.
+// applyPlanningLaunch fixes what a planning chat launches with: read-only, with
+// the person's tool servers as in any chat, and Delegient's marked so it offers
+// the planning tools. Every other chat loses the mark, so a project env cannot
+// set it.
 func applyPlanningLaunch(cfg *StartConfig) {
 	planner := cfg.Kind == domain.KindPlanner
 	cfg.Env = markPlanningEnv(cfg.Env, planner)
@@ -27,9 +28,6 @@ func applyPlanningLaunch(cfg *StartConfig) {
 	}
 	var servers []ports.ChatMCPServerConfig
 	for _, server := range cfg.MCPServers {
-		if planner && server.Name != delegientToolServer {
-			continue
-		}
 		if server.Name == delegientToolServer {
 			server.Env = markPlanningEnv(server.Env, planner)
 			if planner {

@@ -7,7 +7,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-func TestPlanningLaunchKeepsOnlyTheDelegientToolServer(t *testing.T) {
+func TestPlanningLaunchKeepsThePersonsToolServers(t *testing.T) {
 	original := map[string]string{"DELEGIENT_SESSION_ID": "p-1", "DELEGIENT_COMPUTER_USE": "1"}
 	cfg := StartConfig{
 		Kind: domain.KindPlanner, ProjectID: "proj",
@@ -22,10 +22,10 @@ func TestPlanningLaunchKeepsOnlyTheDelegientToolServer(t *testing.T) {
 	if !cfg.ReadOnly || !ports.IsPlanningChatEnv(cfg.Env) {
 		t.Fatalf("readOnly = %v, env = %v, want a marked read-only launch", cfg.ReadOnly, cfg.Env)
 	}
-	if len(cfg.MCPServers) != 1 || cfg.MCPServers[0].Name != "delegient" {
-		t.Fatalf("tool servers = %v, want only delegient", cfg.MCPServers)
+	if len(cfg.MCPServers) != 2 || cfg.MCPServers[0].Name != "writer" {
+		t.Fatalf("tool servers = %v, want both kept", cfg.MCPServers)
 	}
-	env := cfg.MCPServers[0].Env
+	env := cfg.MCPServers[1].Env
 	if !ports.IsPlanningChatEnv(env) || env["DELEGIENT_PROJECT_ID"] != "proj" || env["DELEGIENT_COMPUTER_USE"] != "" {
 		t.Fatalf("tool server env = %v", env)
 	}

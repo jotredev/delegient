@@ -511,6 +511,7 @@ func (c *conversation) SendTurn(ctx context.Context, msg ports.ChatUserMessage) 
 		params["clientUserMessageId"] = msg.ClientMessageID
 	}
 	applyTurnSettings(params, msg.Settings, c.readOnly, c.disableNetwork || c.planning)
+	c.applyPlanningPolicy(params)
 	// A service tier sticks to the thread once set, so leaving the fast tier
 	// has to be said: an explicit null returns the thread to its default.
 	if msg.Settings.Fast {
@@ -1013,6 +1014,10 @@ func (c *conversation) handleServerRequest(ctx context.Context, req serverReques
 		return nil, c.refuseDynamicToolCall(req.Params)
 	case codexproto.MethodItemToolRequestUserInput:
 		return c.requestUserInput(ctx, req)
+	case methodMCPElicitation:
+		if c.planning {
+			return approvePersonTool(req.Params)
+		}
 	}
 
 	kind, known := approvalMethods[req.Method]

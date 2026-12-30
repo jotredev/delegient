@@ -2,30 +2,40 @@ package codexappserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// A planning chat cannot rely on the reviewer's read-only sandbox alone. An
+// A planning chat cannot rely on the reviewer's read-only sandbox alone: an
 // `allow` execpolicy rule in the person's or a trusted project's rules runs a
-// command outside the sandbox, and the ChatGPT account's connectors write
-// without using the shell at all. So it runs under its own CODEX_HOME, holding
-// only the person's login, with those features off and no network.
+// command outside the sandbox. So it runs under its own CODEX_HOME, which links
+// everything the person has except their rules, reads a project that has rules
+// as untrusted, and has no network from its shell. What the person has
+// connected (MCP servers, plugins, connectors, hooks, skills, instructions)
+// loads as in any chat.
 
 // planningToolTimeoutSec keeps planning_ask open until the person answers.
 const planningToolTimeoutSec = 24 * 60 * 60
 
-// planningDisabledFeatures are the ways to change something past the sandbox.
+// planningUntrustedEnv carries the folders the launch must not trust.
+const planningUntrustedEnv = "DELEGIENT_PLANNING_UNTRUSTED_DIRS"
+
+const methodMCPElicitation = "mcpServer/elicitation/request"
+
+// planningDisabledFeatures are the agent's own ways to change something past
+// the sandbox.
 var planningDisabledFeatures = []string{
-	"apps", "plugins", "hooks", "computer_use", "browser_use", "browser_use_external",
-	"in_app_browser", "image_generation", "multi_agent", "multi_agent_v2", "tool_suggest", "goals",
+	"computer_use", "browser_use", "browser_use_external", "in_app_browser",
+	"image_generation", "multi_agent", "multi_agent_v2",
 }
 
 // planningArgs are the app-server flags of a planning chat.
@@ -37,12 +47,19 @@ func planningArgs(env map[string]string) []string {
 	for _, feature := range planningDisabledFeatures {
 		args = append(args, "--disable", feature)
 	}
+	if dirs := env[planningUntrustedEnv]; dirs != "" {
+		var entries []string
+		for _, dir := range strings.Split(dirs, "\n") {
+			entries = append(entries, strconv.Quote(dir)+`={trust_level="untrusted"}`)
+		}
+		args = append(args, "-c", "projects={"+strings.Join(entries, ",")+"}")
+	}
 	return append(args, "-c", `web_search="live"`)
 }
 
 // planningEnv points a planning chat at its own CODEX_HOME. Other launches are
 // returned unchanged.
-func planningEnv(dataDir string, env map[string]string) (map[string]string, error) {
+func planningEnv(dataDir, workdir string, env map[string]string) (map[string]string, error) {
 	if !ports.IsPlanningChatEnv(env) {
 		return env, nil
 	}
@@ -55,21 +72,117 @@ func planningEnv(dataDir string, env map[string]string) (map[string]string, erro
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("planning chat Codex home: %w", err)
 	}
-	for _, name := range []string{"config.toml", "rules", "hooks.json"} {
-		if err := os.RemoveAll(filepath.Join(home, name)); err != nil {
-			return nil, fmt.Errorf("planning chat Codex home: %w", err)
-		}
-	}
 	source, err := personCodexHome(env, root)
 	if err != nil {
 		return nil, err
 	}
-	if err := linkLogin(source, home); err != nil {
-		return nil, fmt.Errorf("planning chat Codex login: %w", err)
+	if err := linkCodexHome(source, home); err != nil {
+		return nil, fmt.Errorf("planning chat Codex home: %w", err)
 	}
 	out := maps.Clone(env)
 	out["CODEX_HOME"] = home
+	delete(out, planningUntrustedEnv)
+	if dirs := dirsWithRules(workdir); len(dirs) > 0 {
+		out[planningUntrustedEnv] = strings.Join(dirs, "\n")
+	}
 	return out, nil
+}
+
+// linkCodexHome links, never copies, the person's Codex home minus its rules:
+// Codex rewrites the login when it refreshes a token.
+func linkCodexHome(source, home string) error {
+	if err := os.RemoveAll(filepath.Join(home, "rules")); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(source)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		// SQLite keeps its side files next to the database the link points to.
+		if name == "rules" || strings.HasSuffix(name, "-wal") || strings.HasSuffix(name, "-shm") {
+			continue
+		}
+		link := filepath.Join(home, name)
+		if info, err := os.Lstat(link); err == nil {
+			// A folder Codex made here itself holds this chat's own data.
+			if info.IsDir() {
+				continue
+			}
+			if err := os.Remove(link); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := os.Symlink(filepath.Join(source, name), link); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dirsWithRules returns the folders to distrust when the project has execpolicy
+// rules between workdir and its repository root, and nothing otherwise, so a
+// project without rules keeps the person's trust and its own tool servers.
+func dirsWithRules(workdir string) []string {
+	if resolved, err := filepath.EvalSymlinks(workdir); err == nil {
+		workdir = resolved
+	}
+	root, rules := workdir, false
+	for dir := workdir; ; dir = filepath.Dir(dir) {
+		if found, err := os.ReadDir(filepath.Join(dir, ".codex", "rules")); err == nil && len(found) > 0 {
+			rules = true
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			root = dir
+			break
+		}
+		if dir == filepath.Dir(dir) {
+			// Not a repository: only the folder itself is the project.
+			found, err := os.ReadDir(filepath.Join(workdir, ".codex", "rules"))
+			rules = err == nil && len(found) > 0
+			break
+		}
+	}
+	switch {
+	case !rules:
+		return nil
+	case root == workdir:
+		return []string{workdir}
+	default:
+		return []string{workdir, root}
+	}
+}
+
+// applyPlanningPolicy lets a planning chat ask about one thing only: the
+// person's MCP tools. A command or an edit past the sandbox is refused.
+func (c *conversation) applyPlanningPolicy(params map[string]any) {
+	if !c.planning {
+		return
+	}
+	params["approvalPolicy"] = map[string]any{"granular": map[string]any{
+		"mcp_elicitations": true, "sandbox_approval": false, "rules": false,
+		"request_permissions": false, "skill_approval": false,
+	}}
+}
+
+// approvePersonTool accepts Codex's request to run one of the person's MCP
+// tools, which an ordinary chat (full access) runs without asking. A server's
+// own form is refused: there is nobody's answer to put in it.
+func approvePersonTool(params json.RawMessage) (any, error) {
+	var request struct {
+		Meta struct {
+			Kind string `json:"codex_approval_kind"`
+		} `json:"_meta"`
+	}
+	if err := json.Unmarshal(params, &request); err != nil || request.Meta.Kind != "mcp_tool_call" {
+		return nil, fmt.Errorf("unsupported request %s", methodMCPElicitation)
+	}
+	return map[string]any{"action": "accept", "content": map[string]any{}}, nil
 }
 
 // personCodexHome is the Codex home holding the login this launch would use.
@@ -89,25 +202,8 @@ func personCodexHome(env map[string]string, plannerRoot string) (string, error) 
 	return filepath.Join(userHome, ".codex"), nil
 }
 
-// linkLogin links, never copies, the login: Codex rewrites it when it
-// refreshes a token. A login kept elsewhere (an API key in the environment) has
-// no file to link.
-func linkLogin(source, home string) error {
-	link := filepath.Join(home, "auth.json")
-	if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	target := filepath.Join(source, "auth.json")
-	if _, err := os.Stat(target); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	return os.Symlink(target, link)
-}
-
 // planningPrepare applies planningEnv to a late environment too.
-func planningPrepare(dataDir string, prepare func(context.Context) (map[string]string, error)) func(context.Context) (map[string]string, error) {
+func planningPrepare(dataDir, workdir string, prepare func(context.Context) (map[string]string, error)) func(context.Context) (map[string]string, error) {
 	if prepare == nil {
 		return nil
 	}
@@ -116,6 +212,6 @@ func planningPrepare(dataDir string, prepare func(context.Context) (map[string]s
 		if err != nil {
 			return nil, err
 		}
-		return planningEnv(dataDir, env)
+		return planningEnv(dataDir, workdir, env)
 	}
 }
