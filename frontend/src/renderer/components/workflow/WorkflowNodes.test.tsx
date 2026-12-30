@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
+import en from "../../i18n/en.json";
+import es from "../../i18n/es.json";
 import { buildWorkflowGraph, mapId } from "../../lib/workflow-graph";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 import { TooltipProvider } from "../ui/tooltip";
@@ -601,5 +603,22 @@ describe("card times", () => {
 		const nodes = plan.nodes.map((node) => (node.id === "node-43" ? { ...node, stateSince: ago(elapsed) } : node));
 		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-43"));
 		expect(time(container)?.textContent).toBe(expected);
+	});
+});
+
+describe("short map labels", () => {
+	// The exact table of issue #166: a longer text pushes the card's time to a second line.
+	it.each([
+		["workflow.plan.planning", "Planeando", "Planning"],
+		["workflow.plan.running", "En curso", "In progress"],
+		["workflow.plan.syncing", "Sincronizando", "Syncing"],
+		["workflow.plan.waitingForYou", "Te necesita", "Needs you"],
+		["workflow.plan.ready", "Listo para ti", "Ready for you"],
+		["workflow.plan.integrated", "Integrado", "Merged"],
+		["workflow.plan.abandoned", "Abandonado", "Abandoned"],
+		["workflow.sync.idle", "No hace falta", "Not needed"],
+	] as const)("%s is «%s» in Spanish and «%s» in English", (key, spanish, english) => {
+		expect(es[key]).toBe(spanish);
+		expect(en[key]).toBe(english);
 	});
 });
