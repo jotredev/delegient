@@ -57,6 +57,7 @@ type Store interface {
 type Sessions interface {
 	Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error)
 	Restore(ctx context.Context, id domain.SessionID) (sessionsvc.RestoreOutcome, error)
+	ResumeAgent(ctx context.Context, id domain.SessionID) (sessionsvc.ResumeAgentOutcome, error)
 	ProjectIssue(ctx context.Context, project domain.ProjectID, number int) (domain.Issue, error)
 }
 
