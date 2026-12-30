@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
+	appExecutable,
 	appProcesses,
 	claimInstall,
 	destination,
 	launchEnvironment,
+	logDirectory,
 	needsInstall,
 	packagedAppPath,
 	prepareApp,
@@ -120,8 +122,12 @@ function machine(t, { open = true, answer = "accepted", starts = "ready", agents
 			assert.ok(argument.startsWith(RESTART_FLAG));
 			const [id] = argument.slice(RESTART_FLAG.length).split(":");
 			if (answer === "none") return;
-			writeFileSync(join(root, RESTART_FILE), JSON.stringify({ id, status: answer }));
-			if (answer === "accepted") state.app = state.daemon = false;
+			const write = (status) => writeFileSync(join(root, RESTART_FILE), JSON.stringify({ id, status }));
+			write(answer);
+			if (answer === "accepted") {
+				write("quitting");
+				state.app = state.daemon = false;
+			}
 		},
 		open() {
 			events.push(`open ${version()}`);
@@ -284,13 +290,19 @@ test("refuses before asking when the open app uses another state directory", asy
 test("stays to reopen the app however long its draft dialog takes", async (t) => {
 	const m = machine(t);
 	const request = m.io.request;
+	let answered;
 	m.io.request = (bundle, argument) => {
 		request(bundle, argument);
+		answered = JSON.parse(readFileSync(join(m.root, RESTART_FILE), "utf8")).id;
+		writeFileSync(join(m.root, RESTART_FILE), JSON.stringify({ id: answered, status: "accepted" }));
 		m.state.app = m.state.daemon = true;
 	};
 	m.io.sleep = async (ms) => {
 		m.state.time += ms;
-		if (m.version() === "old" && m.state.time > 30 * 60_000) m.state.app = m.state.daemon = false;
+		if (m.version() === "old" && m.state.time > 30 * 60_000) {
+			writeFileSync(join(m.root, RESTART_FILE), JSON.stringify({ id: answered, status: "quitting" }));
+			m.state.app = m.state.daemon = false;
+		}
 	};
 	await swapApp(m, m.io);
 	assert.equal(m.version(), "new");
@@ -332,28 +344,89 @@ test("only replaces an app bundle", (t) => {
 	assert.throws(() => destination({ DELEGIENT_APP_DEST: root }), /ending in \.app/);
 });
 
-test("lets one install run at a time", (t) => {
+// The lock relies on macOS file locking, the only system the script installs on.
+const macOnly = { skip: process.platform !== "darwin" };
+
+test("lets one install run at a time", macOnly, (t) => {
 	const dest = join(packageDir(t), "Delegient.app");
-	const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
-	t.after(() => other.kill());
-	claimInstall(dest, other.pid);
+	const lock = claimInstall(dest);
 	assert.throws(() => claimInstall(dest), /Another npm run app/);
-	other.kill();
+	closeSync(lock);
+	closeSync(claimInstall(dest));
 });
 
-test("takes over the lock of an install that ended", (t) => {
+test("keeps the lock while the detached swap holds it, and frees it after", macOnly, async (t) => {
 	const dest = join(packageDir(t), "Delegient.app");
-	claimInstall(dest, spawnSync(process.execPath, ["-e", ""]).pid);
-	claimInstall(dest)();
+	const lock = claimInstall(dest);
+	const swap = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+		stdio: ["ignore", "ignore", "ignore", lock],
+	});
+	closeSync(lock);
+	assert.throws(() => claimInstall(dest), /Another npm run app/);
+	swap.kill();
+	await new Promise((resolve) => swap.on("exit", resolve));
+	closeSync(claimInstall(dest));
 });
 
-// A run cut between the two renames leaves only the backup, and the backup name
-// is shared by every destination in the folder.
-test("keeps the only copy left when the destination is missing", async (t) => {
-	const m = machine(t, { open: false });
-	const previous = join(m.root, ".Delegient.app.previous");
-	renameSync(m.dest, previous);
-	await assert.rejects(swapApp(m, m.io), /previous version is still at/);
-	assert.equal(readFileSync(join(previous, "version"), "utf8"), "old");
-	assert.equal(existsSync(m.dest), false);
+test("does not create the state directory just to write its log", (t) => {
+	const stateDir = join(packageDir(t), ".delegient");
+	assert.equal(logDirectory(stateDir), tmpdir());
+	mkdirSync(stateDir);
+	assert.equal(logDirectory(stateDir), join(stateDir, "logs"));
+});
+
+test("runs the binary by its real name", () => {
+	assert.equal(appExecutable("/a/Delegient.app"), "/a/Delegient.app/Contents/MacOS/delegient");
+});
+
+test("only reopens an app that closed without confirming it quit for the update", async (t) => {
+	const m = machine(t);
+	const request = m.io.request;
+	m.io.request = (bundle, argument) => {
+		request(bundle, argument);
+		const file = join(m.root, RESTART_FILE);
+		writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), status: "accepted" }));
+	};
+	await assert.rejects(swapApp(m, m.io), /without confirming.*Reopened/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old", "open old"]);
+});
+
+for (const name of ["daemon", "helper"]) {
+	test(`reopens the untouched app when a ${name} outlives it`, async (t) => {
+		const m = machine(t);
+		const ps = m.io.ps;
+		const lingering =
+			name === "daemon"
+				? "Resources/daemon/delegient daemon"
+				: "Frameworks/Delegient Helper.app/Contents/MacOS/Delegient Helper";
+		m.io.ps = () => (m.events.length ? `${ps()}\n9 501 ${m.dest}/Contents/${lingering}` : ps());
+		await assert.rejects(swapApp(m, m.io), /still running.*Reopened/);
+		assert.equal(m.version(), "old");
+		assert.equal(existsSync(join(m.root, ".Delegient.app.previous")), false);
+		assert.deepEqual(m.events, ["request old", "open old"]);
+	});
+}
+
+test("opens the new version when it cannot tell whether it started", async (t) => {
+	const m = machine(t);
+	const ps = m.io.ps;
+	m.io.ps = () => {
+		if (m.events.includes("open new")) throw new Error("Could not list running processes.");
+		return ps();
+	};
+	await assert.rejects(swapApp(m, m.io), /previous version is at/);
+	assert.deepEqual(m.events, ["request old", "open new", "open new"]);
+});
+
+test("restores the old version when a stuck new one has already exited", async (t) => {
+	const m = machine(t, { starts: "stuck" });
+	const request = m.io.request;
+	m.io.request = (bundle, argument) => {
+		if (m.version() === "old") return request(bundle, argument);
+		m.state.app = false;
+	};
+	await assert.rejects(swapApp(m, m.io), /did not start/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old", "open new", "open old"]);
 });

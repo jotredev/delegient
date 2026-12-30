@@ -13,6 +13,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
 	closeSync,
+	constants,
 	existsSync,
 	mkdirSync,
 	openSync,
@@ -22,9 +23,8 @@ import {
 	renameSync,
 	rmSync,
 	statSync,
-	writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +55,8 @@ export function needsInstall(packageDir) {
 	if (!existsSync(marker)) return true;
 	return statSync(lock).mtimeMs > statSync(marker).mtimeMs;
 }
+
+export const appExecutable = (bundle) => join(bundle, "Contents", "MacOS", "delegient");
 
 export function packagedAppPath(frontendDir, arch) {
 	return join(frontendDir, "out", `Delegient-darwin-${arch}`, "Delegient.app");
@@ -113,7 +115,7 @@ export function systemIo(env = process.env) {
 		// A second instance hands its arguments to the open app and exits. Only a
 		// process of the same user on this machine can reach that socket.
 		request(bundle, argument) {
-			const child = spawn(join(bundle, "Contents", "MacOS", "Delegient"), [argument], {
+			const child = spawn(appExecutable(bundle), [argument], {
 				env: childEnv,
 				stdio: "ignore",
 				detached: true,
@@ -180,6 +182,17 @@ export function assertReadableState(io, found) {
 	}
 }
 
+// A leftover backup comes from a run that could not put things back, so it may
+// be the last version that works, of this destination or another in the folder.
+export function assertNoLeftover(dest) {
+	const previous = previousPath(dest);
+	if (existsSync(previous)) {
+		throw new Error(
+			`A previous version is still at ${previous}. Move it away or back to its place and run npm run app again.`,
+		);
+	}
+}
+
 // Asks the open app to quit for an update and waits for it and its daemon to
 // end. Throws, with the app still usable, when that does not happen.
 export async function quitForUpdate(bundle, io) {
@@ -202,6 +215,11 @@ export async function quitForUpdate(bundle, io) {
 			cancelled = readAnswer(io, id) === "cancelled";
 			return cancelled || running().app.length === 0;
 		});
+		// The app writes this as it quits. Without it the app closed some other
+		// way, or a cancelled quit could not be written down: change nothing.
+		if (!cancelled && readAnswer(io, id) !== "quitting") {
+			throw new Error("Delegient closed without confirming that it quit for the update.");
+		}
 		if (!cancelled && !(await waitFor(io, TIMEOUTS.daemonExit, () => count(running()) === 0))) {
 			throw new Error("Delegient quit but its daemon or helpers are still running.");
 		}
@@ -231,13 +249,7 @@ async function startState(bundle, io) {
 // it was open, open again.
 export async function swapApp({ dest, staging }, io) {
 	const previous = previousPath(dest);
-	// Left only by a run that could not put things back, so it may be the last
-	// version that works, of this destination or another one in the folder.
-	if (existsSync(previous)) {
-		throw new Error(
-			`A previous version is still at ${previous}. Move it away or back to its place and run npm run app again.`,
-		);
-	}
+	assertNoLeftover(dest);
 	const found = appProcesses(dest, io.ps());
 	assertOwnApp(io, found);
 	assertReadableState(io, found);
@@ -272,28 +284,43 @@ export async function swapApp({ dest, staging }, io) {
 		throw error;
 	}
 
+	// Only ever the copy this run moved aside.
+	const discardPrevious = () => {
+		if (movedAside) io.fs.remove(previous);
+	};
+
 	if (!wasOpen) {
-		io.fs.remove(previous);
+		discardPrevious();
 		io.log(`Installed ${dest}. Open Delegient from Applications.`);
 		return;
 	}
 
-	const state = await startState(dest, io);
+	let state;
+	try {
+		state = await startState(dest, io);
+	} catch (error) {
+		// Whether it started is unknown: make sure something is open.
+		io.open(dest);
+		throw new Error(`${error.message} The previous version is at ${previous}.`);
+	}
 	if (state === "stuck") {
 		// Still running: it has to agree to quit before the old version returns.
 		try {
 			await quitForUpdate(dest, io);
 		} catch (error) {
-			throw new Error(
-				`The new version opened but its daemon did not start. ${error.message} The previous version is at ${previous}.`,
-			);
+			// If it is gone by now, nothing holds the old version back.
+			if (appProcesses(dest, io.ps()).app.length > 0) {
+				throw new Error(
+					`The new version opened but its daemon did not start. ${error.message} The previous version is at ${previous}.`,
+				);
+			}
 		}
 	}
 	if (state !== "ready") {
 		restore();
 		throw new Error("The new version did not start. Restored and reopened the previous version.");
 	}
-	io.fs.remove(previous);
+	discardPrevious();
 	io.log(`Installed ${dest} and reopened Delegient.`);
 }
 
@@ -311,34 +338,20 @@ export function destination(env) {
 	return join(realpathSync(dirname(requested)), basename(requested));
 }
 
-// One install at a time, so no run removes the copy another one made. The pid in
-// the lock moves to the detached swap, which outlives this process.
-export function claimInstall(dest, pid = process.pid) {
-	const lock = join(dirname(dest), ".Delegient.app.installer.pid");
-	const owner = () => {
-		try {
-			return Number(readFileSync(lock, "utf8"));
-		} catch {
-			return 0;
-		}
-	};
-	const alive = (other) => {
-		try {
-			process.kill(other, 0);
-			return true;
-		} catch (error) {
-			return error.code === "EPERM";
-		}
-	};
-	const holder = owner();
-	// The parent of a detached swap hands the lock over.
-	if (holder > 0 && holder !== pid && holder !== process.ppid && alive(holder)) {
-		throw new Error(`Another npm run app is installing to ${dest} (process ${holder}).`);
+// macOS open(2) flag: lock the file in the same step that opens it.
+const O_EXLOCK = 0x20;
+
+// One install at a time, so no run touches the copies another one made. The
+// system holds the lock while any process has this descriptor open, so it
+// passes to the detached swap with it and is never left behind.
+export function claimInstall(dest) {
+	const lock = join(dirname(dest), ".Delegient.app.installer.lock");
+	try {
+		return openSync(lock, constants.O_RDONLY | constants.O_CREAT | O_EXLOCK | constants.O_NONBLOCK, 0o644);
+	} catch (error) {
+		if (error.code !== "EAGAIN") throw error;
+		throw new Error(`Another npm run app is installing to ${dest}.`);
 	}
-	writeFileSync(lock, String(pid));
-	return () => {
-		if (owner() === pid) rmSync(lock, { force: true });
-	};
 }
 
 function run(command, args, cwd) {
@@ -383,15 +396,20 @@ export function prepareApp({ root, dest, arch, exec }) {
 	return staging;
 }
 
+// Creating the state directory here would stop the app from migrating an older
+// install's into it, so until it exists the log goes elsewhere.
+export const logDirectory = (stateDir) => (existsSync(stateDir) ? join(stateDir, "logs") : tmpdir());
+
 // Restarting the app can close the terminal this runs in, so the swap continues
 // in its own session and this process only relays its output.
-async function swapDetached(logDir) {
+async function swapDetached(logDir, lock) {
 	mkdirSync(logDir, { recursive: true });
 	const logPath = join(logDir, "local-install.log");
 	const log = openSync(logPath, "w");
 	const child = spawn(process.execPath, [scriptPath, "--swap"], {
 		detached: true,
-		stdio: ["ignore", log, log],
+		// The fourth descriptor keeps the install locked while the swap runs.
+		stdio: ["ignore", log, log, lock],
 	});
 	closeSync(log);
 	const reader = openSync(logPath, "r");
@@ -432,24 +450,24 @@ async function main(argv) {
 	}
 	const io = systemIo();
 	const dest = destination(process.env);
-	const release = claimInstall(dest);
+	// The detached swap inherits the lock of the run that started it.
+	if (argv[0] === "--swap") {
+		await swapAndClean(dest, io);
+		return;
+	}
+	const lock = claimInstall(dest);
 	try {
-		if (argv[0] === "--swap") {
-			await swapAndClean(dest, io);
-			return;
-		}
 		// Fail before a long build when the swap could not happen anyway.
+		assertNoLeftover(dest);
 		const found = appProcesses(dest, io.ps());
 		assertOwnApp(io, found);
 		assertReadableState(io, found);
 		prepareApp({ root: repoRoot, dest, arch: process.arch, exec: run });
-		if (appProcesses(dest, io.ps()).app.length > 0) {
-			await swapDetached(join(io.stateDir, "logs"));
-		} else {
-			await swapAndClean(dest, io);
-		}
+		// Always detached: the app may be opened at any moment, and restarting it
+		// must not depend on this terminal.
+		await swapDetached(logDirectory(io.stateDir), lock);
 	} finally {
-		release();
+		closeSync(lock);
 	}
 }
 

@@ -8,7 +8,7 @@ import path from "node:path";
 export const LOCAL_UPDATE_RESTART_FLAG = "--delegient-update-restart=";
 export const LOCAL_UPDATE_RESTART_FILE = "local-update-restart.json";
 
-export type LocalUpdateRestartStatus = "accepted" | "cancelled";
+export type LocalUpdateRestartStatus = "accepted" | "cancelled" | "quitting";
 
 const REQUEST = /^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}):(\d{1,15})$/;
 
@@ -58,12 +58,17 @@ export function createLocalUpdateRestart(options: {
 		handleSecondInstance(argv: readonly string[]): boolean {
 			if (!isLocalUpdateRestartLaunch(argv)) return false;
 			const id = parseLocalUpdateRestart(argv, options.now());
-			// Without an answer the script keeps the old app, so never quit unannounced.
-			if (id && write(id, "accepted")) {
+			// Without an answer the script keeps the old app, so never quit
+			// unannounced, nor when writing it took past the deadline.
+			if (id && write(id, "accepted") && parseLocalUpdateRestart(argv, options.now())) {
 				pending = id;
 				options.quitKeepingAgents();
 			}
 			return true;
+		},
+		/** The app is quitting for real. Only now may the script replace it. */
+		confirmQuit(): void {
+			if (pending) write(pending, "quitting");
 		},
 		/** The quit was cancelled. Returns true when it had come from a restart request. */
 		cancel(): boolean {

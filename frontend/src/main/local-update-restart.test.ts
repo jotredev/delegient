@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,6 +61,34 @@ describe("createLocalUpdateRestart", () => {
 		expect(restart.cancel()).toBe(true);
 		expect(status()).toEqual({ id, status: "cancelled" });
 		expect(restart.cancel()).toBe(false);
+	});
+
+	it("confirms only a quit that goes through", () => {
+		const { restart } = setup();
+		restart.confirmQuit();
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		restart.confirmQuit();
+		expect(status()).toEqual({ id, status: "quitting" });
+	});
+
+	it("never confirms a cancelled quit, even when the cancellation cannot be written", () => {
+		const { restart } = setup();
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		// A directory where the temporary file goes makes the write fail.
+		const blocker = path.join(stateDir, `${LOCAL_UPDATE_RESTART_FILE}.tmp-${process.pid}`);
+		mkdirSync(blocker);
+		restart.cancel();
+		rmSync(blocker, { recursive: true });
+		restart.confirmQuit();
+		expect(status()).toEqual({ id, status: "accepted" });
+	});
+
+	it("does not quit when accepting took past the deadline", () => {
+		const quitKeepingAgents = vi.fn();
+		const times = [1000, 3000];
+		const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => times.shift() ?? 3000, quitKeepingAgents, log: vi.fn() });
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		expect(quitKeepingAgents).not.toHaveBeenCalled();
 	});
 
 	it("shuts the daemon down with stopAgents false, while a manual quit still stops agents", async () => {
