@@ -7524,11 +7524,6 @@ export interface components {
         ControllersConversationTurnArtifactsResponse: {
             files: components["schemas"]["ControllersConversationTurnArtifactResponse"][];
         };
-        ControllersDeleteOrchestratorRequest: {
-            /** @description Keys of the pending work the person accepted losing. */
-            acknowledged?: string[];
-            keepArtifacts?: boolean;
-        };
         ControllersForkSessionRequest: {
             clientRequestId: string;
             turnId?: string;
@@ -7633,23 +7628,6 @@ export interface components {
              * @description The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders Delegient Cloud's worker fills in.
              */
             transcriptGzip: string;
-        };
-        ControllersOrchestratorDeletionItem: {
-            /** @enum {string} */
-            cause: "working" | "waiting" | "unmerged" | "open_pr" | "dirty" | "queued" | "unchecked";
-            /** @description The branch or the pull request number. */
-            detail?: string;
-            /** @description Sent back in acknowledged once the person has seen the item. */
-            key: string;
-            name: string;
-            /** @description Absent for a queued task. */
-            sessionId?: string;
-        };
-        ControllersOrchestratorDeletionResponse: {
-            /** @description Claude Code histories that stay because they may not belong to these worktrees. */
-            keptHistories: string[];
-            pending: components["schemas"]["ControllersOrchestratorDeletionItem"][];
-            workers: number;
         };
         ControllersPairDeviceRequest: {
             /** @description Name shown in the host's device list. */
@@ -8418,6 +8396,11 @@ export interface components {
             ok: boolean;
             orchestratorId?: string;
             workerId: string;
+        };
+        DeleteOrchestratorRequest: {
+            /** @description Keys of the pending work the person accepted losing. */
+            acknowledged?: string[];
+            keepArtifacts?: boolean;
         };
         DeleteSessionResponse: {
             ok: boolean;
@@ -9309,6 +9292,23 @@ export interface components {
             startOnAttach?: boolean;
             /** @description Tab title for the new shell, for a client that already shows its tab. Trimmed; omitted or empty numbers it after the existing shells (Terminal N). */
             title?: string;
+        };
+        OrchestratorDeletionItem: {
+            /** @enum {string} */
+            cause: "working" | "waiting" | "unmerged" | "open_pr" | "dirty" | "queued" | "unchecked";
+            /** @description The branch or the pull request number. */
+            detail?: string;
+            /** @description Sent back in acknowledged once the person has seen the item. */
+            key: string;
+            name: string;
+            /** @description Absent for a queued task. */
+            sessionId?: string;
+        };
+        OrchestratorDeletionResponse: {
+            /** @description Claude Code histories that stay because they may not belong to these worktrees. */
+            keptHistories: string[];
+            pending: components["schemas"]["OrchestratorDeletionItem"][];
+            workers: number;
         };
         OrchestratorResponse: {
             id: string;
@@ -26969,7 +26969,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ControllersOrchestratorDeletionResponse"];
+                    "application/json": components["schemas"]["OrchestratorDeletionResponse"];
                 };
             };
             /** @description Bad Request */
@@ -27022,7 +27022,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ControllersDeleteOrchestratorRequest"];
+                "application/json": components["schemas"]["DeleteOrchestratorRequest"];
             };
         };
         responses: {

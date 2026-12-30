@@ -11929,7 +11929,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ControllersOrchestratorDeletionResponse'
+                $ref: '#/components/schemas/OrchestratorDeletionResponse'
           description: OK
         "400":
           content:
@@ -11972,7 +11972,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ControllersDeleteOrchestratorRequest'
+              $ref: '#/components/schemas/DeleteOrchestratorRequest'
         required: true
       responses:
         "200":
@@ -22150,16 +22150,6 @@ components:
       required:
       - files
       type: object
-    ControllersDeleteOrchestratorRequest:
-      properties:
-        acknowledged:
-          description: Keys of the pending work the person accepted losing.
-          items:
-            type: string
-          type: array
-        keepArtifacts:
-          type: boolean
-      type: object
     ControllersForkSessionRequest:
       properties:
         clientRequestId:
@@ -22363,53 +22353,6 @@ components:
       required:
       - agentSessionId
       - transcriptGzip
-      type: object
-    ControllersOrchestratorDeletionItem:
-      properties:
-        cause:
-          enum:
-          - working
-          - waiting
-          - unmerged
-          - open_pr
-          - dirty
-          - queued
-          - unchecked
-          type: string
-        detail:
-          description: The branch or the pull request number.
-          type: string
-        key:
-          description: Sent back in acknowledged once the person has seen the item.
-          type: string
-        name:
-          type: string
-        sessionId:
-          description: Absent for a queued task.
-          type: string
-      required:
-      - key
-      - cause
-      - name
-      type: object
-    ControllersOrchestratorDeletionResponse:
-      properties:
-        keptHistories:
-          description: Claude Code histories that stay because they may not belong
-            to these worktrees.
-          items:
-            type: string
-          type: array
-        pending:
-          items:
-            $ref: '#/components/schemas/ControllersOrchestratorDeletionItem'
-          type: array
-        workers:
-          type: integer
-      required:
-      - workers
-      - pending
-      - keptHistories
       type: object
     ControllersPairDeviceRequest:
       properties:
@@ -24461,6 +24404,16 @@ components:
       required:
       - ok
       - workerId
+      type: object
+    DeleteOrchestratorRequest:
+      properties:
+        acknowledged:
+          description: Keys of the pending work the person accepted losing.
+          items:
+            type: string
+          type: array
+        keepArtifacts:
+          type: boolean
       type: object
     DeleteSessionResponse:
       properties:
@@ -26807,6 +26760,53 @@ components:
             its tab. Trimmed; omitted or empty numbers it after the existing shells
             (Terminal N).
           type: string
+      type: object
+    OrchestratorDeletionItem:
+      properties:
+        cause:
+          enum:
+          - working
+          - waiting
+          - unmerged
+          - open_pr
+          - dirty
+          - queued
+          - unchecked
+          type: string
+        detail:
+          description: The branch or the pull request number.
+          type: string
+        key:
+          description: Sent back in acknowledged once the person has seen the item.
+          type: string
+        name:
+          type: string
+        sessionId:
+          description: Absent for a queued task.
+          type: string
+      required:
+      - key
+      - cause
+      - name
+      type: object
+    OrchestratorDeletionResponse:
+      properties:
+        keptHistories:
+          description: Claude Code histories that stay because they may not belong
+            to these worktrees.
+          items:
+            type: string
+          type: array
+        pending:
+          items:
+            $ref: '#/components/schemas/OrchestratorDeletionItem'
+          type: array
+        workers:
+          type: integer
+      required:
+      - workers
+      - pending
+      - keptHistories
       type: object
     OrchestratorResponse:
       properties:

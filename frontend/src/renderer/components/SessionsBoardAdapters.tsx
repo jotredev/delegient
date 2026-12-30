@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -17,13 +17,14 @@ import {
 } from "@aoagents/product-ui";
 import { Archive, Check, Copy, File, GitBranch, LoaderCircle, RotateCcw, Share2, Trash2 } from "@/components/app-icons";
 import type { MessageKey } from "../i18n";
+import type { components } from "../../api/schema";
 import { apiClient, apiErrorMessage } from "../lib/api-client";
 import { aoBridge } from "../lib/bridge";
 import { clientForHost } from "../lib/host-clients";
 import { commitSessionRename } from "../lib/commit-session-rename";
 import { MAX_SESSION_DISPLAY_NAME_LEN } from "../hooks/useSessionRename";
 import { useRemoteHostWorkspacesQuery, useWorkspaceQuery, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
-import { useWorkerQueue, workerQueueQueryKey } from "../hooks/useWorkerQueue";
+import { workerQueueQueryKey } from "../hooks/useWorkerQueue";
 import { keptArtifactsQueryKey } from "../hooks/useKeptArtifacts";
 import { useSettings } from "../hooks/useSettings";
 import { prepareUnpublish, sessionDeleteTargets, sessionPublishedCheck, warnLinksStillLive } from "../lib/unpublish-artifacts";
@@ -36,7 +37,7 @@ import { agentLabel } from "../lib/agent-options";
 import { taskTypeLabel } from "../lib/task-type";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
 import type { WorkflowNode } from "../lib/workflow-graph";
-import { isOrchestratorSession, sessionDeliverables, sessionIsActive, trackerIssueLink, workerSessions } from "../types/workspace";
+import { isOrchestratorSession, sessionDeliverables, trackerIssueLink, workerSessions } from "../types/workspace";
 import { formatCPU, formatMemory, type SessionMemoryReading } from "../hooks/useSessionMemory";
 import type { ChipTone } from "@aoagents/product-ui";
 import { useSessionScmSummary } from "../hooks/useSessionScmSummary";
@@ -919,9 +920,22 @@ function ArchiveDeleteButton({
 	);
 }
 
+type DeletionItem = components["schemas"]["OrchestratorDeletionItem"];
+
+const DELETION_CAUSES = {
+	working: "deleteOrchestrator.cause.working",
+	waiting: "deleteOrchestrator.cause.waiting",
+	unmerged: "deleteOrchestrator.cause.unmerged",
+	open_pr: "deleteOrchestrator.cause.openPr",
+	dirty: "deleteOrchestrator.cause.dirty",
+	queued: "deleteOrchestrator.cause.queued",
+	unchecked: "deleteOrchestrator.cause.unchecked",
+} as const satisfies Record<DeletionItem["cause"], MessageKey>;
+
 /**
- * The one confirmation for deleting an orchestrator, running or archived: it is
- * stopped, its folder released and its conversation deleted in one request.
+ * The one confirmation for deleting an orchestrator, running or archived, with
+ * its workers. The daemon says what would be lost; what was shown is sent back,
+ * so work that appeared since is asked about again.
  */
 export function DeleteOrchestratorDialog({
 	onDeleted,
@@ -939,10 +953,26 @@ export function DeleteOrchestratorDialog({
 	const navigate = useNavigate();
 	const router = useRouter({ warn: false });
 	const { hostId, workspaceId } = session;
-	const artifacts = useArtifactChoice(session, open);
 	const local = useWorkspaceQuery({ enabled: open && !hostId, subscribed: open && !hostId });
 	const remote = useRemoteHostWorkspacesQuery(hostId ?? "", { enabled: open && Boolean(hostId), subscribed: open && Boolean(hostId) });
-	const queue = useWorkerQueue(open ? workspaceId : undefined, hostId);
+	const sessions = (hostId ? remote.data : local.data)?.find((workspace) => workspace.id === workspaceId)?.sessions ?? [];
+	const family = [session, ...workerSessions(sessions).filter((worker) => worker.orchestratorSessionId === session.id)];
+	const artifacts = useFamilyArtifacts(family, open);
+	const client = hostId ? clientForHost(hostId) : apiClient;
+	const check = useQuery({
+		queryKey: ["orchestrator-deletion", hostId ?? null, session.id],
+		enabled: open,
+		// Each opening asks again: an old answer must never be confirmed.
+		gcTime: 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		queryFn: async () => {
+			const { data, error } = await client.GET("/api/v1/sessions/{sessionId}/deletion", { params: { path: { sessionId: session.id } } });
+			if (error || !data) throw new Error(apiErrorMessage(error, t("deleteSession.failed")));
+			return data;
+		},
+	});
 	const [deleting, setDeleting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [wasOpen, setWasOpen] = useState(open);
@@ -950,23 +980,25 @@ export function DeleteOrchestratorDialog({
 		setWasOpen(open);
 		if (open) setError(null);
 	}
-	const sessions = (hostId ? remote.data : local.data)?.find((workspace) => workspace.id === workspaceId)?.sessions ?? [];
-	// What the confirmation says follows the session as it is now.
-	const working = (sessions.find((candidate) => candidate.id === session.id) ?? session).status === "working";
-	const workers = workerSessions(sessions).filter((worker) => worker.orchestratorSessionId === session.id && sessionIsActive(worker)).length;
-	const queued = queue.data?.entries.filter((entry) => entry.requestedBy === session.id).length ?? 0;
+	const data = check.isError ? undefined : check.data;
+	const pending = data?.pending ?? [];
+	const losing = pending.length > 0;
 	const confirmDelete = async () => {
 		setDeleting(true);
 		setError(null);
 		try {
 			const links = await artifacts.prepareLinks();
-			const { error: deleteError } = await (hostId ? clientForHost(hostId) : apiClient).DELETE("/api/v1/sessions/{sessionId}", {
-				params: { path: { sessionId: session.id }, query: { stop: true, cleanup: true, ...(artifacts.keeping ? { keepArtifacts: true } : {}) } },
+			const { error: deleteError } = await client.POST("/api/v1/sessions/{sessionId}/deletion", {
+				params: { path: { sessionId: session.id } },
+				body: { acknowledged: pending.map((item) => item.key), ...(artifacts.keeping ? { keepArtifacts: true } : {}) },
 			});
 			if (deleteError) {
-				setError((deleteError as { code?: string }).code === "ORCHESTRATOR_WORKSPACE_DIRTY"
-					? t("deleteOrchestrator.dirty")
-					: t("deleteOrchestrator.failed", { reason: apiErrorMessage(deleteError, t("deleteSession.failed")) }));
+				if ((deleteError as { code?: string }).code === "ORCHESTRATOR_WORK_CHANGED") {
+					setError(t("deleteOrchestrator.changed"));
+					await check.refetch();
+				} else {
+					setError(t("deleteOrchestrator.failed", { reason: apiErrorMessage(deleteError, t("deleteSession.failed")) }));
+				}
 				return;
 			}
 			onOpenChange(false);
@@ -989,30 +1021,95 @@ export function DeleteOrchestratorDialog({
 			]);
 		}
 	};
+	const summary = { name: session.title, count: data?.workers ?? 0 };
 	return (
 		<ConfirmDialog
 			busy={deleting}
-			confirmAriaLabel={t("deleteOrchestrator.confirmAria")}
-			confirmLabel={deleting ? t("deleteSession.deleting") : t("deleteSession.confirm")}
-			description={t("deleteOrchestrator.body")}
+			cancelLabel={losing ? t("deleteOrchestrator.wait") : undefined}
+			// The alert's button is named by what it says.
+			confirmAriaLabel={losing ? undefined : t("deleteOrchestrator.confirmAria")}
+			confirmDisabled={!data || check.isFetching}
+			confirmLabel={deleting ? t("deleteSession.deleting") : losing ? t("deleteOrchestrator.anyway") : t("deleteSession.confirm")}
+			description={
+				!data
+					? t("deleteOrchestrator.checking")
+					: losing ? t("deleteOrchestrator.lossBody", summary) : t("deleteOrchestrator.simple", summary)
+			}
 			destructive
-			error={error}
+			error={check.isError ? t("deleteOrchestrator.checkFailed", { reason: check.error.message }) : error}
 			initialFocus="cancel"
 			onConfirm={() => void confirmDelete()}
 			onOpenChange={onOpenChange}
 			open={open}
-			title={t("deleteOrchestrator.title", { name: session.title })}
+			title={losing ? t("deleteOrchestrator.lossTitle") : t("deleteOrchestrator.title", { name: session.title })}
 		>
-			{working || workers > 0 || queued > 0 ? (
-				<ul className="flex flex-col gap-1 text-control leading-5 text-foreground">
-					{working ? <li>{t("deleteOrchestrator.working")}</li> : null}
-					{workers > 0 ? <li>{t("deleteOrchestrator.workers", { count: workers })}</li> : null}
-					{queued > 0 ? <li>{t("deleteOrchestrator.queued", { count: queued })}</li> : null}
-				</ul>
+			{data ? (
+				<div className="flex flex-col gap-3 text-control leading-5 text-foreground">
+					{losing ? (
+						<ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+							{pending.map((item) => (
+								<li className="break-words" key={item.key}>
+									{t(DELETION_CAUSES[item.cause], { name: item.sessionId === session.id ? session.title : item.name, detail: item.detail })}
+								</li>
+							))}
+						</ul>
+					) : null}
+					<p>{t("deleteOrchestrator.histories")}</p>
+					{data.keptHistories?.length ? (
+						<div>
+							<p>{t("deleteOrchestrator.kept")}</p>
+							<ul className="max-h-24 overflow-y-auto text-settings-muted">
+								{data.keptHistories.map((path) => <li className="break-all" key={path}>{path}</li>)}
+							</ul>
+						</div>
+					) : null}
+					{artifacts.field}
+				</div>
 			) : null}
-			{artifacts.field}
 		</ConfirmDialog>
 	);
+}
+
+/**
+ * The artifacts of an orchestrator and its workers: deleted with them unless the
+ * box is checked, and then the links of the published ones stop working.
+ */
+function useFamilyArtifacts(family: WorkspaceSession[], open: boolean) {
+	const { t } = useTranslation();
+	const [keep, setKeep] = useState(false);
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) setKeep(false);
+	}
+	const baseUrl = useSettings().settings?.cloudControlPlaneUrl ?? "";
+	const hostLinks = useHostShareLinks();
+	const publishedCount = family.reduce((sum, member) => sum + sessionPublishedCheck(member, hostLinks).known, 0);
+	const count = family.reduce((sum, member) => sum + sessionDeliverables(member).length, 0);
+	// A remote host's artifacts are deleted with their session.
+	const keepable = !family[0].hostId;
+	const keeping = keepable && keep;
+	const checkboxId = useId();
+	// Looked up while the files are there; unpublished only once they are gone.
+	const prepareLinks = async () =>
+		keeping
+			? null
+			: prepareUnpublish(baseUrl, (await Promise.all(family.map((member) => sessionDeleteTargets(baseUrl, member)))).flat(), {
+					deleting: family.map((member) => ({ hostId: member.hostId, sessionId: member.id })),
+				});
+	const published = !keeping && publishedCount > 0 ? <p>{t("deleteSession.published", { count: publishedCount })}</p> : null;
+	const field = (
+		<>
+			{keepable && count > 0 ? (
+				<div className="flex items-start gap-2">
+					<Checkbox className="mt-0.5" checked={keep} id={checkboxId} onCheckedChange={(next) => setKeep(next === true)} />
+					<label className="min-w-0" htmlFor={checkboxId}>{t("deleteOrchestrator.keepArtifacts", { count })}</label>
+				</div>
+			) : null}
+			{published}
+		</>
+	);
+	return { field, keeping, prepareLinks };
 }
 
 /** The confirm behind every "delete permanently" on an archived session. */

@@ -8,7 +8,7 @@ import type { WorkspaceSession, WorkspaceSummary } from "../types/workspace";
 import { ArchiveModalHost, requestDeleteOrchestrator } from "./ArchiveModalHost";
 
 const h = vi.hoisted(() => ({
-	DELETE: vi.fn(),
+	POST: vi.fn(),
 	GET: vi.fn(),
 	navigate: vi.fn(),
 	pathname: "/projects/p1",
@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("../lib/api-client", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../lib/api-client")>()),
-	apiClient: { DELETE: h.DELETE, GET: h.GET },
+	apiClient: { POST: h.POST, GET: h.GET },
 }));
 vi.mock("../hooks/useWorkspaceQuery", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../hooks/useWorkspaceQuery")>()),
@@ -56,95 +56,157 @@ function renderHost() {
 	);
 }
 
+type Item = { key: string; cause: string; sessionId?: string; name: string; detail?: string };
+
+const item = (cause: string, name: string, detail?: string): Item => ({ key: `${cause}:p1-2:${detail ?? ""}:`, cause, sessionId: "p1-2", name, detail });
+
+/** What the daemon answers to the check. */
+function checks(pending: Item[], extra: { workers?: number; keptHistories?: string[] } = {}) {
+	h.GET.mockImplementation(async () => ({ data: { workers: extra.workers ?? 2, pending, keptHistories: extra.keptHistories ?? [] } }));
+}
+
+const posted = (body: { acknowledged: string[]; keepArtifacts?: boolean }) => ["/api/v1/sessions/{sessionId}/deletion", {
+	params: { path: { sessionId: "p1-1" } },
+	body,
+}];
+
 beforeEach(() => {
-	h.DELETE.mockReset().mockResolvedValue({ data: { ok: true } });
-	h.GET.mockReset().mockResolvedValue({ data: { active: 0, limit: null, entries: [] } });
+	h.POST.mockReset().mockResolvedValue({ data: { ok: true } });
+	h.GET.mockReset();
+	checks([]);
 	h.navigate.mockReset();
 	h.pathname = "/projects/p1";
 	h.workspaces = project([]);
 	act(() => useUiStore.getState().closeArchive());
 });
 
-const confirmButton = () => screen.getByRole("button", { name: "Confirm, delete orchestrator" });
+const confirmButton = () => screen.getByRole("button", { name: /^(Confirm, delete orchestrator|Delete anyway)$/ });
 
-test("cancelling the confirmation deletes nothing", async () => {
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-	expect(h.DELETE).not.toHaveBeenCalled();
-});
-
-test("names the orchestrator and says what is deleted, stopped, left working and cancelled", async () => {
-	const orchestrator = session({ status: "working" });
-	h.workspaces = project([
-		orchestrator,
-		session({ id: "p1-2", kind: "worker", orchestratorSessionId: "p1-1", status: "working" }),
-		session({ id: "p1-3", kind: "worker", orchestratorSessionId: "p1-1", isTerminated: true, status: "terminated" }),
-		session({ id: "p1-4", kind: "worker", orchestratorSessionId: "other" }),
-	]);
-	h.GET.mockResolvedValue({ data: { active: 1, limit: 1, entries: [{ id: 1, requestedBy: "p1-1" }, { id: 2, requestedBy: "p1-1" }, { id: 3, requestedBy: "other" }] } });
+async function openDialog(orchestrator = session({})) {
 	renderHost();
 	act(() => requestDeleteOrchestrator(orchestrator));
 	const dialog = await screen.findByRole("dialog");
-	expect(dialog).toHaveAccessibleName("Delete “Planner”?");
-	expect(dialog).toHaveTextContent("Its conversation is deleted for good");
-	expect(dialog).toHaveTextContent("It is working and will be stopped.");
-	expect(dialog).toHaveTextContent("1 active worker keeps working and stays on the Board.");
-	await waitFor(() => expect(dialog).toHaveTextContent("2 queued tasks that have not started are cancelled."));
-});
+	await waitFor(() => expect(confirmButton()).toBeEnabled());
+	return dialog;
+}
 
-test("says nothing about stopping, workers or tasks when there are none", async () => {
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	const dialog = await screen.findByRole("dialog");
-	expect(dialog).not.toHaveTextContent("will be stopped");
-	expect(dialog).not.toHaveTextContent("active worker");
-	expect(dialog).not.toHaveTextContent("queued task");
-});
-
-test("confirming stops and deletes in one request and leaves the open orchestrator for the project", async () => {
+test("with nothing pending, asks once with the name, the workers and the histories", async () => {
 	h.pathname = "/projects/p1/sessions/p1-1";
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	await screen.findByRole("dialog");
+	const dialog = await openDialog();
+	expect(dialog).toHaveAccessibleName("Delete “Planner”?");
+	expect(dialog).toHaveTextContent("2 workers");
+	expect(dialog).toHaveTextContent("Claude Code histories");
+	expect(dialog).not.toHaveTextContent("Work will be lost");
+	expect(confirmButton()).toHaveTextContent("Delete");
 	await userEvent.click(confirmButton());
-	expect(h.DELETE).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", {
-		params: { path: { sessionId: "p1-1" }, query: { stop: true, cleanup: true, keepArtifacts: true } },
-	});
+	expect(h.POST).toHaveBeenCalledWith(...posted({ acknowledged: [] }));
 	await waitFor(() => expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "p1" } }));
 	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 test("stays on the page when the deleted orchestrator was not open", async () => {
 	h.pathname = "/projects/p1/sessions/p1-12";
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	await screen.findByRole("dialog");
+	await openDialog();
 	await userEvent.click(confirmButton());
 	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 	expect(h.navigate).not.toHaveBeenCalled();
 });
 
-test("explains uncommitted changes and keeps the confirmation open", async () => {
-	h.DELETE.mockResolvedValue({ error: { code: "ORCHESTRATOR_WORKSPACE_DIRTY", message: "daemon text" } });
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	await screen.findByRole("dialog");
+const everything = [
+	item("working", "Fix bug"),
+	item("waiting", "Add form"),
+	item("unmerged", "Add form", "feat/form"),
+	item("open_pr", "Add form", "#12"),
+	item("dirty", "Fix bug"),
+	{ key: "queued:4", cause: "queued", name: "#7" },
+	item("unchecked", "Old task"),
+];
+
+test("lists by name everything that would be lost, and waiting is the default", async () => {
+	checks(everything);
+	const dialog = await openDialog();
+	expect(dialog).toHaveAccessibleName("Work will be lost");
+	for (const line of [
+		"Fix bug: working now",
+		"Add form: waiting for your answer",
+		"Add form: branch feat/form is not integrated into main",
+		"Add form: pull request #12 is not integrated into main",
+		"Fix bug: uncommitted changes",
+		"Queued task: #7",
+		"Old task: could not be checked, so it counts as pending",
+	]) expect(dialog).toHaveTextContent(line);
+	expect(dialog).toHaveTextContent("can't be recovered");
+	expect(dialog).toHaveTextContent("Claude Code histories");
+	expect(screen.getByRole("button", { name: "Wait for it to finish" })).toHaveFocus();
+	expect(confirmButton()).toHaveTextContent("Delete anyway");
 	await userEvent.click(confirmButton());
-	expect(await screen.findByText(/Its folder has uncommitted changes/)).toBeInTheDocument();
-	expect(screen.getByRole("dialog")).toBeInTheDocument();
+	expect(h.POST).toHaveBeenCalledWith(...posted({ acknowledged: everything.map((entry) => entry.key) }));
 });
 
-test("says where the orchestrator is after another failure, so the delete can be retried", async () => {
-	h.DELETE.mockResolvedValueOnce({ error: { code: "WORKSPACE_CLEANUP_REFUSED", message: "the worktree was kept" } });
-	renderHost();
-	act(() => requestDeleteOrchestrator(session({})));
-	await screen.findByRole("dialog");
+test.each([
+	["waiting", async () => userEvent.click(screen.getByRole("button", { name: "Wait for it to finish" }))],
+	["Enter on the default button", async () => userEvent.keyboard("{Enter}")],
+	["Escape", async () => userEvent.keyboard("{Escape}")],
+	["the close button", async () => userEvent.click(screen.getByRole("button", { name: /close/i }))],
+])("%s changes nothing", async (_name, leave) => {
+	checks([item("working", "Fix bug")]);
+	await openDialog();
+	await leave();
+	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+	expect(h.POST).not.toHaveBeenCalled();
+});
+
+test("asks again when new work appeared after the confirmation was shown", async () => {
+	checks([item("dirty", "Fix bug")]);
+	await openDialog();
+	const after = [item("dirty", "Fix bug"), item("working", "New one")];
+	h.POST.mockImplementationOnce(async () => {
+		checks(after);
+		return { error: { code: "ORCHESTRATOR_WORK_CHANGED", message: "daemon text" } };
+	});
 	await userEvent.click(confirmButton());
-	expect(await screen.findByText(/it is in Archived sessions/)).toHaveTextContent("the worktree was kept");
+	expect(await screen.findByText(/New work appeared/)).toBeInTheDocument();
+	await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("New one: working now"));
+	await userEvent.click(confirmButton());
+	expect(h.POST).toHaveBeenLastCalledWith(...posted({ acknowledged: after.map((entry) => entry.key) }));
+});
+
+test("says what was missing after a failure, so the delete can be retried", async () => {
+	h.POST.mockResolvedValueOnce({ error: { code: "ORCHESTRATOR_DELETE_INCOMPLETE", message: "Fix bug could not be deleted" } });
+	await openDialog();
+	await userEvent.click(confirmButton());
+	expect(await screen.findByText(/it is in Archived sessions/)).toHaveTextContent("Fix bug could not be deleted");
+	await waitFor(() => expect(confirmButton()).toBeEnabled());
 	await userEvent.click(confirmButton());
 	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("cannot delete while the pending work is unknown", async () => {
+	h.GET.mockResolvedValue({ error: { code: "INTERNAL", message: "the database is busy" } });
+	renderHost();
+	act(() => requestDeleteOrchestrator(session({})));
+	expect(await screen.findByText(/nothing can be deleted yet/)).toHaveTextContent("the database is busy");
+	expect(confirmButton()).toBeDisabled();
+});
+
+test("names the histories that are kept", async () => {
+	checks([], { keptHistories: ["/home/me/.claude/projects/-data-w/x.jsonl"] });
+	const dialog = await openDialog();
+	expect(dialog).toHaveTextContent("may not belong to these worktrees");
+	expect(dialog).toHaveTextContent("/home/me/.claude/projects/-data-w/x.jsonl");
+});
+
+const report = (id: string, overrides: Partial<WorkspaceSession> = {}) =>
+	session({ id, outputType: "artifact", artifactFiles: [{ path: "report.html", updatedAt: "2026-12-01T00:00:00Z" }] as never, ...overrides });
+
+test("deletes the artifacts of the orchestrator and its workers unless asked to keep them", async () => {
+	const orchestrator = report("p1-1");
+	h.workspaces = project([orchestrator, report("p1-2", { kind: "worker", orchestratorSessionId: "p1-1", isTerminated: true }), report("p1-3", { kind: "worker" })]);
+	await openDialog(orchestrator);
+	expect(screen.getByRole("checkbox", { name: "Keep the 2 artifacts" })).not.toBeChecked();
+	await userEvent.click(screen.getByRole("checkbox"));
+	await userEvent.click(confirmButton());
+	expect(h.POST).toHaveBeenCalledWith(...posted({ acknowledged: [], keepArtifacts: true }));
 });
 
 test("lists an archived orchestrator in Archived sessions, to restore or delete", async () => {
@@ -154,25 +216,9 @@ test("lists an archived orchestrator in Archived sessions, to restore or delete"
 	expect(await screen.findByRole("button", { name: "Restore Planner" })).toBeInTheDocument();
 	expect(screen.queryByText("Live lead")).not.toBeInTheDocument();
 	await userEvent.click(screen.getByRole("button", { name: "Delete Planner permanently" }));
-	await userEvent.click(await screen.findByRole("button", { name: "Confirm, delete orchestrator" }));
-	expect(h.DELETE).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", {
-		params: { path: { sessionId: "p1-1" }, query: { stop: true, cleanup: true, keepArtifacts: true } },
-	});
-});
-
-const withReport = () => session({ outputType: "artifact", artifactFiles: [{ path: "report.html", updatedAt: "2026-12-01T00:00:00Z" }] as never });
-
-test("keeps the artifacts unless its box is checked, like deleting a worker", async () => {
-	renderHost();
-	act(() => requestDeleteOrchestrator(withReport()));
-	const dialog = await screen.findByRole("dialog");
-	expect(screen.getByRole("checkbox")).not.toBeChecked();
-	expect(dialog).toHaveTextContent("stays on the Artifacts page");
-	await userEvent.click(screen.getByRole("checkbox"));
+	await waitFor(() => expect(confirmButton()).toBeEnabled());
 	await userEvent.click(confirmButton());
-	await waitFor(() => expect(h.DELETE).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", {
-		params: { path: { sessionId: "p1-1" }, query: { stop: true, cleanup: true } },
-	}));
+	expect(h.POST).toHaveBeenCalledWith(...posted({ acknowledged: [] }));
 });
 
 test("tells an archived orchestrator apart from an archived worker", async () => {
