@@ -202,7 +202,7 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewe
 // adapters drop it from their mode list.
 func claudeReadOnlySession(cfg acpdriver.LaunchConfig, record func(reviewID, launchID, label string)) acpdriver.ReadOnlySession {
 	if ports.IsPlanningChatEnv(cfg.Env) {
-		return planningSession()
+		return planningSession(cfg.Permissions)
 	}
 	var denied func(label string)
 	if reviewID := strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_SESSION_ID"]); reviewID != "" && record != nil {

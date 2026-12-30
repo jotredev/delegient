@@ -1,5 +1,7 @@
 package ports
 
+import "errors"
+
 // EnvPlanningChat marks the launch of a planning chat for its driver and its
 // Delegient tool server. The chat service sets it; no other chat keeps it.
 const EnvPlanningChat = "DELEGIENT_PLANNING_CHAT"
@@ -14,3 +16,11 @@ var PlanningToolNames = []string{"planning_list_ideas", "planning_save_idea", "p
 // PlanningQuestionRequestPrefix starts the request ID of a chat card Delegient
 // raises for a planning question: <prefix><ideaID>:<questionID>.
 const PlanningQuestionRequestPrefix = "planning-question:"
+
+// ErrPlanningSignIn means the person's Codex sign-in cannot reach a planning
+// chat. PlanningSignInMessage is what they are told.
+var ErrPlanningSignIn = errors.New("planning chat cannot use the Codex sign-in")
+
+// PlanningSignInMessage explains ErrPlanningSignIn and what to do about it.
+const PlanningSignInMessage = "Your Codex sign-in is kept only in the system keychain, which a planning chat cannot use. " +
+	"Start the planning chat with Claude Code, or set cli_auth_credentials_store = \"file\" and sign in to Codex again."

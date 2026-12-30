@@ -52,7 +52,10 @@ func preparePlannerSpawn(cfg *ports.SpawnConfig, project domain.ProjectRecord) e
 	// The reply to the request must not wait on the agent's start.
 	cfg.Async = true
 	cfg.TaskPreparation = ""
-	cfg.AgentConfig.Permissions = ports.PermissionModeDefault
+	// Its own tools are fixed; this is how it asks before the person's, which is
+	// what their other chats in this project do.
+	cfg.AgentConfig.Permissions = applySpawnAgentConfig(
+		effectiveAgentConfig(cfg.Harness, domain.KindOrchestrator, project.Config), ports.AgentConfig{}).Permissions
 	keepOpen := false
 	cfg.TerminateOnPRMerge = &keepOpen
 	return nil
@@ -74,6 +77,12 @@ func (m *Manager) usesProjectFolder(ctx context.Context, id domain.SessionID) bo
 		return true
 	}
 	return ok && rec.Kind.UsesProjectFolder()
+}
+
+// plannerCodexHome is the Codex folder of a planning chat, which the Codex
+// driver fills with links to the person's setup and a copy of their config.
+func (m *Manager) plannerCodexHome(id domain.SessionID) string {
+	return filepath.Join(m.dataDir, "planning", "codex-homes", string(id))
 }
 
 // plannerFilesDir holds a planning chat's attachments, outside the project.

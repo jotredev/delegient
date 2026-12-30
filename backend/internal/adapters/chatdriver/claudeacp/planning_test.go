@@ -38,11 +38,18 @@ func TestPlanningChatGetsReadingToolsAndKeepsThePersonsServers(t *testing.T) {
 	}
 }
 
-// The person's own tools keep the ordinary approval flow of a chat; what a
-// planning chat cannot do is denied by name before it gets this far.
+// The person's own tools are asked about as in their other chats; what a
+// planning chat cannot do is denied by name in every mode.
 func TestPlanningChatKeepsTheOrdinaryApprovalFlow(t *testing.T) {
-	session := claudeReadOnlySession(planningConfig(), nil)
-	if session.Mode != "default" || session.PermissionPolicy != nil {
-		t.Fatalf("session = %q, policy set = %v", session.Mode, session.PermissionPolicy != nil)
+	for permission, mode := range map[ports.PermissionMode]string{
+		ports.PermissionModeDefault: "", ports.PermissionModeAcceptEdits: "acceptEdits",
+		ports.PermissionModeAuto: "auto", ports.PermissionModeBypassPermissions: "bypassPermissions",
+	} {
+		cfg := planningConfig()
+		cfg.Permissions = permission
+		session := claudeReadOnlySession(cfg, nil)
+		if session.Mode != mode || session.PermissionPolicy != nil {
+			t.Errorf("%s: mode = %q, policy set = %v", permission, session.Mode, session.PermissionPolicy != nil)
+		}
 	}
 }

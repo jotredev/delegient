@@ -13,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 
+	toml "github.com/pelletier/go-toml/v2"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -55,7 +58,9 @@ func planningArgs(env map[string]string) []string {
 		}
 		args = append(args, "-c", "projects={"+strings.Join(entries, ",")+"}")
 	}
-	return append(args, "-c", `web_search="live"`)
+	// A chat's own memory records are not the person's: generating from them would
+	// rewrite the person's memories through the link.
+	return append(args, "-c", `web_search="live"`, "-c", "memories.generate_memories=false")
 }
 
 // planningEnv points a planning chat at its own CODEX_HOME. Other launches are
@@ -75,6 +80,9 @@ func planningEnv(dataDir, workdir string, env map[string]string) (map[string]str
 	}
 	source, err := personCodexHome(env, root)
 	if err != nil {
+		return nil, err
+	}
+	if err := keychainLoginError(source, env); err != nil {
 		return nil, err
 	}
 	if err := linkCodexHome(source, home); err != nil {
@@ -193,31 +201,89 @@ func dirsWithRules(workdir string) []string {
 	}
 }
 
+// keychainLoginError reports a sign-in kept only in the system keychain. Codex
+// finds it by the path of its home, which a planning chat does not share, so the
+// chat would ask to sign in again without saying why.
+func keychainLoginError(source string, env map[string]string) error {
+	if _, err := os.Stat(filepath.Join(source, "auth.json")); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	for _, key := range []string{"OPENAI_API_KEY", "CODEX_API_KEY"} {
+		if env[key] != "" || os.Getenv(key) != "" {
+			return nil
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(source, "config.toml"))
+	if err != nil {
+		return nil
+	}
+	var config struct {
+		Store    string `toml:"cli_auth_credentials_store"`
+		Provider string `toml:"model_provider"`
+	}
+	// A config Codex cannot read either is Codex's to report.
+	if toml.Unmarshal(data, &config) != nil || (config.Store != "keyring" && config.Store != "auto") ||
+		(config.Provider != "" && config.Provider != "openai") {
+		return nil
+	}
+	return ports.NewChatProviderFailure("Planning cannot use this Codex sign-in", ports.PlanningSignInMessage, ports.ErrPlanningSignIn)
+}
+
 // applyPlanningPolicy lets a planning chat ask about one thing only: the
-// person's MCP tools. A command or an edit past the sandbox is refused.
-func (c *conversation) applyPlanningPolicy(params map[string]any) {
+// person's MCP tools, reviewed as in their other chats. A command or an edit
+// past the sandbox is refused.
+func (c *conversation) applyPlanningPolicy(params map[string]any, mode ports.PermissionMode) {
 	if !c.planning {
 		return
 	}
+	c.mu.Lock()
+	c.planningMode = mode
+	c.mu.Unlock()
 	params["approvalPolicy"] = map[string]any{"granular": map[string]any{
 		"mcp_elicitations": true, "sandbox_approval": false, "rules": false,
 		"request_permissions": false, "skill_approval": false,
 	}}
+	params["approvalsReviewer"] = approvalReviewer(mode)
 }
 
-// approvePersonTool accepts Codex's request to run one of the person's MCP
-// tools, which an ordinary chat (full access) runs without asking. A server's
-// own form is refused: there is nobody's answer to put in it.
-func approvePersonTool(params json.RawMessage) (any, error) {
+// personToolRequest answers Codex asking to run one of the person's MCP tools.
+// Where their other chats run it without asking (full access) it is accepted;
+// otherwise it shows the usual approval card. A server's own form is refused:
+// there is nobody's answer to put in it.
+func (c *conversation) personToolRequest(ctx context.Context, req serverRequest) (any, error) {
 	var request struct {
-		Meta struct {
+		TurnID  string `json:"turnId"`
+		Message string `json:"message"`
+		Meta    struct {
 			Kind string `json:"codex_approval_kind"`
 		} `json:"_meta"`
 	}
-	if err := json.Unmarshal(params, &request); err != nil || request.Meta.Kind != "mcp_tool_call" {
+	if err := json.Unmarshal(req.Params, &request); err != nil || request.Meta.Kind != "mcp_tool_call" {
 		return nil, fmt.Errorf("unsupported request %s", methodMCPElicitation)
 	}
-	return map[string]any{"action": "accept", "content": map[string]any{}}, nil
+	reply := func(action string) (any, error) {
+		return map[string]any{"action": action, "content": map[string]any{}}, nil
+	}
+	c.mu.Lock()
+	mode := c.planningMode
+	if mode == "" {
+		mode = c.launchMode
+	}
+	c.mu.Unlock()
+	if policy, _ := approvalSettings(mode); policy == "never" {
+		return reply("accept")
+	}
+	decision, err := c.parkApproval(ctx, req, domain.ActivityKindApproval, []ports.ChatDecisionOption{
+		{ID: "accept", Label: decisionLabel("accept"), Kind: codexDecisionKind("accept")},
+		{ID: "decline", Label: decisionLabel("decline"), Kind: codexDecisionKind("decline")},
+	}, request.Message, nil, request.TurnID)
+	if err != nil {
+		return nil, err
+	}
+	if decision.ID == "accept" {
+		return reply("accept")
+	}
+	return reply("decline")
 }
 
 // personCodexHome is the Codex home holding the login this launch would use.

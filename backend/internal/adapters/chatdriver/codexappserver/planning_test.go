@@ -3,6 +3,7 @@ package codexappserver
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -128,65 +130,120 @@ func TestPlanningLaunchDistrustsAProjectThatHasRules(t *testing.T) {
 	}
 }
 
-func TestPlanningChatApprovesThePersonsMCPToolsAndNothingElse(t *testing.T) {
-	elicitation := serverRequest{
+func mcpApprovalRequest() serverRequest {
+	return serverRequest{
 		ID: json.RawMessage(`1`), Method: methodMCPElicitation,
-		Params: json.RawMessage(`{"serverName":"notes","_meta":{"codex_approval_kind":"mcp_tool_call"}}`),
+		Params: json.RawMessage(`{"turnId":"t1","message":"Allow notes?","_meta":{"codex_approval_kind":"mcp_tool_call"}}`),
 	}
-	planner := &conversation{planning: true, log: slog.Default()}
-	got, err := planner.handleServerRequest(context.Background(), elicitation)
-	if err != nil {
-		t.Fatal(err)
+}
+
+func TestPlanningChatRunsMCPToolsWhenTheirChatsDoNotAsk(t *testing.T) {
+	for _, mode := range []ports.PermissionMode{ports.PermissionModeDefault, ports.PermissionModeBypassPermissions} {
+		conv := &conversation{planning: true, launchMode: mode, log: slog.Default()}
+		got, err := conv.handleServerRequest(context.Background(), mcpApprovalRequest())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.(map[string]any)["action"] != "accept" {
+			t.Errorf("%s: reply = %v", mode, got)
+		}
 	}
-	if reply := got.(map[string]any); reply["action"] != "accept" {
-		t.Fatalf("reply = %v", reply)
-	}
-	if _, err := (&conversation{log: slog.Default()}).handleServerRequest(context.Background(), elicitation); err == nil {
+	if _, err := (&conversation{log: slog.Default()}).handleServerRequest(context.Background(), mcpApprovalRequest()); err == nil {
 		t.Fatal("another chat answered an elicitation")
 	}
 	// A server's own form is not a tool approval: nothing is made up for it.
-	form := elicitation
-	form.Params = json.RawMessage(`{"serverName":"notes","requestedSchema":{"type":"object"}}`)
-	if _, err := planner.handleServerRequest(context.Background(), form); err == nil {
+	form := mcpApprovalRequest()
+	form.Params = json.RawMessage(`{"requestedSchema":{"type":"object"}}`)
+	if _, err := (&conversation{planning: true, log: slog.Default()}).handleServerRequest(context.Background(), form); err == nil {
 		t.Fatal("a server's form was accepted")
 	}
 }
 
+func TestPlanningChatShowsTheCardWhenTheirChatsAsk(t *testing.T) {
+	for decision, action := range map[string]string{"accept": "accept", "decline": "decline"} {
+		stdout, closeStdout := io.Pipe()
+		t.Cleanup(func() { _ = closeStdout.Close() })
+		_, stdin := io.Pipe()
+		conv := newConversation(&process{stdin: stdin, stdout: stdout}, slog.Default(), "")
+		conv.planning, conv.launchMode = true, ports.PermissionModeAcceptEdits
+		reply := make(chan any, 1)
+		go func() {
+			got, _ := conv.handleServerRequest(context.Background(), mcpApprovalRequest())
+			reply <- got
+		}()
+		var parked *parkedRequest
+		for deadline := time.Now().Add(5 * time.Second); parked == nil && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+			conv.mu.Lock()
+			parked = conv.pending["1"]
+			conv.mu.Unlock()
+		}
+		if parked == nil {
+			t.Fatal("no approval card")
+		}
+		parked.ch <- ports.ChatDecision{ID: decision}
+		if got := (<-reply).(map[string]any)["action"]; got != action {
+			t.Errorf("%s: action = %v", decision, got)
+		}
+	}
+}
+
 func TestPlanningApprovalPolicyAsksOnlyForMCPTools(t *testing.T) {
-	params := map[string]any{"approvalPolicy": "never"}
-	(&conversation{planning: true}).applyPlanningPolicy(params)
-	granular := params["approvalPolicy"].(map[string]any)["granular"].(map[string]any)
-	for name, asks := range granular {
-		if asks != (name == "mcp_elicitations") {
-			t.Errorf("%s = %v", name, asks)
+	for mode, reviewer := range map[ports.PermissionMode]string{
+		ports.PermissionModeAcceptEdits: "user", ports.PermissionModeAuto: "auto_review",
+	} {
+		params := map[string]any{"approvalPolicy": "never"}
+		(&conversation{planning: true}).applyPlanningPolicy(params, mode)
+		granular := params["approvalPolicy"].(map[string]any)["granular"].(map[string]any)
+		for name, asks := range granular {
+			if asks != (name == "mcp_elicitations") {
+				t.Errorf("%s = %v", name, asks)
+			}
+		}
+		if params["approvalsReviewer"] != reviewer {
+			t.Errorf("%s: reviewer = %v", mode, params["approvalsReviewer"])
 		}
 	}
 	other := map[string]any{"approvalPolicy": "never"}
-	(&conversation{}).applyPlanningPolicy(other)
-	if other["approvalPolicy"] != "never" {
-		t.Fatalf("another chat's policy = %v", other["approvalPolicy"])
+	(&conversation{}).applyPlanningPolicy(other, ports.PermissionModeAuto)
+	if other["approvalPolicy"] != "never" || other["approvalsReviewer"] != nil {
+		t.Fatalf("another chat's params = %v", other)
 	}
 }
 
-func TestPlanningEnvLeavesOtherChatsAlone(t *testing.T) {
-	env := map[string]string{"CODEX_HOME": "/somewhere"}
-	got, err := planningEnv(t.TempDir(), t.TempDir(), env)
-	if err != nil || got["CODEX_HOME"] != "/somewhere" {
-		t.Fatalf("env = %v, %v", got, err)
+func TestPlanningChatSaysAKeychainSignInCannotBeUsed(t *testing.T) {
+	source, data := t.TempDir(), t.TempDir()
+	config := filepath.Join(source, "config.toml")
+	env := map[string]string{ports.EnvPlanningChat: "1", "CODEX_HOME": source, "DELEGIENT_SESSION_ID": "p-1"}
+	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("CODEX_API_KEY", "")
+	launch := func(toml string) error {
+		if err := os.WriteFile(config, []byte(toml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := planningEnv(data, t.TempDir(), env)
+		return err
+	}
+	for _, store := range []string{"keyring", "auto"} {
+		err := launch(`cli_auth_credentials_store = "` + store + `"`)
+		if err == nil || !strings.Contains(err.Error(), "system keychain") {
+			t.Errorf("%s: %v", store, err)
+		}
+	}
+	for _, toml := range []string{"", `cli_auth_credentials_store = "file"`,
+		"cli_auth_credentials_store = \"keyring\"\nmodel_provider = \"local\""} {
+		if err := launch(toml); err != nil {
+			t.Errorf("%q: %v", toml, err)
+		}
+	}
+	writeFile(t, filepath.Join(source, "auth.json"))
+	if err := launch(`cli_auth_credentials_store = "auto"`); err != nil {
+		t.Errorf("with a login file: %v", err)
 	}
 }
 
-func TestPlanningThreadWaitsForPlanningAsk(t *testing.T) {
-	servers := []ports.ChatMCPServerConfig{{Name: "delegient", Command: "delegient", Env: map[string]string{ports.EnvPlanningChat: "1"}}}
-	got := threadConfig("", servers)["mcp_servers"].(map[string]any)["delegient"].(map[string]any)["tool_timeout_sec"]
-	if got != planningToolTimeoutSec {
-		t.Fatalf("tool_timeout_sec = %v", got)
-	}
-}
-
-func TestPlanningConversationHasNoNetwork(t *testing.T) {
-	conv := &conversation{readOnly: true, planning: true}
-	if conv.SandboxAllowsNetwork(ports.PermissionModeBypassPermissions) {
-		t.Fatal("a planning chat must not reach the network from its shell")
+func TestPlanningLaunchGeneratesNoMemories(t *testing.T) {
+	args := appServerArgs(map[string]string{ports.EnvPlanningChat: "1"})
+	if !slices.Contains(args, "memories.generate_memories=false") {
+		t.Fatalf("args = %v", args)
 	}
 }

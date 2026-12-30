@@ -427,7 +427,7 @@ func (d *Driver) Start(ctx context.Context, cfg ports.ChatStartConfig) (ports.Ch
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
-	conv.applyPlanningPolicy(params)
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	if cfg.Ephemeral {
 		params["ephemeral"] = true
 	}
@@ -550,7 +550,7 @@ func (d *Driver) Resume(ctx context.Context, cfg ports.ChatResumeConfig) (ports.
 	if cfg.SystemPrompt != "" {
 		params["developerInstructions"] = cfg.SystemPrompt
 	}
-	conv.applyPlanningPolicy(params)
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	resumeCtx, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var resp struct {
@@ -1011,7 +1011,7 @@ func (d *Driver) ForkIntoHost(ctx context.Context, sourceProviderConversationID,
 		"approvalsReviewer": reviewer,
 		"sandbox":           sandbox,
 	}
-	conv.applyPlanningPolicy(params)
+	conv.applyPlanningPolicy(params, cfg.Permissions)
 	params["lastTurnId"] = conv.nativeID(lastProviderTurnID)
 	// The child retains native context; copied turns are not needed in this response.
 	params["excludeTurns"] = true

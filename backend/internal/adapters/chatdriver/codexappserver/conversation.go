@@ -68,6 +68,9 @@ type conversation struct {
 	disableNetwork bool
 	// planning is a planning chat: no network from its shell.
 	planning bool
+	// planningMode is the permission the latest turn of a planning chat asked
+	// with.
+	planningMode ports.PermissionMode
 	// launchMode is the permission mode the thread started or resumed with;
 	// a turn without its own approval setting runs under it.
 	launchMode ports.PermissionMode
@@ -511,7 +514,11 @@ func (c *conversation) SendTurn(ctx context.Context, msg ports.ChatUserMessage) 
 		params["clientUserMessageId"] = msg.ClientMessageID
 	}
 	applyTurnSettings(params, msg.Settings, c.readOnly, c.disableNetwork || c.planning)
-	c.applyPlanningPolicy(params)
+	mode := msg.Settings.Approval
+	if mode == "" {
+		mode = c.launchMode
+	}
+	c.applyPlanningPolicy(params, mode)
 	// A service tier sticks to the thread once set, so leaving the fast tier
 	// has to be said: an explicit null returns the thread to its default.
 	if msg.Settings.Fast {
@@ -1016,7 +1023,7 @@ func (c *conversation) handleServerRequest(ctx context.Context, req serverReques
 		return c.requestUserInput(ctx, req)
 	case methodMCPElicitation:
 		if c.planning {
-			return approvePersonTool(req.Params)
+			return c.personToolRequest(ctx, req)
 		}
 	}
 
@@ -1029,13 +1036,24 @@ func (c *conversation) handleServerRequest(ctx context.Context, req serverReques
 		return nil, errors.New("background task does not permit approval or input requests")
 	}
 
-	requestID := rawID(req.ID)
-	if requestID == "" {
-		return nil, errors.New("server request carried no id")
-	}
-
 	decisions, summary, detail, turnID := parseApproval(req.Method, req.Params)
 
+	decision, err := c.parkApproval(ctx, req, kind, decisions, summary, detail, turnID)
+	if err != nil {
+		return nil, err
+	}
+	return approvalReply(decision), nil
+}
+
+// parkApproval shows a decision to the user and waits for it.
+func (c *conversation) parkApproval(ctx context.Context, req serverRequest, kind domain.ActivityKind,
+	decisions []ports.ChatDecisionOption, summary string, detail []byte, turnID string,
+) (ports.ChatDecision, error) {
+	var none ports.ChatDecision
+	requestID := rawID(req.ID)
+	if requestID == "" {
+		return none, errors.New("server request carried no id")
+	}
 	offered := make(map[string]json.RawMessage, len(decisions))
 	for _, option := range decisions {
 		offered[option.ID] = option.Raw
@@ -1045,11 +1063,11 @@ func (c *conversation) handleServerRequest(ctx context.Context, req serverReques
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return nil, errConversationClosed
+		return none, errConversationClosed
 	}
 	if c.pending[requestID] != nil || c.pendingInputs[requestID] != nil {
 		c.mu.Unlock()
-		return nil, errors.New("server request id is already pending")
+		return none, errors.New("server request id is already pending")
 	}
 	c.pending[requestID] = &parkedRequest{ch: ch, offered: offered}
 	c.mu.Unlock()
@@ -1068,15 +1086,15 @@ func (c *conversation) handleServerRequest(ctx context.Context, req serverReques
 
 	select {
 	case decision := <-ch:
-		return approvalReply(decision), nil
+		return decision, nil
 
 	case <-time.After(approvalWait):
 		c.discardPending(requestID)
-		return nil, errors.New("approval timed out without a decision")
+		return none, errors.New("approval timed out without a decision")
 
 	case <-ctx.Done():
 		c.discardPending(requestID)
-		return nil, ctx.Err()
+		return none, ctx.Err()
 	}
 }
 

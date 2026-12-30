@@ -30,9 +30,9 @@ func applyPlanningOptions(options map[string]any) {
 	options["disallowedTools"] = planningDisallowedTools
 }
 
-// planningSession pins the mode that asks before any tool outside the allow
-// list. Those requests reach the person like in any chat: they are for their own
-// tools, since what a planning chat must not do is denied by name.
-func planningSession() acpdriver.ReadOnlySession {
-	return acpdriver.ReadOnlySession{Mode: "default"}
+// planningSession runs the chat in the person's usual permission mode, so their
+// own tools ask or not as in their other chats. What a planning chat must not do
+// is denied by name, which holds in every mode.
+func planningSession(permission ports.PermissionMode) acpdriver.ReadOnlySession {
+	return acpdriver.ReadOnlySession{Mode: claudeSessionMode(permission)}
 }
