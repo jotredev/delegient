@@ -1150,6 +1150,15 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		resultErr = RelabelSpawnTimeout(resultErr, requestCtx, budget)
 	}()
 	cfg.ParentSessionID = m.successorOf(cfg.ParentSessionID)
+	if cfg.ParentSessionID != "" {
+		parent, found, err := m.store.GetSession(ctx, cfg.ParentSessionID)
+		if err != nil {
+			return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: load parent session %s: %w", cfg.ParentSessionID, err)
+		}
+		if found && parent.Kind == domain.KindPlanner {
+			return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: %w: a planning chat cannot start sessions", ErrPlannerUnsupported)
+		}
+	}
 	// A terminal successor takes over the chat only once it has started, so a
 	// failed start leaves the history where it was. A Chat one needs it before
 	// its own chat opens (see beginAsyncChatSpawn).

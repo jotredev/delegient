@@ -73,7 +73,8 @@ func (s *Service) reconcileBranchStates(ctx context.Context, writer branchStateW
 	repos := map[string][]branchTarget{}
 	live := map[domain.SessionID]bool{}
 	for _, rec := range recs {
-		if rec.IsTerminated || rec.Metadata.WorkspacePath == "" || isStandaloneScratchWorkspace(rec) {
+		// A planning chat's folder is the person's; its branch is not the chat's.
+		if rec.IsTerminated || rec.Metadata.WorkspacePath == "" || isStandaloneScratchWorkspace(rec) || rec.Kind.UsesProjectFolder() {
 			continue
 		}
 		live[rec.ID] = true
