@@ -339,6 +339,45 @@ func (t *Tracker) List(ctx context.Context, repo domain.TrackerRepo, filter doma
 }
 
 // ---------------------------------------------------------------------------
+// CreateIssue
+// ---------------------------------------------------------------------------
+
+// CreateIssue opens one issue in the project.
+func (t *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error) {
+	refused := func(err error) (domain.Issue, error) {
+		return domain.Issue{}, fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	if repo.Provider != domain.TrackerProviderGitLab {
+		return refused(fmt.Errorf("%w: provider=%q", ErrWrongProvider, repo.Provider))
+	}
+	projectPath, err := parseGitLabRepo(repo.Native)
+	if err != nil {
+		return refused(err)
+	}
+	he, err := t.configForHost(repo.Host)
+	if err != nil {
+		return refused(err)
+	}
+	resp, err := t.do(ctx, he, http.MethodPost, fmt.Sprintf("/projects/%s/issues", url.PathEscape(projectPath)),
+		map[string]string{"title": title, "description": body})
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	var raw glIssue
+	if err := json.Unmarshal(resp, &raw); err != nil {
+		return domain.Issue{}, fmt.Errorf("gitlab tracker: unreadable created issue: %w", err)
+	}
+	if raw.IID <= 0 {
+		return domain.Issue{}, fmt.Errorf("gitlab tracker: the created issue has no number")
+	}
+	issue := issueFromGitLab(projectPath, raw)
+	issue.ID.Host = repo.Host
+	return issue, nil
+}
+
+var _ ports.IssueCreator = (*Tracker)(nil)
+
+// ---------------------------------------------------------------------------
 // Preflight
 // ---------------------------------------------------------------------------
 
@@ -405,7 +444,12 @@ func (t *Tracker) roundTrip(ctx context.Context, he hostEntry, method, path stri
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return respBody, nextPath, nil
 	}
-	return respBody, nextPath, classifyError(resp, respBody)
+	err = classifyError(resp, respBody)
+	// A refused request created nothing; a timeout or server error may have.
+	if method == http.MethodPost && resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout {
+		err = fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	return respBody, nextPath, err
 }
 
 func classifyError(resp *http.Response, body []byte) error {

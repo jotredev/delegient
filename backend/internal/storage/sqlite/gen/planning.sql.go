@@ -135,6 +135,17 @@ func (q *Queries) GetPlanningIdea(ctx context.Context, id string) (PlanningIdea,
 	return i, err
 }
 
+const getPlanningLaunchState = `-- name: GetPlanningLaunchState :one
+SELECT launch_id, plan_id, pending_workers FROM planning_launch_state WHERE launch_id = ?
+`
+
+func (q *Queries) GetPlanningLaunchState(ctx context.Context, launchID string) (PlanningLaunchState, error) {
+	row := q.db.QueryRowContext(ctx, getPlanningLaunchState, launchID)
+	var i PlanningLaunchState
+	err := row.Scan(&i.LaunchID, &i.PlanID, &i.PendingWorkers)
+	return i, err
+}
+
 const getPlanningQuestion = `-- name: GetPlanningQuestion :one
 SELECT id, idea_id, text, options, answer, asked_at, answered_at, needs_delivery, delivered_at FROM planning_questions WHERE id = ? AND idea_id = ?
 `
@@ -298,6 +309,20 @@ func (q *Queries) InsertPlanningQuestion(ctx context.Context, arg InsertPlanning
 	return err
 }
 
+const keepPlanningLaunchPRs = `-- name: KeepPlanningLaunchPRs :exec
+INSERT OR IGNORE INTO planning_launch_prs (launch_id, url, number, merged, closed)
+SELECT l.id, p.url, p.number, p.pr_state = 'merged', p.pr_state = 'closed'
+FROM planning_idea_launches l
+JOIN pr p ON p.session_id = l.orchestrator_session_id
+WHERE l.orchestrator_session_id = ?1
+`
+
+// The pull requests of an orchestrator being replaced, seen or not by a sweep.
+func (q *Queries) KeepPlanningLaunchPRs(ctx context.Context, fromID string) error {
+	_, err := q.db.ExecContext(ctx, keepPlanningLaunchPRs, fromID)
+	return err
+}
+
 const listPlanningIdeaLaunches = `-- name: ListPlanningIdeaLaunches :many
 SELECT id, idea_id, orchestrator_session_id, request_id, integrated_at, created_at FROM planning_idea_launches WHERE idea_id = ? ORDER BY created_at, rowid
 `
@@ -400,6 +425,40 @@ func (q *Queries) ListPlanningIdeas(ctx context.Context, projectID string) ([]Pl
 			&i.IssueRequestedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlanningLaunchPRs = `-- name: ListPlanningLaunchPRs :many
+SELECT launch_id, url, number, merged, closed, is_final FROM planning_launch_prs WHERE launch_id = ? ORDER BY url
+`
+
+func (q *Queries) ListPlanningLaunchPRs(ctx context.Context, launchID string) ([]PlanningLaunchPR, error) {
+	rows, err := q.db.QueryContext(ctx, listPlanningLaunchPRs, launchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlanningLaunchPR{}
+	for rows.Next() {
+		var i PlanningLaunchPR
+		if err := rows.Scan(
+			&i.LaunchID,
+			&i.URL,
+			&i.Number,
+			&i.Merged,
+			&i.Closed,
+			&i.IsFinal,
 		); err != nil {
 			return nil, err
 		}
@@ -593,6 +652,21 @@ func (q *Queries) MarkPlanningLaunchIntegrated(ctx context.Context, arg MarkPlan
 	return err
 }
 
+const reassignPlanningLaunches = `-- name: ReassignPlanningLaunches :exec
+UPDATE planning_idea_launches SET orchestrator_session_id = ?1
+WHERE orchestrator_session_id = ?2
+`
+
+type ReassignPlanningLaunchesParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) ReassignPlanningLaunches(ctx context.Context, arg ReassignPlanningLaunchesParams) error {
+	_, err := q.db.ExecContext(ctx, reassignPlanningLaunches, arg.ToID, arg.FromID)
+	return err
+}
+
 const releasePlanningIdeaIssueRequest = `-- name: ReleasePlanningIdeaIssueRequest :exec
 UPDATE planning_ideas SET issue_requested_at = NULL WHERE id = ?
 `
@@ -720,4 +794,46 @@ func (q *Queries) UpdatePlanningIdeaDocument(ctx context.Context, arg UpdatePlan
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const upsertPlanningLaunchPR = `-- name: UpsertPlanningLaunchPR :exec
+INSERT INTO planning_launch_prs (launch_id, url, number, merged, closed, is_final) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (launch_id, url) DO UPDATE SET number = excluded.number, merged = excluded.merged, closed = excluded.closed, is_final = excluded.is_final
+`
+
+type UpsertPlanningLaunchPRParams struct {
+	LaunchID string
+	URL      string
+	Number   int64
+	Merged   bool
+	Closed   bool
+	IsFinal  bool
+}
+
+func (q *Queries) UpsertPlanningLaunchPR(ctx context.Context, arg UpsertPlanningLaunchPRParams) error {
+	_, err := q.db.ExecContext(ctx, upsertPlanningLaunchPR,
+		arg.LaunchID,
+		arg.URL,
+		arg.Number,
+		arg.Merged,
+		arg.Closed,
+		arg.IsFinal,
+	)
+	return err
+}
+
+const upsertPlanningLaunchState = `-- name: UpsertPlanningLaunchState :exec
+INSERT INTO planning_launch_state (launch_id, plan_id, pending_workers) VALUES (?, ?, ?)
+ON CONFLICT (launch_id) DO UPDATE SET plan_id = excluded.plan_id, pending_workers = excluded.pending_workers
+`
+
+type UpsertPlanningLaunchStateParams struct {
+	LaunchID       string
+	PlanID         string
+	PendingWorkers string
+}
+
+func (q *Queries) UpsertPlanningLaunchState(ctx context.Context, arg UpsertPlanningLaunchStateParams) error {
+	_, err := q.db.ExecContext(ctx, upsertPlanningLaunchState, arg.LaunchID, arg.PlanID, arg.PendingWorkers)
+	return err
 }
