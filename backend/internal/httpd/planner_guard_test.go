@@ -72,19 +72,5 @@ func TestPlanningChatCannotStartClaimMergeOrRegister(t *testing.T) {
 	}
 }
 
-func TestPlanningIssueAndLaunchAreNotAvailableYet(t *testing.T) {
-	router := NewRouterWithControl(config.Config{}, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, APIDeps{Planning: unused{}}, ControlDeps{})
-	for _, path := range []string{"/api/v1/projects/p/planning/issues", "/api/v1/projects/p/planning/launch"} {
-		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"ideaIds":["a"]}`))
-		req.Host = "127.0.0.1"
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotImplemented || !strings.Contains(rec.Body.String(), "PLANNING_NOT_AVAILABLE") {
-			t.Errorf("%s: %d %s", path, rec.Code, rec.Body.String())
-		}
-	}
-}
-
 // unused stands in for a planning service no route here calls.
 type unused struct{ controllers.PlanningService }

@@ -1125,6 +1125,12 @@ type SpawnOrchestratorInput struct {
 	ReplaceSessionID domain.SessionID
 	Mode             domain.SessionMode
 	Approval         domain.PermissionMode
+	// Prompt is the new orchestrator's first message, and the client request
+	// fields make repeating one request return the same orchestrator. All three
+	// require New.
+	Prompt            string
+	ClientRequestID   string
+	ClientRequestHash string
 }
 
 // SpawnOrchestrator spawns an orchestrator session for a project. A project may
@@ -1170,6 +1176,8 @@ func (s *Service) SpawnOrchestrator(ctx context.Context, in SpawnOrchestratorInp
 	case in.New:
 		cfg.DisplayName = name
 		cfg.DisplayNameExplicit = name != ""
+		cfg.Prompt = in.Prompt
+		cfg.ClientRequestID, cfg.ClientRequestHash = in.ClientRequestID, in.ClientRequestHash
 	default:
 		existing, err := s.activeOrchestrators(ctx, in.ProjectID)
 		if err != nil {
@@ -1230,6 +1238,8 @@ func validateSpawnOrchestratorInput(in SpawnOrchestratorInput, name string) erro
 		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "replaceSessionId requires clean", nil)
 	case name != "" && !in.New:
 		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "name requires new", nil)
+	case (in.Prompt != "" || in.ClientRequestID != "") && !in.New:
+		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "a first message requires new", nil)
 	case utf8.RuneCountInString(name) > maxDisplayNameLen:
 		return apierr.Invalid("DISPLAY_NAME_TOO_LONG", fmt.Sprintf("name must be %d characters or fewer", maxDisplayNameLen), nil)
 	}

@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -22,4 +23,14 @@ type Tracker interface {
 	Get(ctx context.Context, id domain.TrackerID) (domain.Issue, error)
 	List(ctx context.Context, repo domain.TrackerRepo, filter domain.ListFilter) ([]domain.Issue, error)
 	Preflight(ctx context.Context) error
+}
+
+// ErrIssueNotCreated marks a failed CreateIssue that certainly created nothing.
+// Any other error leaves the outcome unknown, and the caller must look for the
+// issue before asking again.
+var ErrIssueNotCreated = errors.New("tracker: the issue was not created")
+
+// IssueCreator opens issues. It is optional: Tracker itself only reads.
+type IssueCreator interface {
+	CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error)
 }
