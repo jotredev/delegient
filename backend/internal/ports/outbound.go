@@ -531,6 +531,16 @@ type WorkspaceBranchInspector interface {
 	BranchWork(ctx context.Context, info WorkspaceInfo, defaultBranch string, merged []string) (BranchWork, error)
 }
 
+// WorkspacePreservedWork reads and drops the uncommitted work AO set aside for a
+// session whose worktree it removed, as replacing an orchestrator does. It works
+// from the repository. PreservedWork returns "" when there is none.
+// DropSessionRefs deletes it and the session's Chat file snapshots, the refs AO
+// keeps of its work.
+type WorkspacePreservedWork interface {
+	PreservedWork(ctx context.Context, info WorkspaceInfo) (sha string, err error)
+	DropSessionRefs(ctx context.Context, info WorkspaceInfo) error
+}
+
 // WorkspaceObservation is a bounded, provider-neutral snapshot of one
 // materialized workspace. Git-backed adapters populate repository facts;
 // scratch adapters return the path with Git fields empty.

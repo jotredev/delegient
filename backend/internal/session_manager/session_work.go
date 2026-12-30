@@ -46,6 +46,9 @@ func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, m
 	if projectKindForSession(project, rec.ProjectID) == domain.ProjectKindScratch {
 		return work, nil
 	}
+	if work.Dirty, err = m.hasPreservedWork(ctx, rec); err != nil {
+		return work, err
+	}
 	infos, names, err := m.sessionRepos(ctx, rec)
 	if err != nil {
 		return work, err
@@ -143,7 +146,15 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	if _, err := m.sessionHistories(ctx, rec, true); err != nil {
 		return fmt.Errorf("release %s: %w", id, err)
 	}
-	shared, err := m.sharedWorktree(ctx, rec)
+	// Work set aside counts as uncommitted, so without force there is none.
+	if err := m.dropSessionRefs(ctx, rec); err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
+	}
+	kin, err := m.deletionKin(ctx, rec)
+	if err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
+	}
+	shared, err := m.sharedWorktree(ctx, rec, kin)
 	switch {
 	case err != nil:
 	case shared:

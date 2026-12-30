@@ -3588,7 +3588,7 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 	// Deleting an orchestrator stops it first: a folder it shares with another
 	// one stays.
 	if rec.Kind == domain.KindOrchestrator {
-		if shared, err := m.sharedWorktree(ctx, rec); err != nil {
+		if shared, err := m.sharedWorktree(ctx, rec, nil); err != nil {
 			return KillResult{}, fmt.Errorf("kill %s: workspace ownership: %w", id, err)
 		} else if shared {
 			if err := m.recordTermination(ctx, id, true); err != nil {
