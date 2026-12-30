@@ -38,6 +38,7 @@ import {
 	webContents,
 	type WebContents,
 	type OpenDialogOptions,
+	type MessageBoxSyncOptions,
 } from "electron";
 import {
 	setRendererSink,
@@ -568,11 +569,13 @@ const desktopQuit = createDesktopQuitController({
 	hideDock: () => app.dock?.hide(),
 	quit: () => app.quit(),
 });
+const showChatDraftDialog = (options: MessageBoxSyncOptions): number =>
+	localUpdateRestart.askAboutDraft(() => dialog.showMessageBoxSync(options));
+
 // `npm run app` asks for this restart before it replaces the bundle.
 const localUpdateRestart = createLocalUpdateRestart({
 	stateDir: editorStateDir,
 	now: () => Date.now(),
-	asksAboutDraft: () => chatDraftRisks.length > 0 && !chatDraftQuitConfirmed,
 	quitKeepingAgents: () => {
 		exitFeedbackGate.bypass();
 		preserveAgentsOnQuit = true;
@@ -1453,7 +1456,7 @@ async function createWindowInternal(): Promise<void> {
 			chatDraftRisks.length > 0 &&
 			(chatDraftQuitConfirmed ||
 				chatDraftWindowCloseConfirmed ||
-				confirmUnsafeChatDraftLeave(chatDraftRisks, (options) => dialog.showMessageBoxSync(options), chatDraftDialog))
+				confirmUnsafeChatDraftLeave(chatDraftRisks, showChatDraftDialog, chatDraftDialog))
 		) {
 			// Electron uses preventDefault here to ignore beforeunload and continue
 			// leaving.
@@ -1473,11 +1476,15 @@ async function createWindowInternal(): Promise<void> {
 		const preventClose = shouldPreventUnsafeChatDraftClose(
 			chatDraftRisks,
 			chatDraftQuitConfirmed || chatDraftWindowCloseConfirmed,
-			(options) => dialog.showMessageBoxSync(options),
+			showChatDraftDialog,
 			chatDraftDialog,
 		);
 		if (preventClose) {
 			desktopQuit.windowCloseCanceled();
+			if (localUpdateRestart.cancel()) {
+				preserveAgentsOnQuit = false;
+				desktopQuit.cancelQuit();
+			}
 			event.preventDefault();
 			return;
 		}
@@ -5436,7 +5443,7 @@ app.on("before-quit", (event) => {
 		event.preventDefault();
 		if (confirmUnsafeChatDraftLeave(
 			chatDraftRisks,
-			(options) => dialog.showMessageBoxSync(options),
+			showChatDraftDialog,
 			chatDraftDialog,
 		)) {
 			chatDraftQuitConfirmed = true;

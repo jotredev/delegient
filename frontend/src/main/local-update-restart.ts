@@ -43,8 +43,6 @@ export function createLocalUpdateRestart(options: {
 	now(): number;
 	/** Quit the way a planned relaunch does, keeping agents alive. */
 	quitKeepingAgents(): void;
-	/** Whether quitting now stops to ask about an unsent draft. */
-	asksAboutDraft(): boolean;
 	log(error: unknown): void;
 }) {
 	let pending: string | undefined;
@@ -73,7 +71,7 @@ export function createLocalUpdateRestart(options: {
 			const id = parseLocalUpdateRestart(argv, options.now());
 			// Without an answer the script keeps the old app, so never quit
 			// unannounced, nor when writing it took past the deadline.
-			if (id && write(id, options.asksAboutDraft() ? "asking" : "accepted")) {
+			if (id && write(id, "accepted")) {
 				if (parseLocalUpdateRestart(argv, options.now())) {
 					pending = id;
 					options.quitKeepingAgents();
@@ -82,6 +80,17 @@ export function createLocalUpdateRestart(options: {
 				}
 			}
 			return true;
+		},
+		/**
+		 * Shows the unsent-draft dialog and returns the button chosen. The script
+		 * waits without a limit only while it is open.
+		 */
+		askAboutDraft(show: () => number): number {
+			if (!pending) return show();
+			// The script must know what the app is doing; otherwise stay (button 0).
+			if (!write(pending, "asking")) return 0;
+			const choice = show();
+			return write(pending, "accepted") ? choice : 0;
 		},
 		/** The app is quitting for real. Only now may the script replace it. */
 		confirmQuit(): void {

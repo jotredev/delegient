@@ -461,6 +461,22 @@ test("installing before the first launch leaves an older install's state to migr
 	assert.equal(existsSync(join(home, ".delegient")), false);
 });
 
+test("ends with a failure when the detached swap cannot start", (t) => {
+	const root = packageDir(t);
+	const script = new URL("./install-local-app.mjs", import.meta.url).href;
+	const code = `
+		import { openSync } from "node:fs";
+		import { swapDetached } from ${JSON.stringify(script)};
+		process.execPath = ${JSON.stringify(join(root, "no-node"))};
+		await swapDetached(${JSON.stringify(root)}, openSync(${JSON.stringify(join(root, "lock"))}, "w"))
+			.catch(() => (process.exitCode = 1));
+	`;
+	// A live relay timer would keep this process running until the timeout.
+	const result = spawnSync(process.execPath, ["--input-type=module", "-e", code], { timeout: 10_000 });
+	assert.equal(result.signal, null);
+	assert.equal(result.status, 1);
+});
+
 test("runs the binary by its real name", () => {
 	assert.equal(appExecutable("/a/Delegient.app"), "/a/Delegient.app/Contents/MacOS/delegient");
 });

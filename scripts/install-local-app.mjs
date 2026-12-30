@@ -425,13 +425,17 @@ export async function swapDetached(stateDir, lock, env = process.env) {
 	mkdirSync(logDir, { recursive: true });
 	const logPath = join(logDir, "local-install.log");
 	const log = openSync(logPath, "w");
-	const child = spawn(process.execPath, [scriptPath, "--swap"], {
-		detached: true,
-		env,
-		// The fourth descriptor keeps the install locked while the swap runs.
-		stdio: ["ignore", log, log, lock],
-	});
-	closeSync(log);
+	let child;
+	try {
+		child = spawn(process.execPath, [scriptPath, "--swap"], {
+			detached: true,
+			env,
+			// The fourth descriptor keeps the install locked while the swap runs.
+			stdio: ["ignore", log, log, lock],
+		});
+	} finally {
+		closeSync(log);
+	}
 	const reader = openSync(logPath, "r");
 	const buffer = Buffer.alloc(64 * 1024);
 	const relay = () => {
@@ -440,14 +444,17 @@ export async function swapDetached(stateDir, lock, env = process.env) {
 		}
 	};
 	const timer = setInterval(relay, 200);
-	const code = await new Promise((resolve, reject) => {
-		child.on("error", reject);
-		child.on("exit", resolve);
-	});
-	clearInterval(timer);
-	relay();
-	closeSync(reader);
-	process.exitCode = code ?? 1;
+	try {
+		const code = await new Promise((resolve, reject) => {
+			child.on("error", reject);
+			child.on("exit", resolve);
+		});
+		process.exitCode = code ?? 1;
+	} finally {
+		clearInterval(timer);
+		relay();
+		closeSync(reader);
+	}
 }
 
 async function swapAndClean(dest, io) {

@@ -22,12 +22,11 @@ afterEach(() => rmSync(stateDir, { recursive: true, force: true }));
 
 const status = () => JSON.parse(readFileSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE), "utf8"));
 
-function setup(asksAboutDraft = false) {
+function setup() {
 	const quitKeepingAgents = vi.fn();
 	const restart = createLocalUpdateRestart({
 		stateDir: () => stateDir,
 		now: () => 1000,
-		asksAboutDraft: () => asksAboutDraft,
 		quitKeepingAgents,
 		log: vi.fn(),
 	});
@@ -77,9 +76,58 @@ describe("createLocalUpdateRestart", () => {
 		expect(status()).toEqual({ id, status: "quitting" });
 	});
 
-	it("says when the quit waits on an unsent draft", () => {
-		setup(true).restart.handleSecondInstance(argv(`${id}:2000`));
-		expect(status()).toEqual({ id, status: "asking" });
+	it("says it is asking only while the draft dialog is open", () => {
+		const { restart } = setup();
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		const choice = restart.askAboutDraft(() => {
+			expect(status()).toEqual({ id, status: "asking" });
+			return 1;
+		});
+		expect(choice).toBe(1);
+		expect(status()).toEqual({ id, status: "accepted" });
+	});
+
+	it("leaves a quit without a restart request to its dialog", () => {
+		const { restart } = setup();
+		expect(restart.askAboutDraft(() => 1)).toBe(1);
+		expect(existsSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE))).toBe(false);
+	});
+
+	it("stays when it cannot tell the script it is asking", () => {
+		const { restart } = setup();
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		mkdirSync(path.join(stateDir, `${LOCAL_UPDATE_RESTART_FILE}.tmp-${process.pid}`));
+		const show = vi.fn(() => 1);
+		expect(restart.askAboutDraft(show)).toBe(0);
+		expect(show).not.toHaveBeenCalled();
+	});
+
+	it("lets the installer give up when cleanup stalls after the draft is confirmed", async () => {
+		// The script is plain JavaScript without types.
+		const script = new URL("../../../scripts/install-local-app.mjs", import.meta.url).href;
+		const { quitForUpdate } = await import(/* @vite-ignore */ script);
+		let time = 1000;
+		const restart = createLocalUpdateRestart({
+			stateDir: () => stateDir,
+			now: () => time,
+			// Leave is chosen, and then will-quit never fires.
+			quitKeepingAgents: () => void restart.askAboutDraft(() => 1),
+			log: vi.fn(),
+		});
+		const io = {
+			stateDir,
+			ps: () => "1 501 /a/Delegient.app/Contents/MacOS/delegient",
+			request: (_bundle: string, argument: string) => restart.handleSecondInstance([argument]),
+			open: vi.fn(),
+			now: () => time,
+			sleep: async (ms: number) => {
+				time += ms;
+				if (time > 60 * 60_000) throw new Error("still waiting after an hour");
+			},
+			log: vi.fn(),
+			fs: { remove: (target: string) => rmSync(target, { force: true }) },
+		};
+		await expect(quitForUpdate("/a/Delegient.app", io)).rejects.toThrow("did not quit");
 	});
 
 	it("never confirms a cancelled quit, and withdraws its answer when the cancellation cannot be written", () => {
@@ -97,7 +145,7 @@ describe("createLocalUpdateRestart", () => {
 	it("does not quit when accepting took past the deadline", () => {
 		const quitKeepingAgents = vi.fn();
 		const times = [1000, 3000];
-		const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => times.shift() ?? 3000, asksAboutDraft: () => false, quitKeepingAgents, log: vi.fn() });
+		const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => times.shift() ?? 3000, quitKeepingAgents, log: vi.fn() });
 		restart.handleSecondInstance(argv(`${id}:2000`));
 		expect(quitKeepingAgents).not.toHaveBeenCalled();
 		expect(status()).toEqual({ id, status: "cancelled" });
@@ -108,7 +156,6 @@ describe("createLocalUpdateRestart", () => {
 		const restart = createLocalUpdateRestart({
 			stateDir: () => stateDir,
 			now: () => 1000,
-			asksAboutDraft: () => false,
 			quitKeepingAgents: () => {
 				preserve = true;
 			},
