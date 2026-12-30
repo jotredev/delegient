@@ -179,6 +179,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersUpdatePlanningIdeaRequest":                 "UpdatePlanningIdeaRequest",
 	"ControllersPlanningIdeaResponse":                      "PlanningIdeaResponse",
 	"ControllersListPlanningIdeasResponse":                 "ListPlanningIdeasResponse",
+	"ControllersMovePlanningIdeaRequest":                   "MovePlanningIdeaRequest",
 	"ControllersListPlanningIdeaVersionsResponse":          "ListPlanningIdeaVersionsResponse",
 	"ControllersAddPlanningQuestionRequest":                "AddPlanningQuestionRequest",
 	"ControllersAnswerPlanningQuestionRequest":             "AnswerPlanningQuestionRequest",

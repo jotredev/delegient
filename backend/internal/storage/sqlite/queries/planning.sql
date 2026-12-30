@@ -8,14 +8,24 @@ SELECT locale FROM planning_chats WHERE session_id = ?;
 
 -- name: InsertPlanningIdea :exec
 INSERT INTO planning_ideas (
-    id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, created_at, updated_at, position
+) VALUES (
+    sqlc.arg(id), sqlc.arg(project_id), sqlc.arg(chat_session_id), sqlc.arg(title), sqlc.arg(summary), sqlc.arg(body),
+    sqlc.arg(locale), sqlc.arg(version), sqlc.arg(author), sqlc.arg(complete), sqlc.arg(created_at), sqlc.arg(updated_at),
+    (SELECT COALESCE(MAX(p.position), 0) + 1 FROM planning_ideas p WHERE p.project_id = sqlc.arg(project_id))
+);
 
 -- name: GetPlanningIdea :one
 SELECT * FROM planning_ideas WHERE id = ?;
 
 -- name: ListPlanningIdeas :many
-SELECT * FROM planning_ideas WHERE project_id = ? ORDER BY updated_at DESC, id;
+SELECT * FROM planning_ideas WHERE project_id = ? ORDER BY position, id;
+
+-- name: ListPlanningIdeaPositions :many
+SELECT id, position FROM planning_ideas WHERE project_id = ? ORDER BY position, id;
+
+-- name: SetPlanningIdeaPosition :exec
+UPDATE planning_ideas SET position = ? WHERE id = ?;
 
 -- name: UpdatePlanningIdeaDocument :execrows
 UPDATE planning_ideas

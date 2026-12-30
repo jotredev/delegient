@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -65,7 +66,7 @@ func (s *Store) GetPlanningIdea(ctx context.Context, id string) (domain.Planning
 	return planningIdeaFromRow(row), nil
 }
 
-// ListPlanningIdeas lists a project's ideas, most recently active first.
+// ListPlanningIdeas lists a project's ideas in the person's priority order.
 func (s *Store) ListPlanningIdeas(ctx context.Context, project domain.ProjectID) ([]domain.PlanningIdea, error) {
 	rows, err := s.qr.ListPlanningIdeas(ctx, string(project))
 	if err != nil {
@@ -109,6 +110,44 @@ func (s *Store) SavePlanningIdea(ctx context.Context, next domain.PlanningIdea, 
 		})
 	})
 	return saved, err
+}
+
+// MovePlanningIdea puts an idea right before, or right after, another idea of
+// its project. The others keep their order among themselves. The positions in
+// use are handed out again, so only the ideas between the two places change.
+func (s *Store) MovePlanningIdea(ctx context.Context, project domain.ProjectID, id, anchorID string, after bool) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.inTx(ctx, "move planning idea", func(q *gen.Queries) error {
+		rows, err := q.ListPlanningIdeaPositions(ctx, string(project))
+		if err != nil {
+			return err
+		}
+		order := make([]string, 0, len(rows))
+		current := make(map[string]int64, len(rows))
+		for _, row := range rows {
+			current[row.ID] = row.Position
+			if row.ID != id {
+				order = append(order, row.ID)
+			}
+		}
+		to := slices.Index(order, anchorID)
+		if _, ok := current[id]; !ok || to < 0 {
+			return domain.ErrPlanningIdeaNotFound
+		}
+		if after {
+			to++
+		}
+		order = slices.Insert(order, to, id)
+		for i, moved := range order {
+			if position := rows[i].Position; current[moved] != position {
+				if err := q.SetPlanningIdeaPosition(ctx, gen.SetPlanningIdeaPositionParams{ID: moved, Position: position}); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // ListPlanningIdeaVersions lists an idea's versions, newest first.
