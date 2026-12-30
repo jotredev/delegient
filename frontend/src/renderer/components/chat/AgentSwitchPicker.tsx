@@ -121,6 +121,8 @@ export interface AgentSwitchProps {
 	 * running or pending agent; then it shows dimmed with that reason and opens its setup.
 	 */
 	agents?: Array<{ id: string; label: string; unavailable?: string }>;
+	/** Limits the switch targets to these, as for a chat only some agents can run. */
+	only?: readonly string[];
 	/** Which agents settings "Manage agents" opens: a Cloud session's are the Cloud ones. */
 	harnessView?: "local" | "cloud";
 	account?: AccountChoice;
@@ -283,7 +285,11 @@ export function AgentModelPicker({
 	const readiness = useAgentReadinessQuery(true, hostId).data?.agents;
 	const { settings: hostSettings } = useSettings(hostId);
 	// A Chat session can switch to any agent the host has a Chat driver for.
-	const chatTargets = useMemo(() => chatSwitchTargets(hostSettings?.chatHarnesses), [hostSettings?.chatHarnesses]);
+	const only = agentSwitch.only;
+	const chatTargets = useMemo(() => {
+		const targets = chatSwitchTargets(hostSettings?.chatHarnesses);
+		return only ? targets.filter((id) => only.includes(id)) : targets;
+	}, [hostSettings?.chatHarnesses, only]);
 	// An agent can be ready in a terminal and still miss the adapter its chat
 	// needs (Pi's pi-acp). The daemon checks that without starting anything.
 	const chatUnavailable = useQuery({

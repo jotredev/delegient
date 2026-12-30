@@ -246,6 +246,7 @@ if (typeof window !== "undefined") {
 			readText: async () => "",
 			writeImage: async () => undefined,
 		},
+		planningDocument: async () => ({ done: true }),
 		chatImage: {
 			fetch: async () => ({ bytes: new Uint8Array(), mimeType: "image/png" }),
 			save: async () => true,
