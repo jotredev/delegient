@@ -68,6 +68,11 @@ func TestPlanningChatLeavesTheProjectFolderAlone(t *testing.T) {
 	if err := m.ReleaseSessionForDelete(ctx, rec.ID, true); err != nil {
 		t.Fatalf("release for delete: %v", err)
 	}
+	// One that ended without ever being marked clean is spared too.
+	st.sessions["mer-8"] = domain.SessionRecord{ID: "mer-8", ProjectID: "mer", Kind: domain.KindPlanner, IsTerminated: true, Metadata: domain.SessionMetadata{WorkspacePath: t.TempDir()}}
+	if err := m.ReleaseSessionForDelete(ctx, "mer-8", true); err != nil {
+		t.Fatalf("release unsettled chat: %v", err)
+	}
 	if reason, err := m.CleanupSession(ctx, rec.ID); err != nil || reason != "" {
 		t.Fatalf("cleanup session = %q, %v", reason, err)
 	}
