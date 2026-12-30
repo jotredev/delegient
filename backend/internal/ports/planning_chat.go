@@ -17,6 +17,11 @@ var PlanningToolNames = []string{"planning_list_ideas", "planning_save_idea", "p
 // raises for a planning question: <prefix><ideaID>:<questionID>.
 const PlanningQuestionRequestPrefix = "planning-question:"
 
+// PlanningAnswerMessagePrefix starts the client message ID of an answer the
+// person gave to a planning question. With AuthoredByUser it makes the relayed
+// message theirs in the chat; the ID is what every queue keeps.
+const PlanningAnswerMessagePrefix = "planning-answer-"
+
 // ErrPlanningSignIn means the person's Codex sign-in cannot reach a planning
 // chat. PlanningSignInMessage is what they are told.
 var ErrPlanningSignIn = errors.New("planning chat cannot use the Codex sign-in")

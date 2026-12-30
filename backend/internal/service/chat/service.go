@@ -3362,10 +3362,16 @@ func (s *Service) relayChatTurn(
 	text, clientMessageID string,
 	options ports.MessageDeliveryOptions,
 ) (string, error) {
+	// Words the person wrote are still AO's delivery, except their answer to a
+	// planning question, which the chat shows as their message.
+	origin := domain.MessageOriginAutomation
+	if options.AuthoredByUser && strings.HasPrefix(clientMessageID, ports.PlanningAnswerMessagePrefix) {
+		origin = domain.MessageOriginHuman
+	}
 	msg := s.resolveSteerSender(ctx, ports.ChatUserMessage{
 		Text: text, ClientMessageID: clientMessageID,
 		SenderSessionID: options.SenderSessionID, InteractionAt: options.InteractionAt,
-		Origin: domain.MessageOriginAutomation, AuthoredByUser: options.AuthoredByUser,
+		Origin: origin, AuthoredByUser: options.AuthoredByUser,
 	})
 	// A relay never wakes a sleeping session inline: it queues and wakes in the
 	// background, as a user's send does. Waking here would hold the caller

@@ -10,6 +10,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 )
 
@@ -182,7 +183,7 @@ func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bo
 		}
 		quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
 		// The message ID makes the chat keep one copy however often this runs.
-		if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID, start); err != nil {
+		if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, ports.PlanningAnswerMessagePrefix+question.ID, start); err != nil {
 			return fmt.Errorf("send to chat %s: %w", chat.ID, err)
 		}
 		if err := s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now()); err != nil {
