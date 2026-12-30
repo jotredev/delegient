@@ -65,18 +65,12 @@ func (m *Manager) ownWorktrees(ctx context.Context, rec domain.SessionRecord) ([
 			dirs = append(dirs, info.Path)
 		}
 	}
-	family := func(s domain.SessionRecord) domain.SessionID {
-		if s.Kind == domain.KindOrchestrator {
-			return s.ID
-		}
-		return s.OrchestratorSessionID
-	}
 	// A session can run in a repository itself: its history is the person's.
 	project, err := m.loadProject(ctx, rec.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	sessions, err := m.store.ListSessions(ctx, rec.ProjectID)
+	sessions, err := m.cleanupRecords(ctx, rec.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,14 +80,36 @@ func (m *Manager) ownWorktrees(ctx context.Context, rec domain.SessionRecord) ([
 			strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
 			return true
 		}
-		if dir == project.Path {
-			return true
-		}
-		return slices.ContainsFunc(sessions, func(other domain.SessionRecord) bool {
-			return other.ID != rec.ID && other.Metadata.WorkspacePath == dir &&
-				(family(other) == "" || family(other) != family(rec))
-		})
+		return dir == project.Path || usedByAnotherFamily(sessions, rec, dir)
 	}), nil
+}
+
+// usedByAnotherFamily reports a folder that a session outside rec's family also
+// records, live or archived: orchestrators once shared one per project.
+func usedByAnotherFamily(sessions []domain.SessionRecord, rec domain.SessionRecord, dir string) bool {
+	family := func(s domain.SessionRecord) domain.SessionID {
+		if s.Kind == domain.KindOrchestrator {
+			return s.ID
+		}
+		return s.OrchestratorSessionID
+	}
+	return dir != "" && slices.ContainsFunc(sessions, func(other domain.SessionRecord) bool {
+		return other.ID != rec.ID && other.Metadata.WorkspacePath != "" &&
+			normalizeWorkspacePath(other.Metadata.WorkspacePath) == normalizeWorkspacePath(dir) &&
+			(family(other) == "" || family(other) != family(rec))
+	})
+}
+
+// sharedWorktree is usedByAnotherFamily for the session's own folder, read
+// under the project's workspace gate as cleanup does.
+func (m *Manager) sharedWorktree(ctx context.Context, rec domain.SessionRecord) (bool, error) {
+	release := m.acquireWorkspaceGate(rec.ProjectID)
+	defer release()
+	sessions, err := m.cleanupRecords(ctx, rec.ProjectID)
+	if err != nil {
+		return false, err
+	}
+	return usedByAnotherFamily(sessions, rec, rec.Metadata.WorkspacePath), nil
 }
 
 // claudeConfigDirs are every folder Claude Code may have run with: the

@@ -142,10 +142,20 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	if _, err := m.sessionHistories(ctx, rec, true); err != nil {
 		return fmt.Errorf("release %s: %w", id, err)
 	}
-	if force && rec.Metadata.WorkspacePath != "" && !m.workspaceCleanupSettled(ctx, rec) {
-		if err := m.forceReleaseWorkspace(ctx, rec); err != nil {
-			return fmt.Errorf("release %s: %w", id, err)
+	shared, err := m.sharedWorktree(ctx, rec)
+	switch {
+	case err != nil:
+	case shared:
+		// The folder stays with whoever else records it, and this session lets
+		// go of it, so its delete neither removes it nor waits for it.
+		if err = m.store.DeleteSessionWorktrees(ctx, rec.ID); err == nil {
+			err = m.recordWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable, "", false)
 		}
+	case force && rec.Metadata.WorkspacePath != "" && !m.workspaceCleanupSettled(ctx, rec):
+		err = m.forceReleaseWorkspace(ctx, rec)
+	}
+	if err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
 	}
 	return m.removeSessionFiles(id)
 }
@@ -166,6 +176,8 @@ func (m *Manager) forceReleaseWorkspace(ctx context.Context, rec domain.SessionR
 		return err
 	}
 	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Metadata.WorkspacePath)
+	gate := m.acquireWorkspaceGate(rec.ProjectID)
+	defer gate()
 	// Child repositories are nested below the root one, so go backwards.
 	for i := len(infos) - 1; i >= 0; i-- {
 		if err := m.workspace.ForceDestroy(ctx, infos[i]); err != nil {
