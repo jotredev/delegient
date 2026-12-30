@@ -20,6 +20,8 @@ import (
 
 const issueBranchName = "feat/1-thing"
 
+var workerStarted = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
 // cleanupWorld is a temporary repository with a merged final PR: the worker
 // mer-2 built one part in its own folder, and the orchestrator mer-1 owns the
 // final PR. Its methods stand in for the store, GitHub and the session manager.
@@ -40,7 +42,8 @@ type cleanupWorld struct {
 	githubErr error
 	killed    []domain.SessionID
 	notices   []string
-	onList    func() // what happens right after the pass read the sessions
+	onList    func()                        // what happens right after the pass read the sessions
+	reported  map[domain.SessionID][]string // pull requests a session reported creating
 }
 
 func (w *cleanupWorld) git(dir string, args ...string) string {
@@ -97,7 +100,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 
 	w.sessions = []domain.SessionRecord{
 		{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, Metadata: domain.SessionMetadata{Branch: "orchestrator/mer-1/root"}},
-		{ID: "mer-2", ProjectID: "mer", Kind: domain.KindWorker, TerminateOnPRMerge: true, AutoInjectCI: true, AutoInjectReview: true,
+		{ID: "mer-2", ProjectID: "mer", Kind: domain.KindWorker, CreatedAt: workerStarted, TerminateOnPRMerge: true, AutoInjectCI: true, AutoInjectReview: true,
 			Activity: domain.Activity{State: domain.ActivityIdle},
 			Metadata: domain.SessionMetadata{Branch: "fix/second", WorkspacePath: w.worktree}},
 	}
@@ -111,7 +114,26 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 
 func (w *cleanupWorld) pr(number int, source, target string) domain.PullRequest {
 	return domain.PullRequest{URL: "https://github.com/o/r/pull/" + source, Number: number, Merged: true,
-		Provider: "github", Host: "github.com", Repo: "o/r", SourceBranch: source, TargetBranch: target}
+		Provider: "github", Host: "github.com", Repo: "o/r", SourceBranch: source, TargetBranch: target,
+		CreatedAtProvider: workerStarted.Add(time.Hour)}
+}
+
+// direct turns the world into a lone worker whose pull requests go straight
+// into the default branch.
+func (w *cleanupWorld) direct(sources ...string) {
+	w.plans, w.prs["mer-1"], w.prs["mer-2"] = nil, nil, nil
+	w.remote = map[string]string{}
+	for i, source := range sources {
+		w.prs["mer-2"] = append(w.prs["mer-2"], w.pr(11+i, source, "main"))
+		w.remote[source] = ""
+	}
+}
+
+func (w *cleanupWorld) reportCreated() {
+	w.reported = map[domain.SessionID][]string{}
+	for _, pr := range w.prs["mer-2"] {
+		w.reported["mer-2"] = append(w.reported["mer-2"], pr.URL)
+	}
 }
 
 func (w *cleanupWorld) cleaner() *prsvc.BranchCleanup {
@@ -136,6 +158,9 @@ func (w *cleanupWorld) ListAllSessions(context.Context) ([]domain.SessionRecord,
 }
 func (w *cleanupWorld) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
 	return *w.session(id), true, nil
+}
+func (w *cleanupWorld) ListReportedPRURLs(_ context.Context, id domain.SessionID) ([]string, error) {
+	return w.reported[id], nil
 }
 func (w *cleanupWorld) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
 	return w.prs[id], nil
@@ -242,9 +267,10 @@ func TestBranchCleanup_MergedFinalPRDeletesIssueAndWorkerBranchesAndFolder(t *te
 
 func TestBranchCleanup_DirectWorkerPR(t *testing.T) {
 	w := newCleanupWorld(t)
-	w.plans, w.prs["mer-1"] = nil, nil
-	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main")}
-	w.remote = map[string]string{"fix/part": ""}
+	w.direct("fix/part")
+	w.reportCreated()
+	// Switching the automatic fixes off says nothing about who made the branch.
+	w.session("mer-2").AutoInjectCI, w.session("mer-2").AutoInjectReview = false, false
 	w.run()
 
 	// The issue branch is not this worker's.
@@ -258,11 +284,6 @@ func TestBranchCleanup_DeletesNothingWithoutAMergeIntoTheDefaultBranch(t *testin
 			w.prs["mer-1"][0].Merged, w.prs["mer-1"][0].Closed = false, true
 		},
 		"GitLab": func(w *cleanupWorld) { w.prs["mer-1"][0].Provider = "gitlab" },
-		"review claim": func(w *cleanupWorld) {
-			w.plans, w.prs["mer-1"] = nil, nil
-			w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main")}
-			w.session("mer-2").AutoInjectCI, w.session("mer-2").AutoInjectReview = false, false
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newCleanupWorld(t)
@@ -373,9 +394,8 @@ func TestBranchCleanup_ComparesEachBranchWithThePRThatMergedIt(t *testing.T) {
 	w.git(w.repo, "commit", "--allow-empty", "-m", "other")
 	w.heads = map[int]string{12: w.git(w.repo, "rev-parse", "HEAD")}
 	w.git(w.repo, "switch", "main")
-	w.plans, w.prs["mer-1"] = nil, nil
-	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main"), w.pr(12, "fix/other", "main")}
-	w.remote = map[string]string{"fix/part": "", "fix/other": ""}
+	w.direct("fix/part", "fix/other")
+	w.reportCreated()
 	w.run()
 
 	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", issueBranchName}, []string{})
@@ -391,6 +411,36 @@ func TestBranchCleanup_DoesNotCloseAWorkerThatStartedWorking(t *testing.T) {
 
 	if len(w.killed) != 0 || !slices.Contains(w.localBranches(), "fix/part") {
 		t.Errorf("closed = %v, branches = %v", w.killed, w.localBranches())
+	}
+}
+
+// A claimed pull request leaves the automatic fixes on and no trace that the
+// worker made the branch.
+func TestBranchCleanup_KeepsADirectPRTheWorkerDidNotCreate(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.direct("fix/part")
+	w.run()
+	w.run()
+
+	w.wantBranches(everyLocal, []string{"fix/part"})
+	if len(w.killed) != 0 {
+		t.Errorf("closed = %v", w.killed)
+	}
+	if len(w.notices) != 1 || !strings.Contains(w.notices[0], "fix/part: nothing shows") {
+		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+func TestBranchCleanup_KeepsAPartWhosePRIsOlderThanTheWorker(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.prs["mer-2"][0].CreatedAtProvider = workerStarted.Add(-time.Hour)
+	w.run()
+
+	if !slices.Contains(w.localBranches(), "fix/part") || w.remote["fix/part"] != "" || len(w.remote) != 1 {
+		t.Errorf("local = %v, GitHub = %v", w.localBranches(), w.remote)
+	}
+	if len(w.notices) != 1 || !strings.Contains(w.notices[0], "fix/part: nothing shows") {
+		t.Errorf("notices = %q", w.notices)
 	}
 }
 

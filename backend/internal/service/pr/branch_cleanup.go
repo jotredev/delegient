@@ -20,6 +20,7 @@ type BranchCleanupStore interface {
 	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
 	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
+	ListReportedPRURLs(ctx context.Context, id domain.SessionID) ([]string, error)
 	GetBranchCleanup(ctx context.Context, prURL string) (done, notified bool, err error)
 	SaveBranchCleanup(ctx context.Context, prURL string, done, notified bool, at time.Time) error
 }
@@ -70,6 +71,7 @@ type cleanupJob struct {
 	pr            domain.PullRequest
 	defaultBranch string
 	issueBranch   string // "" for a direct PR
+	direct        bool
 	workers       []domain.SessionRecord
 	orchestrator  domain.SessionID // the one to tell, "" when none is live
 }
@@ -193,11 +195,11 @@ func (s cleanupState) job(owner domain.SessionID, pr domain.PullRequest) (cleanu
 		return job, true
 	}
 	rec := s.sessions[owner]
-	// A plan worker waits for the final PR. A session with both automatic
-	// fixes off claimed the PR to review it, so the branch is not its own.
-	if rec.Kind != domain.KindWorker || inPlan || !rec.AutoInjectCI && !rec.AutoInjectReview {
+	// A plan worker waits for the final PR.
+	if rec.Kind != domain.KindWorker || inPlan {
 		return job, false
 	}
+	job.direct = true
 	job.workers = []domain.SessionRecord{rec}
 	job.orchestrator = s.liveOrchestrator(rec.OrchestratorSessionID)
 	return job, true
@@ -252,8 +254,20 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 	if job.issueBranch != "" {
 		owned[job.issueBranch] = true
 	}
+	unproven := map[string]domain.SessionID{}
 	for _, worker := range job.workers {
-		branches := state.workerBranches(worker, job.pr.Repo, local)
+		reported, err := c.Store.ListReportedPRURLs(ctx, worker.ID)
+		if err != nil {
+			return false, notified, err
+		}
+		branches, others := state.workerBranches(worker, job, local, reported)
+		for _, branch := range others {
+			unproven[branch] = worker.ID
+		}
+		// A worker that only looked at the merged pull request is left alone.
+		if job.direct && !slices.Contains(branches, job.pr.SourceBranch) {
+			continue
+		}
 		reason, err := c.closeWorker(ctx, state, worker, merged.HeadSHA)
 		if err != nil {
 			return false, notified, err
@@ -287,6 +301,11 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		}
 	}
 	protected := state.protectedBranches(job)
+	for _, branch := range slices.Sorted(maps.Keys(unproven)) {
+		if !owned[branch] && !held[branch] && !protected[branch] {
+			kept = append(kept, fmt.Sprintf("%s: nothing shows that session %s created it", branch, unproven[branch]))
+		}
+	}
 
 	for _, branch := range slices.Sorted(maps.Keys(owned)) {
 		if held[branch] || protected[branch] {
@@ -420,22 +439,34 @@ func stayReason(worker domain.SessionRecord, prs []domain.PullRequest) string {
 	return ""
 }
 
-// workerBranches are the branches that are provably the worker's: the sources
-// of its pull requests and those named after it. The branch recorded for a
-// session is whatever its folder has checked out, which can be anyone's.
-func (s cleanupState) workerBranches(worker domain.SessionRecord, repo string, local map[string]string) []string {
-	var branches []string
-	for _, pr := range s.prs[worker.ID] {
-		if pr.Repo == repo && !pr.HeadFromFork && pr.SourceBranch != "" {
-			branches = append(branches, pr.SourceBranch)
-		}
-	}
+// workerBranches splits the branches of a worker into the ones something shows
+// it created and the sources of its other pull requests. A claim associates
+// anyone's pull request with a session, and the branch recorded for a session
+// is whatever its folder has checked out, so neither proves anything. A branch
+// is the worker's when it is named after the session, the session reported
+// creating its pull request, or it is a part of the plan: a pull request into
+// the issue branch, opened after the worker existed.
+func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob, local map[string]string, reported []string) (own, others []string) {
 	for branch := range local {
 		if namedAfter(branch, worker.ID) {
-			branches = append(branches, branch)
+			own = append(own, branch)
 		}
 	}
-	return branches
+	born := worker.CreatedAt.Truncate(time.Second)
+	for _, pr := range s.prs[worker.ID] {
+		if pr.Repo != job.pr.Repo || pr.HeadFromFork || pr.SourceBranch == "" {
+			continue
+		}
+		part := job.issueBranch != "" && pr.TargetBranch == job.issueBranch &&
+			!pr.CreatedAtProvider.IsZero() && !pr.CreatedAtProvider.Before(born)
+		if part || namedAfter(pr.SourceBranch, worker.ID) || slices.Contains(reported, pr.URL) ||
+			pr.HTMLURL != "" && slices.Contains(reported, pr.HTMLURL) {
+			own = append(own, pr.SourceBranch)
+		} else {
+			others = append(others, pr.SourceBranch)
+		}
+	}
+	return own, others
 }
 
 // namedAfter matches orchestrator/[namespace/]<id>[/...] and the older ao/ form.
