@@ -1,0 +1,354 @@
+package pr_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/workspace/gitworktree"
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
+)
+
+const issueBranchName = "feat/1-thing"
+
+// cleanupWorld is a temporary repository with a merged final PR: the worker
+// mer-2 built one part in its own folder, and the orchestrator mer-1 owns the
+// final PR. Its methods stand in for the store, GitHub and the session manager.
+type cleanupWorld struct {
+	t        *testing.T
+	repo     string
+	worktree string
+	ws       *gitworktree.Workspace
+	head     string
+
+	sessions []domain.SessionRecord
+	prs      map[domain.SessionID][]domain.PullRequest
+	plans    []domain.WorkflowPlan
+	progress map[string][2]bool
+
+	remote    map[string]string // branches on GitHub -> why they cannot be deleted
+	githubErr error
+	killed    []domain.SessionID
+	notices   []string
+}
+
+func (w *cleanupWorld) git(dir string, args ...string) string {
+	w.t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=a@b.c", "-c", "user.name=a", "-c", "commit.gpgsign=false"}, args...)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		w.t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (w *cleanupWorld) localBranches() []string {
+	return strings.Fields(w.git(w.repo, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"))
+}
+
+func newCleanupWorld(t *testing.T) *cleanupWorld {
+	t.Helper()
+	tmp := t.TempDir()
+	w := &cleanupWorld{t: t, repo: filepath.Join(tmp, "repo"), prs: map[domain.SessionID][]domain.PullRequest{}, progress: map[string][2]bool{}}
+	managed := filepath.Join(tmp, "managed")
+	w.worktree = filepath.Join(managed, "mer", "mer-2")
+	if err := os.MkdirAll(w.repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := gitworktree.New(gitworktree.Options{ManagedRoot: managed, RepoResolver: gitworktree.StaticRepoResolver{"mer": w.repo}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.ws = ws
+
+	w.git(w.repo, "init", "-b", "main")
+	w.git(w.repo, "commit", "--allow-empty", "-m", "seed")
+	w.git(w.repo, "branch", issueBranchName)
+	// The worker pushed one branch, and kept a second local one that only
+	// follows the issue branch.
+	w.git(w.repo, "worktree", "add", "-b", "fix/part", w.worktree, issueBranchName)
+	w.git(w.worktree, "commit", "--allow-empty", "-m", "part")
+	w.git(w.repo, "branch", "fix/second", "fix/part")
+	w.git(w.repo, "remote", "add", "origin", w.repo)
+	w.git(w.repo, "config", "branch.fix/second.remote", "origin")
+	w.git(w.repo, "config", "branch.fix/second.merge", "refs/heads/"+issueBranchName)
+	w.git(w.repo, "branch", "orchestrator/mer-2/root", "main")
+	w.git(w.repo, "branch", "-f", issueBranchName, "fix/part")
+	w.head = w.git(w.repo, "rev-parse", issueBranchName)
+	// Branches that are nobody's to delete.
+	w.git(w.repo, "branch", "mine", "main")
+	w.git(w.repo, "branch", "orchestrator/mer-1/root", "main")
+
+	w.sessions = []domain.SessionRecord{
+		{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, Metadata: domain.SessionMetadata{Branch: "orchestrator/mer-1/root"}},
+		{ID: "mer-2", ProjectID: "mer", Kind: domain.KindWorker, TerminateOnPRMerge: true, AutoInjectCI: true, AutoInjectReview: true,
+			Activity: domain.Activity{State: domain.ActivityIdle},
+			Metadata: domain.SessionMetadata{Branch: "fix/part", WorkspacePath: w.worktree}},
+	}
+	w.prs["mer-1"] = []domain.PullRequest{w.pr(10, issueBranchName, "main")}
+	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", issueBranchName)}
+	w.plans = []domain.WorkflowPlan{{ProjectID: "mer", OrchestratorSessionID: "mer-1", IssueBranch: issueBranchName,
+		Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: "mer-2"}}}}
+	w.remote = map[string]string{issueBranchName: "", "fix/part": ""}
+	return w
+}
+
+func (w *cleanupWorld) pr(number int, source, target string) domain.PullRequest {
+	return domain.PullRequest{URL: "https://github.com/o/r/pull/" + source, Number: number, Merged: true,
+		Provider: "github", Host: "github.com", Repo: "o/r", SourceBranch: source, TargetBranch: target}
+}
+
+func (w *cleanupWorld) cleaner() *prsvc.BranchCleanup {
+	return &prsvc.BranchCleanup{
+		Store: w, SCM: w, Git: w.ws, Sessions: w, Messenger: w,
+		DefaultBranch: func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil },
+		Logger:        slog.New(slog.DiscardHandler),
+	}
+}
+
+func (w *cleanupWorld) run() { w.cleaner().Run(context.Background()) }
+
+func (w *cleanupWorld) ListProjects(context.Context) ([]domain.ProjectRecord, error) {
+	return []domain.ProjectRecord{{ID: "mer", Path: w.repo}}, nil
+}
+func (w *cleanupWorld) ListAllSessions(context.Context) ([]domain.SessionRecord, error) {
+	return slices.Clone(w.sessions), nil
+}
+func (w *cleanupWorld) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
+	return w.prs[id], nil
+}
+func (w *cleanupWorld) ListWorkflowPlans(context.Context, domain.ProjectID) ([]domain.WorkflowPlan, error) {
+	return w.plans, nil
+}
+func (w *cleanupWorld) GetBranchCleanup(_ context.Context, url string) (bool, bool, error) {
+	return w.progress[url][0], w.progress[url][1], nil
+}
+func (w *cleanupWorld) SaveBranchCleanup(_ context.Context, url string, done, notified bool, _ time.Time) error {
+	w.progress[url] = [2]bool{done, notified}
+	return nil
+}
+
+func (w *cleanupWorld) MergedPR(_ context.Context, ref ports.SCMPRRef) (ports.SCMMergedPR, error) {
+	for _, prs := range w.prs {
+		for _, pr := range prs {
+			if pr.Number == ref.Number {
+				return ports.SCMMergedPR{Merged: pr.Merged, HeadSHA: w.head, BaseBranch: pr.TargetBranch}, w.githubErr
+			}
+		}
+	}
+	return ports.SCMMergedPR{}, errors.New("unknown pull request")
+}
+func (w *cleanupWorld) DeleteMergedBranch(_ context.Context, _ ports.SCMRepo, branch, _ string) (string, error) {
+	if w.githubErr != nil {
+		return "", w.githubErr
+	}
+	kept := w.remote[branch]
+	if kept == "" {
+		delete(w.remote, branch)
+	}
+	return kept, nil
+}
+
+func (w *cleanupWorld) session(id domain.SessionID) *domain.SessionRecord {
+	i := slices.IndexFunc(w.sessions, func(s domain.SessionRecord) bool { return s.ID == id })
+	return &w.sessions[i]
+}
+func (w *cleanupWorld) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
+	w.killed = append(w.killed, id)
+	w.session(id).IsTerminated = true
+	_, err := w.CleanupSession(ctx, id)
+	return true, err
+}
+func (w *cleanupWorld) CleanupSession(ctx context.Context, id domain.SessionID) (string, error) {
+	rec := w.session(id)
+	if _, err := os.Stat(rec.Metadata.WorkspacePath); errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	return "", w.ws.Destroy(ctx, ports.WorkspaceInfo{Path: rec.Metadata.WorkspacePath, ProjectID: rec.ProjectID, SessionID: id})
+}
+func (w *cleanupWorld) Send(_ context.Context, id domain.SessionID, message string) error {
+	w.notices = append(w.notices, string(id)+": "+message)
+	return nil
+}
+
+func (w *cleanupWorld) wantBranches(local []string, remote []string) {
+	w.t.Helper()
+	got := w.localBranches()
+	slices.Sort(got)
+	slices.Sort(local)
+	if !slices.Equal(got, local) {
+		w.t.Errorf("local branches = %v, want %v", got, local)
+	}
+	gotRemote := []string{}
+	for branch := range w.remote {
+		gotRemote = append(gotRemote, branch)
+	}
+	slices.Sort(gotRemote)
+	slices.Sort(remote)
+	if !slices.Equal(gotRemote, remote) {
+		w.t.Errorf("GitHub branches = %v, want %v", gotRemote, remote)
+	}
+}
+
+var (
+	everyLocal  = []string{"main", "mine", "orchestrator/mer-1/root", "orchestrator/mer-2/root", "fix/part", "fix/second", issueBranchName}
+	keptLocal   = []string{"main", "mine", "orchestrator/mer-1/root"}
+	everyRemote = []string{"fix/part", issueBranchName}
+)
+
+func TestBranchCleanup_MergedFinalPRDeletesIssueAndWorkerBranchesAndFolder(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.run()
+
+	w.wantBranches(keptLocal, []string{})
+	if _, err := os.Stat(w.worktree); !os.IsNotExist(err) {
+		t.Errorf("worker folder still there: %v", err)
+	}
+	if !slices.Equal(w.killed, []domain.SessionID{"mer-2"}) {
+		t.Errorf("closed = %v, want the finished worker", w.killed)
+	}
+	if len(w.notices) != 0 {
+		t.Errorf("notices = %v", w.notices)
+	}
+}
+
+func TestBranchCleanup_DirectWorkerPR(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.plans, w.prs["mer-1"] = nil, nil
+	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main")}
+	w.remote = map[string]string{"fix/part": ""}
+	w.run()
+
+	// The issue branch is not this worker's; fix/second follows it, not the PR.
+	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "fix/second", issueBranchName}, []string{})
+}
+
+func TestBranchCleanup_DeletesNothingWithoutAMergeIntoTheDefaultBranch(t *testing.T) {
+	for name, change := range map[string]func(w *cleanupWorld){
+		"part merged into the issue branch": func(w *cleanupWorld) { w.prs["mer-1"] = nil },
+		"final PR closed without merging": func(w *cleanupWorld) {
+			w.prs["mer-1"][0].Merged, w.prs["mer-1"][0].Closed = false, true
+		},
+		"GitLab": func(w *cleanupWorld) { w.prs["mer-1"][0].Provider = "gitlab" },
+		"review claim": func(w *cleanupWorld) {
+			w.plans, w.prs["mer-1"] = nil, nil
+			w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main")}
+			w.session("mer-2").AutoInjectCI, w.session("mer-2").AutoInjectReview = false, false
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newCleanupWorld(t)
+			change(w)
+			w.run()
+			w.wantBranches(everyLocal, everyRemote)
+			if len(w.killed) != 0 || len(w.notices) != 0 {
+				t.Errorf("closed = %v, notices = %v", w.killed, w.notices)
+			}
+		})
+	}
+}
+
+// Each block leaves the worker's folder and branches, still cleans the issue
+// branch, and tells the orchestrator once.
+func TestBranchCleanup_LeavesAWorkerThatIsNotDone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(w *cleanupWorld)
+		reason string
+	}{
+		"unsaved changes": {func(w *cleanupWorld) {
+			if err := os.WriteFile(filepath.Join(w.worktree, "draft.txt"), []byte("x"), 0o644); err != nil {
+				w.t.Fatal(err)
+			}
+		}, "unsaved changes"},
+		"still working": {func(w *cleanupWorld) { w.session("mer-2").Activity.State = domain.ActivityActive }, "still working"},
+		"open PR": {func(w *cleanupWorld) {
+			open := w.pr(12, "fix/next", issueBranchName)
+			open.Merged = false
+			w.prs["mer-2"] = append(w.prs["mer-2"], open)
+		}, "open pull request"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newCleanupWorld(t)
+			tc.change(w)
+			w.run()
+			w.run()
+
+			w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "orchestrator/mer-2/root", "fix/part", "fix/second"}, []string{"fix/part"})
+			if _, err := os.Stat(w.worktree); err != nil || len(w.killed) != 0 {
+				t.Errorf("worker touched: folder err = %v, closed = %v", err, w.killed)
+			}
+			if len(w.notices) != 1 || !strings.HasPrefix(w.notices[0], "mer-1: ") || !strings.Contains(w.notices[0], tc.reason) {
+				t.Errorf("notices = %q", w.notices)
+			}
+		})
+	}
+}
+
+func TestBranchCleanup_CleansAWorkerOnceItStopsWorking(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.session("mer-2").Activity.State = domain.ActivityActive
+	w.run()
+	w.session("mer-2").Activity.State = domain.ActivityIdle
+	w.run()
+
+	w.wantBranches(keptLocal, []string{})
+	if len(w.notices) != 1 {
+		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+func TestBranchCleanup_KeptBranchesAreReportedInOneNotice(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.worktree, "commit", "--allow-empty", "-m", "never merged")
+	w.remote[issueBranchName] = "an open pull request uses it"
+	w.run()
+	w.run()
+
+	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "fix/part", issueBranchName}, []string{"fix/part", issueBranchName})
+	if len(w.notices) != 1 {
+		t.Fatalf("notices = %q", w.notices)
+	}
+	for _, want := range []string{"fix/part: the local branch has commits", issueBranchName + ": an open pull request uses it"} {
+		if !strings.Contains(w.notices[0], want) {
+			t.Errorf("notice lacks %q: %s", want, w.notices[0])
+		}
+	}
+}
+
+// A worker folder can have anyone's branch checked out.
+func TestBranchCleanup_KeepsABranchTheWorkerOnlyCheckedOut(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.session("mer-2").Metadata.Branch = "mine"
+	w.run()
+
+	w.wantBranches(keptLocal, []string{})
+}
+
+// A new daemon keeps only what was stored, here w.progress.
+func TestBranchCleanup_RetriesAfterAGitHubFailure(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.remote[issueBranchName] = "an open pull request uses it"
+	w.githubErr = errors.New("bad gateway")
+	w.run()
+	w.wantBranches(everyLocal, everyRemote)
+	if len(w.notices) != 0 {
+		t.Fatalf("notices during the failure = %q", w.notices)
+	}
+
+	w.githubErr = nil
+	w.run()
+	w.run()
+	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", issueBranchName}, []string{issueBranchName})
+	if len(w.notices) != 1 {
+		t.Errorf("notices = %q", w.notices)
+	}
+}

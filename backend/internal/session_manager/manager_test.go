@@ -5673,6 +5673,19 @@ func TestCleanup_ReclaimsTerminalWorkspaces(t *testing.T) {
 // orchestrator's) are reused across respawn, so a terminated predecessor and
 // a live successor can share one path — reclaiming it deletes the live
 // session's cwd out from under it.
+func TestCleanupSession_ReclaimsOnlyATerminatedSession(t *testing.T) {
+	m, st, _, ws := newManager()
+	seedTerminal(st, "mer-1", domain.SessionMetadata{WorkspacePath: "/ws/mer-1"})
+	st.sessions["mer-2"] = mkLive("mer-2")
+
+	if reason, err := m.CleanupSession(ctx, "mer-2"); err != nil || reason == "" || ws.destroyed != 0 {
+		t.Fatalf("live: reason = %q, err = %v, destroyed = %d", reason, err, ws.destroyed)
+	}
+	if reason, err := m.CleanupSession(ctx, "mer-1"); err != nil || reason != "" || ws.destroyed != 1 {
+		t.Fatalf("terminated: reason = %q, err = %v, destroyed = %d", reason, err, ws.destroyed)
+	}
+}
+
 func TestCleanup_SkipsWorkspaceStillReferencedByLiveSession(t *testing.T) {
 	m, st, rt, ws := newManager()
 	// Terminated predecessor and live successor share one persistent worktree.

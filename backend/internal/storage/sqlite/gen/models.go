@@ -239,6 +239,13 @@ type AwakeState struct {
 	Document string
 }
 
+type BranchCleanup struct {
+	PRURL     string
+	Done      bool
+	Notified  bool
+	UpdatedAt time.Time
+}
+
 type ChangeLog struct {
 	Seq       int64
 	ProjectID *domain.ProjectID

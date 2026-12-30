@@ -1,0 +1,389 @@
+package pr
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+)
+
+// BranchCleanupStore is what the branch cleanup reads and remembers.
+type BranchCleanupStore interface {
+	ListProjects(ctx context.Context) ([]domain.ProjectRecord, error)
+	ListAllSessions(ctx context.Context) ([]domain.SessionRecord, error)
+	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
+	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
+	GetBranchCleanup(ctx context.Context, prURL string) (done, notified bool, err error)
+	SaveBranchCleanup(ctx context.Context, prURL string, done, notified bool, at time.Time) error
+}
+
+// BranchCleanupSessions closes finished workers and reclaims their folders.
+type BranchCleanupSessions interface {
+	Kill(ctx context.Context, id domain.SessionID) (bool, error)
+	CleanupSession(ctx context.Context, id domain.SessionID) (string, error)
+}
+
+// BranchCleanup deletes, once a pull request reached the default branch, the
+// branches of that work: the issue branch and its plan's workers for a final
+// PR, or the one worker's branches for a direct PR. Anything it cannot prove
+// merged and unused stays.
+type BranchCleanup struct {
+	Store         BranchCleanupStore
+	SCM           ports.SCMBranchCleaner
+	Git           ports.MergedBranchWorkspace
+	Sessions      BranchCleanupSessions
+	Messenger     ports.AgentMessenger
+	DefaultBranch func(context.Context, domain.ProjectRecord) (string, error)
+	Logger        *slog.Logger
+}
+
+// Start runs the cleanup every interval until ctx ends. Each pass reads what is
+// left to do from the store, so a failure or a restart only delays it.
+func (c *BranchCleanup) Start(ctx context.Context, interval time.Duration) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				c.Run(ctx)
+			}
+		}
+	}()
+	return done
+}
+
+// cleanupJob is one merged pull request and the work it made redundant.
+type cleanupJob struct {
+	project       domain.ProjectRecord
+	pr            domain.PullRequest
+	defaultBranch string
+	issueBranch   string // "" for a direct PR
+	workers       []domain.SessionRecord
+	orchestrator  domain.SessionID // the one to tell, "" when none is live
+}
+
+// cleanupState is what one project's pass works from.
+type cleanupState struct {
+	project  domain.ProjectRecord
+	sessions map[domain.SessionID]domain.SessionRecord
+	prs      map[domain.SessionID][]domain.PullRequest
+	plans    []domain.WorkflowPlan
+}
+
+// Run makes one pass over every merged pull request still to be cleaned up.
+func (c *BranchCleanup) Run(ctx context.Context) {
+	if err := c.run(ctx); err != nil && ctx.Err() == nil {
+		c.Logger.Warn("branch cleanup: read failed", "err", err)
+	}
+}
+
+func (c *BranchCleanup) run(ctx context.Context) error {
+	projects, err := c.Store.ListProjects(ctx)
+	if err != nil {
+		return err
+	}
+	sessions, err := c.Store.ListAllSessions(ctx)
+	if err != nil {
+		return err
+	}
+	for _, project := range projects {
+		// A workspace project spreads one branch name over several
+		// repositories, which this cleanup does not handle.
+		if !project.ArchivedAt.IsZero() || project.Kind.WithDefault() != domain.ProjectKindSingleRepo {
+			continue
+		}
+		state := cleanupState{project: project, sessions: map[domain.SessionID]domain.SessionRecord{}, prs: map[domain.SessionID][]domain.PullRequest{}}
+		for _, s := range sessions {
+			if s.ProjectID != domain.ProjectID(project.ID) {
+				continue
+			}
+			state.sessions[s.ID] = s
+			if state.prs[s.ID], err = c.Store.ListPRsBySession(ctx, s.ID); err != nil {
+				return err
+			}
+		}
+		if state.plans, err = c.Store.ListWorkflowPlans(ctx, domain.ProjectID(project.ID)); err != nil {
+			return err
+		}
+		if err := c.runProject(ctx, state); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *BranchCleanup) runProject(ctx context.Context, state cleanupState) error {
+	defaultBranch := ""
+	for _, id := range slices.Sorted(maps.Keys(state.prs)) {
+		for _, pr := range state.prs[id] {
+			if !pr.Merged || pr.Provider != "github" || pr.HeadFromFork {
+				continue
+			}
+			done, notified, err := c.Store.GetBranchCleanup(ctx, pr.URL)
+			if err != nil {
+				return err
+			}
+			if done {
+				continue
+			}
+			if defaultBranch == "" {
+				if defaultBranch, err = c.DefaultBranch(ctx, state.project); err != nil || defaultBranch == "" {
+					c.Logger.Warn("branch cleanup: default branch unknown", "project", state.project.ID, "err", err)
+					return nil
+				}
+			}
+			if pr.TargetBranch != defaultBranch {
+				continue
+			}
+			job, ok := state.job(id, pr)
+			if !ok {
+				continue
+			}
+			job.defaultBranch = defaultBranch
+			done, notified, err = c.clean(ctx, state, job, notified)
+			if err != nil {
+				c.Logger.Warn("branch cleanup: will retry", "pr", pr.URL, "err", err)
+			}
+			// A notice already sent is remembered even when the pass failed.
+			if err := c.Store.SaveBranchCleanup(ctx, pr.URL, done, notified, time.Now()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// job says what a merged pull request made redundant. ok is false when it is
+// neither a plan's final PR nor the direct PR of a lone worker.
+func (s cleanupState) job(owner domain.SessionID, pr domain.PullRequest) (cleanupJob, bool) {
+	job := cleanupJob{project: s.project, pr: pr}
+	isFinal, inPlan := false, false
+	for _, plan := range s.plans {
+		final := plan.FinalPRURL != "" && (plan.FinalPRURL == pr.URL || plan.FinalPRURL == pr.HTMLURL) ||
+			plan.FinalPRURL == "" && plan.IssueBranch != "" && plan.IssueBranch == pr.SourceBranch
+		for _, node := range plan.Nodes {
+			worker, ok := s.sessions[node.WorkerSessionID]
+			if !ok {
+				continue
+			}
+			inPlan = inPlan || worker.ID == owner
+			if final && worker.Kind == domain.KindWorker && !slices.ContainsFunc(job.workers, func(w domain.SessionRecord) bool { return w.ID == worker.ID }) {
+				job.workers = append(job.workers, worker)
+			}
+		}
+		if final && !isFinal {
+			isFinal = true
+			job.issueBranch = plan.IssueBranch
+			job.orchestrator = s.liveOrchestrator(plan.OrchestratorSessionID)
+		}
+	}
+	if isFinal {
+		return job, true
+	}
+	rec := s.sessions[owner]
+	// A plan worker waits for the final PR. A session with both automatic
+	// fixes off claimed the PR to review it, so the branch is not its own.
+	if rec.Kind != domain.KindWorker || inPlan || !rec.AutoInjectCI && !rec.AutoInjectReview {
+		return job, false
+	}
+	job.workers = []domain.SessionRecord{rec}
+	job.orchestrator = s.liveOrchestrator(rec.OrchestratorSessionID)
+	return job, true
+}
+
+// liveOrchestrator is preferred when it is still open, else the newest open
+// orchestrator of the project.
+func (s cleanupState) liveOrchestrator(preferred domain.SessionID) domain.SessionID {
+	if rec, ok := s.sessions[preferred]; ok && !rec.IsTerminated {
+		return preferred
+	}
+	var newest domain.SessionRecord
+	for _, rec := range s.sessions {
+		if rec.Kind == domain.KindOrchestrator && !rec.IsTerminated && (newest.ID == "" || rec.CreatedAt.After(newest.CreatedAt)) {
+			newest = rec
+		}
+	}
+	return newest.ID
+}
+
+// clean runs one job. It returns whether nothing is left to do and whether the
+// orchestrator has been told; an error means something could not be checked.
+func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job cleanupJob, notified bool) (bool, bool, error) {
+	owner, name, ok := strings.Cut(job.pr.Repo, "/")
+	if !ok {
+		return false, notified, fmt.Errorf("repository %q has no owner", job.pr.Repo)
+	}
+	repo := ports.SCMRepo{Provider: job.pr.Provider, Host: job.pr.Host, Owner: owner, Name: name, Repo: job.pr.Repo}
+	merged, err := c.SCM.MergedPR(ctx, ports.SCMPRRef{Repo: repo, Number: job.pr.Number, URL: job.pr.URL})
+	if err != nil {
+		return false, notified, err
+	}
+	if !merged.Merged || merged.BaseBranch != job.defaultBranch {
+		return false, notified, fmt.Errorf("the provider does not report it merged into %s", job.defaultBranch)
+	}
+	path := job.project.Path
+	if err := c.Git.FetchMergedHead(ctx, path, job.pr.Number, merged.HeadSHA); err != nil {
+		return false, notified, err
+	}
+	local, err := c.Git.LocalBranches(ctx, path)
+	if err != nil {
+		return false, notified, err
+	}
+
+	var waiting, kept []string
+	owned, held := map[string]bool{}, map[string]bool{}
+	if job.issueBranch != "" {
+		owned[job.issueBranch] = true
+	}
+	for _, worker := range job.workers {
+		branches := state.workerBranches(worker, job.pr.Repo, local)
+		reason, err := c.closeWorker(ctx, state, worker, merged.HeadSHA)
+		if err != nil {
+			return false, notified, err
+		}
+		into := owned
+		if reason != "" {
+			waiting = append(waiting, fmt.Sprintf("session %s: %s", worker.ID, reason))
+			into = held
+		}
+		for _, branch := range branches {
+			into[branch] = true
+		}
+		// Its folder's branch is only held back, never deleted on that alone.
+		if reason != "" {
+			held[worker.Metadata.Branch] = true
+		}
+	}
+	// A local branch that follows one of these is a copy of the same work.
+	// While a worker waits, a copy of the issue branch may be that worker's.
+	for branch, upstream := range local {
+		if owned[upstream] && !held[branch] && (upstream != job.issueBranch || len(waiting) == 0) {
+			owned[branch] = true
+		}
+	}
+	protected := state.protectedBranches(job)
+
+	for _, branch := range slices.Sorted(maps.Keys(owned)) {
+		if held[branch] || protected[branch] {
+			continue
+		}
+		reason, err := c.deleteBranch(ctx, repo, path, branch, merged.HeadSHA, local)
+		if err != nil {
+			return false, notified, err
+		}
+		if reason != "" {
+			kept = append(kept, branch+": "+reason)
+		}
+	}
+
+	notes := slices.Concat(waiting, kept)
+	if len(notes) > 0 && !notified && job.orchestrator != "" {
+		if err := c.Messenger.Send(ctx, job.orchestrator, fmt.Sprintf(
+			"Delegient cleaned up branches after %s was merged, and left these alone:\n- %s\nTell the person. Do not delete them yourself.",
+			job.pr.URL, strings.Join(notes, "\n- "))); err != nil {
+			return false, false, err
+		}
+		notified = true
+	}
+	return len(waiting) == 0 && (len(notes) == 0 || notified), notified, nil
+}
+
+// deleteBranch removes one branch from the provider and the repository. A
+// branch that must stay on either side stays on both.
+func (c *BranchCleanup) deleteBranch(ctx context.Context, repo ports.SCMRepo, path, branch, head string, local map[string]string) (string, error) {
+	_, isLocal := local[branch]
+	if isLocal {
+		if kept, err := c.Git.CheckMergedBranch(ctx, path, branch, head); err != nil || kept != "" {
+			return kept, err
+		}
+	}
+	if kept, err := c.SCM.DeleteMergedBranch(ctx, repo, branch, head); err != nil || kept != "" || !isLocal {
+		return kept, err
+	}
+	return c.Git.DeleteMergedBranch(ctx, path, branch, head)
+}
+
+// closeWorker closes a finished worker and removes its folder. It returns why
+// the worker must be left as it is.
+func (c *BranchCleanup) closeWorker(ctx context.Context, state cleanupState, worker domain.SessionRecord, head string) (string, error) {
+	if !worker.IsTerminated {
+		switch {
+		case worker.Activity.State != domain.ActivityIdle && worker.Activity.State != domain.ActivityExited,
+			worker.WaitingOnBackgroundTask(time.Now()):
+			return "it is still working or waiting for an answer", nil
+		case slices.ContainsFunc(state.prs[worker.ID], func(pr domain.PullRequest) bool { return !pr.Merged && !pr.Closed }):
+			return "it still has an open pull request", nil
+		case !worker.TerminateOnPRMerge:
+			return "it is set to stay open after a merge", nil
+		}
+	}
+	if path := worker.Metadata.WorkspacePath; path != "" {
+		if reason, err := c.Git.UnsavedWork(ctx, path, head); err != nil || reason != "" {
+			return reason, err
+		}
+	}
+	if !worker.IsTerminated {
+		if _, err := c.Sessions.Kill(ctx, worker.ID); err != nil {
+			return "", err
+		}
+	}
+	return c.Sessions.CleanupSession(ctx, worker.ID)
+}
+
+// workerBranches are the branches that are provably the worker's: the sources
+// of its pull requests and those named after it. The branch recorded for a
+// session is whatever its folder has checked out, which can be anyone's.
+func (s cleanupState) workerBranches(worker domain.SessionRecord, repo string, local map[string]string) []string {
+	var branches []string
+	for _, pr := range s.prs[worker.ID] {
+		if pr.Repo == repo && !pr.HeadFromFork && pr.SourceBranch != "" {
+			branches = append(branches, pr.SourceBranch)
+		}
+	}
+	for branch := range local {
+		if namedAfter(branch, worker.ID) {
+			branches = append(branches, branch)
+		}
+	}
+	return branches
+}
+
+// namedAfter matches orchestrator/[namespace/]<id>[/...] and the older ao/ form.
+func namedAfter(branch string, id domain.SessionID) bool {
+	parts := strings.Split(branch, "/")
+	if len(parts) < 2 || parts[0] != domain.SessionBranchPrefix && parts[0] != domain.LegacySessionBranchPrefix {
+		return false
+	}
+	return parts[1] == string(id) || len(parts) > 2 && parts[2] == string(id)
+}
+
+// protectedBranches are never deleted: the default branch, the orchestrators'
+// own, and any another open session is on.
+func (s cleanupState) protectedBranches(job cleanupJob) map[string]bool {
+	protected := map[string]bool{job.defaultBranch: true}
+	for _, rec := range s.sessions {
+		branch := rec.Metadata.Branch
+		switch {
+		case rec.Kind == domain.KindOrchestrator:
+			// An orchestrator may have the issue branch checked out; only
+			// the branch generated for it is its own.
+			if branch != job.issueBranch {
+				protected[branch] = true
+			}
+		case !rec.IsTerminated && !slices.ContainsFunc(job.workers, func(w domain.SessionRecord) bool { return w.ID == rec.ID }):
+			protected[branch] = true
+		}
+	}
+	return protected
+}

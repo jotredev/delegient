@@ -6798,30 +6798,15 @@ func (m *Manager) Cleanup(ctx context.Context, project domain.ProjectID) (Cleanu
 		if !rec.IsTerminated || settled[rec.ID] {
 			continue
 		}
-		ws := workspaceInfo(rec)
-		if ws.Path == "" {
-			m.cleanupAgentWorkspace(ctx, rec, "")
-			m.cleanupSystemPromptDir(rec.ID)
-			m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+		if workspaceInfo(rec).Path == "" {
+			m.cleanupTerminated(ctx, rec)
 			continue
 		}
-		// Runtime teardown is keyed on the terminated session's own handle, not
-		// the workspace path, so it runs even when the workspace is shared with a
-		// live successor — otherwise a skipped session would leak its runtime
-		// (the lingering keep-alive shell) until cleanup reruns.
-		// Deliberately run before acquiring the workspace gate so that any code
-		// path Destroy invokes synchronously (for example, a test fake or a future
-		// runtime adapter that spawns a successor during teardown) can itself call
-		// Spawn or Restore without deadlocking on the gate.
-		if h := runtimeHandle(rec.Metadata); h.ID != "" {
-			_ = m.destroySessionRuntime(ctx, h) // best effort; usually already gone
-		}
-		reclaim, refusal := m.cleanupWorkspaceUnderGate(ctx, rec, ws)
+		reclaim, refusal := m.cleanupTerminated(ctx, rec)
 		if refusal.refused() {
 			result.Skipped = append(result.Skipped, CleanupSkip{SessionID: rec.ID, Code: refusal.code, Reason: refusal.reason})
 			continue
 		}
-		m.cleanupSystemPromptDir(rec.ID)
 		if reclaim == ports.WorkspaceReclaimAlreadyAbsent {
 			result.AlreadyGone = append(result.AlreadyGone, rec.ID)
 			continue
@@ -6829,6 +6814,54 @@ func (m *Manager) Cleanup(ctx context.Context, project domain.ProjectID) (Cleanu
 		result.Cleaned = append(result.Cleaned, rec.ID)
 	}
 	return result, nil
+}
+
+// CleanupSession reclaims the workspace of one terminated session, the way
+// Cleanup does for a whole project. It returns why the workspace was left
+// alone, or "" when nothing of it remains to reclaim.
+func (m *Manager) CleanupSession(ctx context.Context, id domain.SessionID) (string, error) {
+	rec, ok, err := m.store.GetSession(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("cleanup %s: %w", id, err)
+	}
+	if !ok {
+		return "", nil
+	}
+	if !rec.IsTerminated {
+		return "the session is still open", nil
+	}
+	if m.settledWorkspaceCleanups(ctx, []domain.SessionRecord{rec})[id] {
+		return "", nil
+	}
+	_, refusal := m.cleanupTerminated(ctx, rec)
+	return refusal.reason, nil
+}
+
+// cleanupTerminated releases what a terminated session still holds on disk.
+func (m *Manager) cleanupTerminated(ctx context.Context, rec domain.SessionRecord) (ports.WorkspaceReclaim, cleanupRefusal) {
+	ws := workspaceInfo(rec)
+	if ws.Path == "" {
+		m.cleanupAgentWorkspace(ctx, rec, "")
+		m.cleanupSystemPromptDir(rec.ID)
+		m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+		return "", cleanupRefusal{}
+	}
+	// Runtime teardown is keyed on the terminated session's own handle, not
+	// the workspace path, so it runs even when the workspace is shared with a
+	// live successor — otherwise a skipped session would leak its runtime
+	// (the lingering keep-alive shell) until cleanup reruns.
+	// Deliberately run before acquiring the workspace gate so that any code
+	// path Destroy invokes synchronously (for example, a test fake or a future
+	// runtime adapter that spawns a successor during teardown) can itself call
+	// Spawn or Restore without deadlocking on the gate.
+	if h := runtimeHandle(rec.Metadata); h.ID != "" {
+		_ = m.destroySessionRuntime(ctx, h) // best effort; usually already gone
+	}
+	reclaim, refusal := m.cleanupWorkspaceUnderGate(ctx, rec, ws)
+	if !refusal.refused() {
+		m.cleanupSystemPromptDir(rec.ID)
+	}
+	return reclaim, refusal
 }
 
 // cleanupWorkspaceUnderGate acquires the per-project workspace gate and then

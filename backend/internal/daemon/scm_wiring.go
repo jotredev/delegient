@@ -4,16 +4,20 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"sync"
+	"time"
 
 	scmgithub "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/github"
 	scmgitlab "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/gitlab"
 	scmmulti "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/multi"
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/workspace/gitworktree"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	scmobserve "github.com/aoagents/agent-orchestrator/backend/internal/observe/scm"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
@@ -48,6 +52,38 @@ func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.M
 	lcm.SetReviewThreadReader(observer)
 	reviewRefresher.Bind(observer)
 	return observer.Start(ctx)
+}
+
+// branchCleanupInterval is how soon after a merge the redundant branches go,
+// and how often a cleanup that could not finish is tried again.
+const branchCleanupInterval = 2 * time.Minute
+
+// startBranchCleanup deletes the branches of work that reached the default
+// branch. It is GitHub only: without a GitHub provider nothing is deleted.
+func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store, sessions any, messenger ports.AgentMessenger, logger *slog.Logger) <-chan struct{} {
+	closer, ok := sessions.(prsvc.BranchCleanupSessions)
+	if !ok {
+		return closedDone()
+	}
+	github, err := newGitHubSCMProvider(logger)
+	if err != nil {
+		logSCMProviderDisabled(logger, "github", err)
+		return closedDone()
+	}
+	git, err := gitworktree.New(gitworktree.Options{
+		ManagedRoot:  filepath.Join(dataDir, "worktrees"),
+		RepoResolver: projectRepoResolver{store: store},
+		Logger:       logger,
+	})
+	if err != nil {
+		logger.Warn("branch cleanup disabled", "err", err)
+		return closedDone()
+	}
+	cleanup := &prsvc.BranchCleanup{
+		Store: store, SCM: github, Git: git, Sessions: closer, Messenger: messenger,
+		DefaultBranch: newPRGuard(store, nil).DefaultBranch, Logger: logger,
+	}
+	return cleanup.Start(ctx, branchCleanupInterval)
 }
 
 func newGitHubSCMProvider(logger *slog.Logger) (*scmgithub.Provider, error) {
