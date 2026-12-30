@@ -509,7 +509,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 			// The launcher reads each PR's base to write its diff file.
 			reviewcore.WithPullRequests(store),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
-			reviewcore.WithReviewerChat(reviewerChat)),
+			reviewcore.WithReviewerChat(reviewerChat),
+			reviewcore.WithSessionEnv(mgr.BuildCacheEnv)),
 
 		ChatRecoveryDone: reviewerRecoveryDone,
 		// The reaper's first pass settles runs a previous daemon left active.

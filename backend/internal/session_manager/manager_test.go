@@ -70,6 +70,7 @@ func TestSeedRecordAutoInjectFollowsProjectDefaults(t *testing.T) {
 type fakeStore struct {
 	createdBranch                      map[domain.SessionID]string
 	cleanupMu                          sync.Mutex
+	rowsMu                             sync.RWMutex // provisioning writes against background reads
 	cleanupFacts                       map[domain.SessionID]domain.SessionCleanupRecord
 	sessions                           map[domain.SessionID]domain.SessionRecord
 	createdRows                        []domain.SessionRecord
@@ -367,6 +368,8 @@ func (f *fakeStore) SetSessionProvisionState(_ context.Context, id domain.Sessio
 }
 
 func (f *fakeStore) SetSessionProvisionSteps(_ context.Context, id domain.SessionID, steps []domain.SessionProvisionStep, now time.Time) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok {
 		return nil
@@ -451,6 +454,8 @@ func (f *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.S
 	if f.getSessionErr != nil {
 		return domain.SessionRecord{}, false, f.getSessionErr
 	}
+	f.rowsMu.RLock()
+	defer f.rowsMu.RUnlock()
 	r, ok := f.sessions[id]
 	return r, ok, nil
 }

@@ -28,7 +28,12 @@ type orchestratorCommander struct {
 	merged   []string                  // pull request commits the last inspection was given
 	// onKill plays what an agent does while it is being stopped.
 	onKill  func(domain.SessionID)
+	events  []string           // kills, cache reclaims and record deletions, in order
 	cleaned []domain.SessionID // folders released ahead of the branches
+}
+
+func (c *orchestratorCommander) ReclaimBuildCache(_ context.Context, id domain.SessionID) {
+	c.events = append(c.events, "reclaim:"+string(id))
 }
 
 func (c *orchestratorCommander) CleanupSession(_ context.Context, id domain.SessionID) (string, error) {
@@ -55,6 +60,7 @@ func (c *orchestratorCommander) Kill(ctx context.Context, id domain.SessionID) (
 		return false, err
 	}
 	c.killed = append(c.killed, id)
+	c.events = append(c.events, "kill:"+string(id))
 	if c.onKill != nil {
 		c.onKill(id)
 	}
@@ -74,6 +80,7 @@ func (c *orchestratorCommander) DeleteSession(ctx context.Context, id domain.Ses
 	if c.delete != nil {
 		return c.delete
 	}
+	c.events = append(c.events, "delete:"+string(id))
 	return c.storeDeletingCommander.DeleteSession(ctx, id, cleanup)
 }
 
@@ -426,6 +433,39 @@ func TestCheckOrchestratorDeletionGivesTheInspectionEveryMergedHead(t *testing.T
 	}
 }
 
+func TestDeleteOrchestratorReclaimsItsBuildCacheOnceNothingOfItRuns(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	lead := f.orchestrator(t)
+	worker := f.worker(t, "Worker", lead, domain.ActivityIdle)
+
+	if err := f.svc.DeleteOrchestrator(context.Background(), lead, DeleteOrchestratorOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"kill:" + string(lead), "kill:" + string(worker), "delete:" + string(worker),
+		"reclaim:" + string(lead), "delete:" + string(lead),
+	}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
+	}
+}
+
+func TestArchivingReclaimsTheBuildCacheOfAnOrchestratorOnly(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	lead := f.orchestrator(t)
+	worker := f.worker(t, "Worker", lead, domain.ActivityIdle)
+
+	for _, id := range []domain.SessionID{worker, lead} {
+		if _, err := f.svc.Kill(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"kill:" + string(worker), "kill:" + string(lead), "reclaim:" + string(lead)}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
+	}
+}
+
 // branchRecorder notes when the branches were settled and deleted, and what had
 // already happened to the folders and records by then.
 type branchRecorder struct {
@@ -536,5 +576,43 @@ func TestCheckOrchestratorDeletionListsTheBranchesTheDeletionWouldTake(t *testin
 	err = f.svc.DeleteOrchestrator(context.Background(), orch, DeleteOrchestratorOptions{Acknowledged: keys[:1]})
 	if !errors.Is(err, errOrchestratorWorkChanged) || branches.runs != 0 {
 		t.Fatalf("err = %v, runs = %d", err, branches.runs)
+	}
+}
+
+func TestDeleteOrchestratorReclaimsItsBuildCacheWhenABranchStays(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	branches := withBranches(&f)
+	lead := f.orchestrator(t)
+	branches.kept = []domain.KeptBranch{{Branch: "feat/x", Reason: domain.KeptUnreachable}}
+
+	if err := f.svc.DeleteOrchestrator(context.Background(), lead, DeleteOrchestratorOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"kill:" + string(lead), "reclaim:" + string(lead), "delete:" + string(lead)}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
+	}
+}
+
+func TestRetriedDeleteOrchestratorReclaimsItsBuildCacheOnce(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	withBranches(&f)
+	lead := f.orchestrator(t)
+	worker := f.worker(t, "Worker", lead, domain.ActivityIdle)
+	f.commander.release = errors.New("disk busy")
+	if err := f.svc.DeleteOrchestrator(context.Background(), lead, DeleteOrchestratorOptions{}); err == nil {
+		t.Fatal("want the release failure")
+	}
+	if slices.Contains(f.commander.events, "reclaim:"+string(lead)) {
+		t.Fatalf("reclaimed by a deletion that stopped early: %v", f.commander.events)
+	}
+
+	f.commander.release, f.commander.events = nil, nil
+	if err := f.svc.DeleteOrchestrator(context.Background(), lead, DeleteOrchestratorOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"delete:" + string(worker), "reclaim:" + string(lead), "delete:" + string(lead)}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
 	}
 }
