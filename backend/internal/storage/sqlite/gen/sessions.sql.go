@@ -1169,6 +1169,8 @@ func (q *Queries) ListPreviewSessions(ctx context.Context) ([]ListPreviewSession
 const listReleasedArchivedSessions = `-- name: ListReleasedArchivedSessions :many
 SELECT s.id, s.terminated_at, s.updated_at FROM sessions s
 WHERE s.is_terminated = 1 AND s.is_task_preparation = 0
+    -- A closed planning chat is reopened from Planning, never aged out.
+    AND s.kind <> 'planner'
     AND (s.workspace_path = '' OR EXISTS (
         SELECT 1 FROM session_cleanup_facts f
         WHERE f.session_id = s.id AND f.session_generation = s.cleanup_generation
