@@ -67,3 +67,17 @@ func (s *Store) SetSessionCreatedBranch(ctx context.Context, id domain.SessionID
 	}
 	return nil
 }
+
+// GetSessionRenamedBranch is the temporary name the session's created branch had
+// before Delegient renamed it, "" if it did not.
+func (s *Store) GetSessionRenamedBranch(ctx context.Context, id domain.SessionID) (string, error) {
+	var from string
+	err := s.readDB.QueryRowContext(ctx, `SELECT renamed_from FROM session_created_branch WHERE session_id = ?`, id).Scan(&from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get renamed branch of %s: %w", id, err)
+	}
+	return from, nil
+}

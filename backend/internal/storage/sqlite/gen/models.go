@@ -559,6 +559,11 @@ type Notification struct {
 	SourceKey   string
 }
 
+type OrchestratorPredecessor struct {
+	PredecessorSessionID string
+	SuccessorSessionID   string
+}
+
 type PR struct {
 	URL                      string
 	SessionID                domain.SessionID
@@ -1015,8 +1020,9 @@ type SessionCleanupFact struct {
 }
 
 type SessionCreatedBranch struct {
-	SessionID string
-	Branch    string
+	SessionID   string
+	Branch      string
+	RenamedFrom string
 }
 
 type SessionDeliveredPrompt struct {

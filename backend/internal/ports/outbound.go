@@ -541,6 +541,17 @@ type WorkspacePreservedWork interface {
 	DropSessionRefs(ctx context.Context, info WorkspaceInfo) error
 }
 
+// BranchOrigins is what Git's own logs say about where the branches of a
+// repository come from. Logs expire, so an absent entry proves nothing.
+type BranchOrigins struct {
+	// RenamedFrom lists, per local branch, the names it was renamed from.
+	RenamedFrom map[string][]string
+	// Created marks the local branches whose log starts under their own name.
+	Created map[string]bool
+	// Pushed marks the origin branches this clone pushed.
+	Pushed map[string]bool
+}
+
 // WorkspaceObservation is a bounded, provider-neutral snapshot of one
 // materialized workspace. Git-backed adapters populate repository facts;
 // scratch adapters return the path with Git fields empty.

@@ -65,4 +65,6 @@ type DiscardBranchWorkspace interface {
 	DeleteBranchAt(ctx context.Context, repo, branch, tip string) error
 	// ForgetOriginBranch drops the record of a branch origin no longer has.
 	ForgetOriginBranch(ctx context.Context, repo, branch string) error
+	// BranchOrigins reads the branches' reflogs.
+	BranchOrigins(ctx context.Context, repo string) (BranchOrigins, error)
 }
