@@ -20,12 +20,16 @@ function unwrap<T>({ data, error }: { data?: T; error?: unknown }): T {
 	return data;
 }
 
-export function usePlanningChats(projectId: string) {
-	return useQuery({
+export function planningChatsQueryOptions(projectId: string) {
+	return {
 		queryKey: [...planningChatsQueryRoot, projectId],
 		queryFn: async () =>
 			unwrap(await apiClient.GET("/api/v1/projects/{projectId}/planning/chats", { params: { path: { projectId } } })).chats,
-	});
+	};
+}
+
+export function usePlanningChats(projectId: string, { enabled = true }: { enabled?: boolean } = {}) {
+	return useQuery({ ...planningChatsQueryOptions(projectId), enabled });
 }
 
 export function usePlanningIdeas(projectId: string) {
