@@ -6095,6 +6095,12 @@ func (m *Manager) SendWithClientMessageID(ctx context.Context, id domain.Session
 	return m.send(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{InteractionAt: m.clock()})
 }
 
+// SendAsPerson delivers something the person wrote elsewhere in AO, such as an
+// answer to a planning question. The message ID keeps one copy of it.
+func (m *Manager) SendAsPerson(ctx context.Context, id domain.SessionID, message, clientMessageID string) error {
+	return m.send(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{InteractionAt: m.clock(), AuthoredByUser: true})
+}
+
 type semanticDeliveryStore interface {
 	SemanticDeliveryAccepted(ctx context.Context, id domain.SessionID, runtimeLaunchID, deliveryID string) (bool, error)
 }

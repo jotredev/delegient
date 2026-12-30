@@ -5877,6 +5877,496 @@ paths:
       summary: Start a worker task and refine its title in the background
       tags:
       - sessions
+  /api/v1/planning/ideas/{ideaId}:
+    delete:
+      operationId: deletePlanningIdea
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Delete an idea
+      tags:
+      - planning
+    get:
+      operationId: getPlanningIdea
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get an idea and its document
+      tags:
+      - planning
+    patch:
+      operationId: updatePlanningIdea
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanningIdeaRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Save a new version of an idea over the version read
+      tags:
+      - planning
+  /api/v1/planning/ideas/{ideaId}/done:
+    delete:
+      operationId: unmarkPlanningIdeaDone
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Clear an idea's done mark
+      tags:
+      - planning
+    post:
+      operationId: markPlanningIdeaDone
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Mark an idea done
+      tags:
+      - planning
+  /api/v1/planning/ideas/{ideaId}/questions:
+    post:
+      operationId: addPlanningQuestion
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPlanningQuestionRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Record something still to decide
+      tags:
+      - planning
+  /api/v1/planning/ideas/{ideaId}/questions/{questionId}:
+    delete:
+      operationId: deletePlanningQuestion
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      - description: Question identifier.
+        in: path
+        name: questionId
+        required: true
+        schema:
+          description: Question identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Remove a question
+      tags:
+      - planning
+  /api/v1/planning/ideas/{ideaId}/questions/{questionId}/answer:
+    post:
+      operationId: answerPlanningQuestion
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      - description: Question identifier.
+        in: path
+        name: questionId
+        required: true
+        schema:
+          description: Question identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerPlanningQuestionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Answer a question and send it to the idea's chat
+      tags:
+      - planning
+  /api/v1/planning/ideas/{ideaId}/versions:
+    get:
+      operationId: listPlanningIdeaVersions
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPlanningIdeaVersionsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List an idea's document versions
+      tags:
+      - planning
   /api/v1/pr-preview:
     get:
       operationId: getPRPreview
@@ -6446,6 +6936,392 @@ paths:
       summary: Create a cue for a project
       tags:
       - cues
+  /api/v1/projects/{projectId}/planning/chats:
+    get:
+      operationId: listPlanningChats
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPlanningChatsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's planning chats
+      tags:
+      - planning
+    post:
+      operationId: startPlanningChat
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPlanningChatRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningChatResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a read-only planning chat with its first message
+      tags:
+      - planning
+  /api/v1/projects/{projectId}/planning/ideas:
+    get:
+      operationId: listPlanningIdeas
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPlanningIdeasResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's ideas
+      tags:
+      - planning
+    post:
+      operationId: createPlanningIdea
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanningIdeaRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIdeaResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Create an idea
+      tags:
+      - planning
+  /api/v1/projects/{projectId}/planning/issues:
+    post:
+      operationId: createPlanningIssues
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanningIdeasRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePlanningIssuesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Create issues from ideas (not available yet)
+      tags:
+      - planning
+  /api/v1/projects/{projectId}/planning/issues/{number}:
+    get:
+      operationId: getPlanningIssue
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      - description: Issue number.
+        in: path
+        name: number
+        required: true
+        schema:
+          description: Issue number.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningIssueResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Read one of the project's tracker issues
+      tags:
+      - planning
+  /api/v1/projects/{projectId}/planning/launch:
+    post:
+      operationId: launchPlanningIdeas
+      parameters:
+      - description: Project identifier.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanningIdeasRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaunchPlanningIdeasResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Launch ideas into an orchestrator (not available yet)
+      tags:
+      - planning
   /api/v1/projects/clone:
     post:
       operationId: cloneProject
@@ -18663,6 +19539,17 @@ components:
       required:
       - prUrl
       type: object
+    AddPlanningQuestionRequest:
+      properties:
+        options:
+          items:
+            type: string
+          type: array
+        text:
+          type: string
+      required:
+      - text
+      type: object
     AddProjectInput:
       properties:
         asWorkspace:
@@ -19639,6 +20526,13 @@ components:
       required:
       - liveSessions
       - level
+      type: object
+    AnswerPlanningQuestionRequest:
+      properties:
+        answer:
+          type: string
+      required:
+      - answer
       type: object
     AppMemoryResponse:
       properties:
@@ -24046,6 +24940,32 @@ components:
       required:
       - side
       type: object
+    CreatePlanningIdeaRequest:
+      properties:
+        body:
+          type: string
+        chatSessionId:
+          type: string
+        complete:
+          type: boolean
+        locale:
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+      required:
+      - title
+      type: object
+    CreatePlanningIssuesResponse:
+      properties:
+        results:
+          items:
+            $ref: '#/components/schemas/PlanningIssueResult'
+          type: array
+      required:
+      - results
+      type: object
     CreateReportRequest:
       properties:
         message:
@@ -25398,6 +26318,13 @@ components:
       - ok
       - sessionId
       type: object
+    LaunchPlanningIdeasResponse:
+      properties:
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      type: object
     LaunchSessionDeviceRequest:
       properties:
         appId:
@@ -25635,6 +26562,33 @@ components:
       - sessionId
       - files
       - truncated
+      type: object
+    ListPlanningChatsResponse:
+      properties:
+        chats:
+          items:
+            $ref: '#/components/schemas/PlanningChat'
+          type: array
+      required:
+      - chats
+      type: object
+    ListPlanningIdeaVersionsResponse:
+      properties:
+        versions:
+          items:
+            $ref: '#/components/schemas/PlanningIdeaVersion'
+          type: array
+      required:
+      - versions
+      type: object
+    ListPlanningIdeasResponse:
+      properties:
+        ideas:
+          items:
+            $ref: '#/components/schemas/PlanningIdea'
+          type: array
+      required:
+      - ideas
       type: object
     ListProjectsResponse:
       properties:
@@ -26903,6 +27857,394 @@ components:
           type: string
         model:
           type: string
+      type: object
+    PlanningChat:
+      properties:
+        awaitingAnswer:
+          type: boolean
+        closed:
+          type: boolean
+        createdAt:
+          format: date-time
+          type: string
+        harness:
+          type: string
+        ideaCount:
+          type: integer
+        projectId:
+          type: string
+        sessionId:
+          type: string
+        status:
+          enum:
+          - working
+          - needs_you
+          - idle
+          - closed
+          type: string
+        title:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+      - sessionId
+      - projectId
+      - title
+      - harness
+      - status
+      - ideaCount
+      - awaitingAnswer
+      - closed
+      - createdAt
+      - updatedAt
+      type: object
+    PlanningChatResponse:
+      properties:
+        chat:
+          $ref: '#/components/schemas/PlanningChat'
+      required:
+      - chat
+      type: object
+    PlanningIdea:
+      properties:
+        author:
+          enum:
+          - agent
+          - user
+          type: string
+        chatSessionId:
+          type:
+          - "null"
+          - string
+        chatTitle:
+          type: string
+        complete:
+          type: boolean
+        createdAt:
+          format: date-time
+          type: string
+        doneAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          type: string
+        issue:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/PlanningIssueRef'
+            type: object
+        launches:
+          items:
+            $ref: '#/components/schemas/PlanningLaunch'
+          type: array
+        pendingQuestions:
+          type: integer
+        progress:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/PlanningProgress'
+            type: object
+        projectId:
+          type: string
+        questions:
+          items:
+            $ref: '#/components/schemas/PlanningQuestion'
+          type: array
+        status:
+          enum:
+          - done
+          - running
+          - needs_you
+          - ready
+          - paused
+          - idea
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          type: integer
+      required:
+      - id
+      - projectId
+      - chatSessionId
+      - chatTitle
+      - title
+      - summary
+      - status
+      - complete
+      - author
+      - version
+      - questions
+      - pendingQuestions
+      - doneAt
+      - issue
+      - launches
+      - progress
+      - createdAt
+      - updatedAt
+      type: object
+    PlanningIdeaDetail:
+      properties:
+        author:
+          enum:
+          - agent
+          - user
+          type: string
+        body:
+          type: string
+        chatSessionId:
+          type:
+          - "null"
+          - string
+        chatTitle:
+          type: string
+        complete:
+          type: boolean
+        createdAt:
+          format: date-time
+          type: string
+        document:
+          type: string
+        doneAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          type: string
+        issue:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/PlanningIssueRef'
+            type: object
+        launches:
+          items:
+            $ref: '#/components/schemas/PlanningLaunch'
+          type: array
+        pendingQuestions:
+          type: integer
+        progress:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/PlanningProgress'
+            type: object
+        projectId:
+          type: string
+        questions:
+          items:
+            $ref: '#/components/schemas/PlanningQuestion'
+          type: array
+        status:
+          enum:
+          - done
+          - running
+          - needs_you
+          - ready
+          - paused
+          - idea
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          type: integer
+      required:
+      - id
+      - projectId
+      - chatSessionId
+      - chatTitle
+      - title
+      - summary
+      - status
+      - complete
+      - author
+      - version
+      - questions
+      - pendingQuestions
+      - doneAt
+      - issue
+      - launches
+      - progress
+      - createdAt
+      - updatedAt
+      - body
+      - document
+      type: object
+    PlanningIdeaResponse:
+      properties:
+        idea:
+          $ref: '#/components/schemas/PlanningIdeaDetail'
+      required:
+      - idea
+      type: object
+    PlanningIdeaVersion:
+      properties:
+        author:
+          enum:
+          - agent
+          - user
+          type: string
+        body:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+      required:
+      - version
+      - title
+      - summary
+      - body
+      - author
+      - createdAt
+      type: object
+    PlanningIdeasRequest:
+      properties:
+        ideaIds:
+          items:
+            type: string
+          type: array
+      required:
+      - ideaIds
+      type: object
+    PlanningIssue:
+      properties:
+        body:
+          type: string
+        labels:
+          items:
+            type: string
+          type: array
+        number:
+          type: integer
+        state:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+      required:
+      - number
+      - title
+      - body
+      - state
+      - url
+      - labels
+      type: object
+    PlanningIssueRef:
+      properties:
+        closedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        number:
+          type: integer
+        provider:
+          type: string
+        repo:
+          type: string
+        url:
+          type: string
+      required:
+      - provider
+      - repo
+      - number
+      - url
+      - closedAt
+      type: object
+    PlanningIssueResponse:
+      properties:
+        issue:
+          $ref: '#/components/schemas/PlanningIssue'
+      required:
+      - issue
+      type: object
+    PlanningIssueResult:
+      properties:
+        error:
+          type: string
+        ideaId:
+          type: string
+        issue:
+          $ref: '#/components/schemas/PlanningIssueRef'
+      required:
+      - ideaId
+      type: object
+    PlanningLaunch:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        integratedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        orchestratorSessionId:
+          type: string
+      required:
+      - id
+      - orchestratorSessionId
+      - integratedAt
+      - createdAt
+      type: object
+    PlanningProgress:
+      properties:
+        done:
+          type: integer
+        total:
+          type: integer
+      required:
+      - done
+      - total
+      type: object
+    PlanningQuestion:
+      properties:
+        answer:
+          type: string
+        answeredAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        askedAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        options:
+          items:
+            type: string
+          type: array
+        text:
+          type: string
+      required:
+      - id
+      - text
+      - options
+      - answer
+      - askedAt
+      - answeredAt
       type: object
     PostPRCommentRequest:
       properties:
@@ -31090,6 +32432,25 @@ components:
       - targetAccountId
       - idempotencyKey
       type: object
+    StartPlanningChatRequest:
+      properties:
+        attachments:
+          items:
+            $ref: '#/components/schemas/AttachmentInput'
+          type: array
+        effort:
+          type: string
+        harness:
+          type: string
+        locale:
+          type: string
+        message:
+          type: string
+        model:
+          type: string
+      required:
+      - message
+      type: object
     StartPreviewServerRequest:
       properties:
         configuration:
@@ -31873,6 +33234,30 @@ components:
           - array
       required:
       - disabledModels
+      type: object
+    UpdatePlanningIdeaRequest:
+      properties:
+        body:
+          type:
+          - "null"
+          - string
+        complete:
+          type:
+          - "null"
+          - boolean
+        summary:
+          type:
+          - "null"
+          - string
+        title:
+          type:
+          - "null"
+          - string
+        version:
+          minimum: 1
+          type: integer
+      required:
+      - version
       type: object
     UpdateProjectSettingsInput:
       properties:

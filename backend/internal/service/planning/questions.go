@@ -1,0 +1,176 @@
+package planning
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+)
+
+const (
+	maxQuestionRunes = 2000
+	maxAnswerRunes   = 4000
+	maxOptions       = 10
+	maxOptionRunes   = 300
+)
+
+// AddQuestion records something still to decide about an idea.
+func (s *Service) AddQuestion(ctx context.Context, ideaID, text string, options []string, actor Actor) (IdeaDetailView, error) {
+	idea, err := s.idea(ctx, ideaID)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	_, caller, err := s.author(ctx, actor)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := checkScope(caller, idea.ProjectID); err != nil {
+		return IdeaDetailView{}, err
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return IdeaDetailView{}, apierr.Invalid("PLANNING_QUESTION_REQUIRED", "A question needs text", nil)
+	}
+	if err := validText("question", text, maxQuestionRunes); err != nil {
+		return IdeaDetailView{}, err
+	}
+	if len(options) > maxOptions {
+		return IdeaDetailView{}, apierr.Invalid("PLANNING_TOO_LONG", fmt.Sprintf("A question takes at most %d options", maxOptions), nil)
+	}
+	clean := make([]string, 0, len(options))
+	for _, option := range options {
+		if option = strings.TrimSpace(option); option == "" {
+			continue
+		}
+		if err := validText("option", option, maxOptionRunes); err != nil {
+			return IdeaDetailView{}, err
+		}
+		clean = append(clean, option)
+	}
+	if err := s.store.AddPlanningQuestion(ctx, domain.PlanningQuestion{
+		ID: uuid.NewString(), IdeaID: ideaID, Text: text, Options: clean, AskedAt: s.now(),
+	}); err != nil {
+		return IdeaDetailView{}, apiError(err)
+	}
+	s.writeFile(ctx, ideaID)
+	return s.Idea(ctx, ideaID)
+}
+
+// AnswerQuestion records the first answer to a question and sends it to the
+// idea's chat, reopening the chat if it was closed. Answering again changes
+// nothing and sends nothing new.
+func (s *Service) AnswerQuestion(ctx context.Context, ideaID, questionID, answer string, actor Actor) (IdeaDetailView, error) {
+	idea, err := s.idea(ctx, ideaID)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	_, caller, err := s.author(ctx, actor)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := checkScope(caller, idea.ProjectID); err != nil {
+		return IdeaDetailView{}, err
+	}
+	answer = strings.TrimSpace(answer)
+	if answer == "" {
+		return IdeaDetailView{}, apierr.Invalid("PLANNING_ANSWER_REQUIRED", "An answer needs text", nil)
+	}
+	if err := validText("answer", answer, maxAnswerRunes); err != nil {
+		return IdeaDetailView{}, err
+	}
+	if _, err := s.store.GetPlanningQuestion(ctx, ideaID, questionID); err != nil {
+		return IdeaDetailView{}, apiError(err)
+	}
+	// The chat's own agent recording an answer already has it.
+	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID
+	if _, err := s.store.AnswerPlanningQuestion(ctx, ideaID, questionID, answer, needsDelivery, s.now()); err != nil {
+		return IdeaDetailView{}, apiError(err)
+	}
+	s.writeFile(ctx, ideaID)
+	question, err := s.store.GetPlanningQuestion(ctx, ideaID, questionID)
+	if err != nil {
+		return IdeaDetailView{}, apiError(err)
+	}
+	// The answer is saved either way; a failed delivery is retried when the
+	// daemon starts and when the question is answered again.
+	if err := s.deliver(context.WithoutCancel(ctx), question); err != nil {
+		s.log.Warn("planning: deliver answer", "idea", ideaID, "question", questionID, "error", err)
+	}
+	return s.Idea(ctx, ideaID)
+}
+
+// DeliverPendingAnswers sends the answers a stopped daemon still owed.
+func (s *Service) DeliverPendingAnswers(ctx context.Context) {
+	pending, err := s.store.ListUndeliveredPlanningAnswers(ctx)
+	if err != nil {
+		s.log.Warn("planning: list undelivered answers", "error", err)
+		return
+	}
+	for _, question := range pending {
+		if err := s.deliver(ctx, question); err != nil {
+			s.log.Warn("planning: deliver answer", "question", question.ID, "error", err)
+		}
+	}
+}
+
+func (s *Service) deliver(ctx context.Context, question domain.PlanningQuestion) error {
+	s.deliverMu.Lock()
+	defer s.deliverMu.Unlock()
+	question, err := s.store.GetPlanningQuestion(ctx, question.IdeaID, question.ID)
+	if errors.Is(err, domain.ErrPlanningQuestionNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !question.NeedsDelivery || question.DeliveredAt != nil {
+		return nil
+	}
+	idea, err := s.store.GetPlanningIdea(ctx, question.IdeaID)
+	if err != nil {
+		return err
+	}
+	if idea.ChatSessionID == "" || s.messenger == nil {
+		return nil
+	}
+	chat, ok, err := s.store.GetSession(ctx, idea.ChatSessionID)
+	if err != nil || !ok {
+		return err
+	}
+	if chat.IsTerminated {
+		if _, err := s.sessions.Restore(ctx, chat.ID); err != nil {
+			return fmt.Errorf("reopen chat %s: %w", chat.ID, err)
+		}
+	}
+	quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
+	// The message ID makes the chat keep one copy however often this runs.
+	if err := s.messenger.SendAsPerson(ctx, chat.ID, quoted+"\n\n"+question.Answer, "planning-answer-"+question.ID); err != nil {
+		return fmt.Errorf("send to chat %s: %w", chat.ID, err)
+	}
+	return s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now())
+}
+
+// DeleteQuestion removes a question that no longer needs deciding.
+func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string, actor Actor) (IdeaDetailView, error) {
+	idea, err := s.idea(ctx, ideaID)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	_, caller, err := s.author(ctx, actor)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := checkScope(caller, idea.ProjectID); err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := s.store.DeletePlanningQuestion(ctx, ideaID, questionID, s.now()); err != nil {
+		return IdeaDetailView{}, apiError(err)
+	}
+	s.writeFile(ctx, ideaID)
+	return s.Idea(ctx, ideaID)
+}

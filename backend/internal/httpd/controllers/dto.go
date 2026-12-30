@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/agentauth"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/computeruse"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
@@ -5513,4 +5514,122 @@ type PressSessionDeviceButtonRequest struct {
 // CloseSessionDeviceRequest releases the session's device.
 type CloseSessionDeviceRequest struct {
 	Shutdown bool `json:"shutdown,omitempty" description:"Also power the simulator or emulator off."`
+}
+
+// PlanningProjectParam is the {projectId} path parameter of planning routes.
+type PlanningProjectParam struct {
+	ProjectID string `path:"projectId" description:"Project identifier."`
+}
+
+// PlanningIdeaParam is the {ideaId} path parameter.
+type PlanningIdeaParam struct {
+	IdeaID string `path:"ideaId" description:"Idea identifier."`
+}
+
+// PlanningQuestionParam names one question of an idea.
+type PlanningQuestionParam struct {
+	IdeaID     string `path:"ideaId" description:"Idea identifier."`
+	QuestionID string `path:"questionId" description:"Question identifier."`
+}
+
+// PlanningIssueParam names one tracker issue of a project.
+type PlanningIssueParam struct {
+	ProjectID string `path:"projectId" description:"Project identifier."`
+	Number    string `path:"number" description:"Issue number."`
+}
+
+// StartPlanningChatRequest starts a planning chat with its first message.
+type StartPlanningChatRequest struct {
+	Message string              `json:"message" required:"true"`
+	Harness domain.AgentHarness `json:"harness,omitempty"`
+	Model   string              `json:"model,omitempty"`
+	Effort  string              `json:"effort,omitempty"`
+	// Locale is the app's language, used for headings in idea documents.
+	Locale      string            `json:"locale,omitempty"`
+	Attachments []AttachmentInput `json:"attachments,omitempty"`
+}
+
+// PlanningChatResponse is one planning chat.
+type PlanningChatResponse struct {
+	Chat planning.ChatView `json:"chat"`
+}
+
+// ListPlanningChatsResponse lists a project's planning chats.
+type ListPlanningChatsResponse struct {
+	Chats []planning.ChatView `json:"chats" nullable:"false"`
+}
+
+// CreatePlanningIdeaRequest creates an idea.
+type CreatePlanningIdeaRequest struct {
+	Title    string `json:"title" required:"true"`
+	Summary  string `json:"summary,omitempty"`
+	Body     string `json:"body,omitempty"`
+	Complete bool   `json:"complete,omitempty"`
+	// ChatSessionID is the planning chat it came from. A planning chat's own
+	// calls set it themselves.
+	ChatSessionID string `json:"chatSessionId,omitempty"`
+	Locale        string `json:"locale,omitempty"`
+}
+
+// UpdatePlanningIdeaRequest saves a new version of an idea. Omitted fields keep
+// their value.
+type UpdatePlanningIdeaRequest struct {
+	Version  int     `json:"version" required:"true" minimum:"1"`
+	Title    *string `json:"title,omitempty"`
+	Summary  *string `json:"summary,omitempty"`
+	Body     *string `json:"body,omitempty"`
+	Complete *bool   `json:"complete,omitempty"`
+}
+
+// PlanningIdeaResponse is one idea with its document.
+type PlanningIdeaResponse struct {
+	Idea planning.IdeaDetailView `json:"idea"`
+}
+
+// ListPlanningIdeasResponse lists a project's ideas.
+type ListPlanningIdeasResponse struct {
+	Ideas []planning.IdeaView `json:"ideas" nullable:"false"`
+}
+
+// ListPlanningIdeaVersionsResponse lists an idea's document versions.
+type ListPlanningIdeaVersionsResponse struct {
+	Versions []planning.VersionView `json:"versions" nullable:"false"`
+}
+
+// AddPlanningQuestionRequest records something still to decide.
+type AddPlanningQuestionRequest struct {
+	Text    string   `json:"text" required:"true"`
+	Options []string `json:"options,omitempty"`
+}
+
+// AnswerPlanningQuestionRequest answers a question.
+type AnswerPlanningQuestionRequest struct {
+	Answer string `json:"answer" required:"true"`
+}
+
+// PlanningIssueResponse is one tracker issue.
+type PlanningIssueResponse struct {
+	Issue planning.IssueView `json:"issue"`
+}
+
+// PlanningIdeasRequest names the ideas to act on.
+type PlanningIdeasRequest struct {
+	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
+}
+
+// PlanningIssueResult is what creating one idea's issue did.
+type PlanningIssueResult struct {
+	IdeaID string                 `json:"ideaId"`
+	Issue  *planning.IssueRefView `json:"issue,omitempty"`
+	Error  string                 `json:"error,omitempty"`
+}
+
+// CreatePlanningIssuesResponse reports each idea's issue.
+type CreatePlanningIssuesResponse struct {
+	Results []PlanningIssueResult `json:"results" nullable:"false"`
+}
+
+// LaunchPlanningIdeasResponse names the orchestrator the ideas went to.
+type LaunchPlanningIdeasResponse struct {
+	SessionID string `json:"sessionId"`
 }
