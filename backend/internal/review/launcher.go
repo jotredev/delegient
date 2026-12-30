@@ -180,6 +180,7 @@ type reviewerRuntime interface {
 // runtime. The reviewer reuses the worker's worktree (a fresh session worktree
 // would branch off the default branch and so would not contain the PR changes).
 type agentLauncher struct {
+	sessionEnv func(context.Context, domain.SessionID, map[string]string) map[string]string
 	reviewers  ports.ReviewerResolver
 	runtime    reviewerRuntime
 	dataDir    string
@@ -256,6 +257,14 @@ func WithExecutable(executable func() (string, error)) LauncherOption {
 func WithRunFilePath(path string) LauncherOption {
 	return func(l *agentLauncher) {
 		l.runFile = path
+	}
+}
+
+// WithSessionEnv adds variables a reviewer shares with the worker it reviews,
+// such as its build cache. What the project or the command sets wins.
+func WithSessionEnv(env func(ctx context.Context, worker domain.SessionID, projectEnv map[string]string) map[string]string) LauncherOption {
+	return func(l *agentLauncher) {
+		l.sessionEnv = env
 	}
 }
 
@@ -1161,6 +1170,13 @@ func outputContainsAny(output string, patterns []string) bool {
 func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []string, base, endpointEnv map[string]string) map[string]string {
 	env := agentlaunch.MergeEnv(spec.ProjectEnv, base)
 	delete(env, sessionmanager.EnvSessionID)
+	if l.sessionEnv != nil {
+		for key, value := range l.sessionEnv(ctx, spec.WorkerID, spec.ProjectEnv) {
+			if _, set := env[key]; !set {
+				env[key] = value
+			}
+		}
+	}
 	env["DELEGIENT_REVIEW_SESSION_ID"] = spec.ReviewSessionID
 	env["DELEGIENT_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
 	env["DELEGIENT_REVIEW_HARNESS"] = string(spec.Harness)

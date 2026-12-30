@@ -448,6 +448,11 @@ type conversationSettingsStore interface {
 // Manager coordinates internal session spawn, restore, kill, and cleanup over
 // the outbound ports. User-facing read-model assembly lives in the service package.
 type Manager struct {
+	// buildCacheMu serializes build cache removals; buildCacheRemovals tracks
+	// the deletions they leave running.
+	buildCacheMu       sync.Mutex
+	buildCacheRemovals sync.WaitGroup
+
 	runtime   runtimeController
 	agents    ports.AgentResolver
 	workspace ports.Workspace
@@ -1615,6 +1620,12 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		defer releaseWorkspaceGate()
 	}
 	m.markFreshSessionStatusReady(id)
+	// Before the launch reads it: the predecessor's workers move to this one.
+	if cfg.Kind == domain.KindOrchestrator && cfg.ReplacesSessionID != "" {
+		if err := m.inheritBuildCache(id, cfg.ReplacesSessionID); err != nil {
+			m.logger.Warn("build cache: successor starts with its own", "sessionID", id, "error", err)
+		}
+	}
 
 	branch := cfg.Branch
 	if prep != nil {
@@ -7853,6 +7864,9 @@ func (m *Manager) runtimeEnvChecked(id domain.SessionID, project domain.ProjectI
 		endpointEnv = spec.WithProjectEnv(endpointEnv, projectEnv, caseInsensitive)
 	}
 	env := spawnEnvForOS(id, project, issue, m.dataDir, projectEnv, caseInsensitive)
+	for key, value := range m.BuildCacheEnv(context.Background(), id, projectEnv) {
+		setProtectedEnv(env, key, value, caseInsensitive)
+	}
 	// projectSets reports whether the project sets key itself, matching
 	// names the way the platform's environment does.
 	projectSets := func(key string) bool {

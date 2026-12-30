@@ -28,6 +28,11 @@ type orchestratorCommander struct {
 	merged   []string                  // pull request commits the last inspection was given
 	// onKill plays what an agent does while it is being stopped.
 	onKill func(domain.SessionID)
+	events []string // kills, cache reclaims and record deletions, in order
+}
+
+func (c *orchestratorCommander) ReclaimBuildCache(_ context.Context, id domain.SessionID) {
+	c.events = append(c.events, "reclaim:"+string(id))
 }
 
 func (c *orchestratorCommander) InspectSessionWork(_ context.Context, id domain.SessionID, merged []string) (sessionmanager.SessionWork, error) {
@@ -49,6 +54,7 @@ func (c *orchestratorCommander) Kill(ctx context.Context, id domain.SessionID) (
 		return false, err
 	}
 	c.killed = append(c.killed, id)
+	c.events = append(c.events, "kill:"+string(id))
 	if c.onKill != nil {
 		c.onKill(id)
 	}
@@ -68,6 +74,7 @@ func (c *orchestratorCommander) DeleteSession(ctx context.Context, id domain.Ses
 	if c.delete != nil {
 		return c.delete
 	}
+	c.events = append(c.events, "delete:"+string(id))
 	return c.storeDeletingCommander.DeleteSession(ctx, id, cleanup)
 }
 
@@ -417,5 +424,38 @@ func TestCheckOrchestratorDeletionGivesTheInspectionEveryMergedHead(t *testing.T
 	// The last inspected session is not the one that owns the merged pull request.
 	if !slices.Equal(f.commander.merged, []string{"squashed"}) {
 		t.Fatalf("merged heads = %v, want the one taken into main", f.commander.merged)
+	}
+}
+
+func TestDeleteOrchestratorReclaimsItsBuildCacheOnceNothingOfItRuns(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	lead := f.orchestrator(t)
+	worker := f.worker(t, "Worker", lead, domain.ActivityIdle)
+
+	if err := f.svc.DeleteOrchestrator(context.Background(), lead, DeleteOrchestratorOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"kill:" + string(lead), "kill:" + string(worker), "delete:" + string(worker),
+		"reclaim:" + string(lead), "delete:" + string(lead),
+	}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
+	}
+}
+
+func TestArchivingReclaimsTheBuildCacheOfAnOrchestratorOnly(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	lead := f.orchestrator(t)
+	worker := f.worker(t, "Worker", lead, domain.ActivityIdle)
+
+	for _, id := range []domain.SessionID{worker, lead} {
+		if _, err := f.svc.Kill(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"kill:" + string(worker), "kill:" + string(lead), "reclaim:" + string(lead)}
+	if !slices.Equal(f.commander.events, want) {
+		t.Fatalf("events = %v, want %v", f.commander.events, want)
 	}
 }

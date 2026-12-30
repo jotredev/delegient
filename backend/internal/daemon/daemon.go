@@ -1732,7 +1732,13 @@ func Run(buildVersion string) (retErr error) {
 			}
 			ticker := time.NewTicker(workspaceCleanupSweepTick)
 			defer ticker.Stop()
+			caches, _ := sessMgr.(interface{ SweepBuildCaches(context.Context) })
 			for {
+				// Build caches of orchestrators that are gone, and the ones
+				// waiting for their sessions to stop working.
+				if caches != nil {
+					caches.SweepBuildCaches(ctx)
+				}
 				if err := sessMgr.ReconcileWorkspaceCleanup(ctx); err != nil && ctx.Err() == nil {
 					log.Warn("workspace cleanup reconcile failed", "err", err)
 				}
