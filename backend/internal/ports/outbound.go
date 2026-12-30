@@ -505,6 +505,24 @@ type WorkspaceObserver interface {
 	ObserveWorkspace(ctx context.Context, info WorkspaceInfo) (WorkspaceObservation, error)
 }
 
+// BranchWork is what a branch holds that the default branch does not.
+type BranchWork struct {
+	Branch string
+	// HeadSHA is empty when the branch does not exist.
+	HeadSHA string
+	// Unintegrated counts its commits missing from the default branch.
+	Unintegrated int
+}
+
+// WorkspaceBranchInspector reads, without changing anything, whether a
+// session's branch is integrated. It works from the repository, so it also
+// answers for a session whose worktree was released. An empty defaultBranch
+// means the repository's own. A repository or default branch that cannot be
+// read is an error.
+type WorkspaceBranchInspector interface {
+	BranchWork(ctx context.Context, info WorkspaceInfo, defaultBranch string) (BranchWork, error)
+}
+
 // WorkspaceObservation is a bounded, provider-neutral snapshot of one
 // materialized workspace. Git-backed adapters populate repository facts;
 // scratch adapters return the path with Git fields empty.
