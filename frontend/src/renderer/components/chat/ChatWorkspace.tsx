@@ -647,6 +647,8 @@ export interface ChatWorkspaceProps {
 	/** `null` forgets the project's remembered mode. */
 	onRememberPermissions?: (mode: ApprovalMode | null) => Promise<unknown> | void;
 	showApprovalMode?: boolean;
+	/** The chat's permission cannot change: this is named where the picker would be. */
+	permissionNote?: string;
 	approvalModes?: ApprovalMode[];
 	/** Approval modes the session allows that the selected model cannot run. */
 	approvalModeLimits?: ApprovalModeLimits;
@@ -1007,6 +1009,7 @@ function ChatWorkspaceContent({
 	onChooseSettings,
 	onRememberPermissions,
 	showApprovalMode,
+	permissionNote,
 	approvalModes,
 	approvalModeLimits,
 	rememberPermissionsPending,
@@ -2079,6 +2082,7 @@ function ChatWorkspaceContent({
 					rememberedPermissionMode={rememberedPermissionMode}
 					harness={snapshot.harness}
 					showApprovalMode={showApprovalMode ?? !session?.cloud}
+					permissionNote={permissionNote}
 					approvalModes={approvalModes}
 					approvalModeLimits={approvalModeLimits}
 					reroute={stableModelReroute}
@@ -2127,6 +2131,7 @@ function ChatWorkspaceContent({
 			rememberPermissionsError,
 			rememberedPermissionMode,
 			showApprovalMode,
+			permissionNote,
 			approvalModes,
 			approvalModeLimits,
 			session?.cloud,
@@ -2156,7 +2161,8 @@ function ChatWorkspaceContent({
 	);
 	const composerAddMenuItems = useMemo(
 		() =>
-			agentSwitch && !terminated ? (
+			// A fixed permission leaves no mode to turn on either.
+			agentSwitch && !terminated && !permissionNote ? (
 				<ComposerModeItems
 					configOptions={configOptions ?? []}
 					settings={stableSettings}
@@ -2166,7 +2172,7 @@ function ChatWorkspaceContent({
 					disabled={configOptionPending || controllerTransitioning}
 				/>
 			) : undefined,
-		[agentSwitch, terminated, configOptions, stableSettings, canPlanMode, newWorkDisabled, onChooseSettings, onChooseConfigOption, configOptionPending, controllerTransitioning],
+		[agentSwitch, terminated, permissionNote, configOptions, stableSettings, canPlanMode, newWorkDisabled, onChooseSettings, onChooseConfigOption, configOptionPending, controllerTransitioning],
 	);
 	const composerTrayBand = useMemo(
 		() => (chatLogin.band ? <ChatLoginBand {...chatLogin.band} /> : undefined),

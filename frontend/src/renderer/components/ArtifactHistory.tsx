@@ -32,7 +32,7 @@ export function formatVersionTime(isoDate: string, now: Date = new Date()): stri
 	return `${day.charAt(0).toLocaleUpperCase()}${day.slice(1)}, ${time}`;
 }
 
-function VersionItem({
+export function VersionItem({
 	current,
 	fallbackHarness,
 	login,
@@ -50,7 +50,7 @@ function VersionItem({
 	/** "Restored from …", for a version that came from a restore. */
 	restoredNote?: string;
 	selected: boolean;
-	version: ArtifactVersionSummary;
+	version: Pick<ArtifactVersionSummary, "createdAt" | "harness" | "source">;
 }) {
 	const { t } = useTranslation();
 	const harness = version.harness || fallbackHarness;

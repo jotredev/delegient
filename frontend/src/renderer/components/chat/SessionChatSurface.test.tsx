@@ -105,6 +105,7 @@ const sideMocks = vi.hoisted(() => ({
 	agentSwitch: undefined as AgentSwitchProps | undefined,
 	stageAttachments: undefined as unknown,
 	settingsReady: undefined as boolean | undefined,
+	planning: undefined as undefined | { hideHeader?: boolean; permissionNote?: string; onPreviewRollback?: unknown },
 	workspaceSend: undefined as
 		| undefined
 		| ((text: string, attachments: undefined, clientMessageId: string) => Promise<unknown>),
@@ -200,7 +201,13 @@ vi.mock("./ChatWorkspace", async () => {
 			findRequest,
 			onFindRequestHandled,
 			welcomeHeading,
+			hideHeader,
+			permissionNote,
+			onPreviewRollback,
 		}: {
+			hideHeader?: boolean;
+			permissionNote?: string;
+			onPreviewRollback?: unknown;
 			welcomeHeading?: string;
 			importBlock?: string;
 			onSend: typeof sideMocks.workspaceSend;
@@ -232,6 +239,7 @@ vi.mock("./ChatWorkspace", async () => {
 			sideMocks.settingsReady = settingsReady;
 			sideMocks.attach = onAddToSideChat;
 			sideMocks.agentSwitch = agentSwitch;
+			sideMocks.planning = { hideHeader, permissionNote, onPreviewRollback };
 			const [mountedSessionId] = useState(snapshot.sessionId);
 			return (
 				<div>
@@ -1932,5 +1940,32 @@ describe("selection side-chat operation ownership", () => {
 		view.unmount();
 		await act(async()=>{resolve({id:"old-side"});await expect(request).rejects.toThrow("no longer active");});
 		expect(sideMocks.show).not.toHaveBeenCalled();
+	});
+});
+
+describe("SessionChatSurface in Planning", () => {
+	it("drops the header, side chats and file restore, fixes the permission and limits the agents", () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<Wrapper client={client}>
+				<SessionChatSurface session={{ ...session, kind: undefined }} planning />
+			</Wrapper>,
+		);
+		expect(sideMocks.planning).toEqual({ hideHeader: true, permissionNote: "Read only", onPreviewRollback: undefined });
+		expect(sideMocks.attach).toBeUndefined();
+		expect(sideMocks.agentSwitch?.only).toEqual(["claude-code", "codex"]);
+		expect(screen.getByTestId("remember-available").textContent).toBe("false");
+	});
+
+	it("leaves an ordinary chat as it was", () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<Wrapper client={client}>
+				<SessionChatSurface session={session} />
+			</Wrapper>,
+		);
+		expect(sideMocks.planning?.hideHeader).toBeFalsy();
+		expect(sideMocks.planning?.permissionNote).toBeUndefined();
+		expect(sideMocks.agentSwitch?.only).toBeUndefined();
 	});
 });

@@ -249,6 +249,7 @@ import { createAwakeDownloadBridge } from "./main/awake-download-bridge";
 import { createBrowserDownloadManager } from "./main/browser-download-manager";
 import { registerAgentLoginIpc } from "./main/agent-login-ipc";
 import { registerChatImageIpc } from "./main/chat-image-ipc";
+import { registerPlanningDocumentIpc } from "./main/planning-document-ipc";
 import { createArtifactSnapshotStore, registerArtifactSnapshotIpc, registerArtifactSnapshotProtocol } from "./main/artifact-snapshots";
 import { ARTIFACT_SNAPSHOT_SCHEME } from "./shared/artifact-snapshot";
 import { createArtifactSnapshotRenderer } from "./main/artifact-snapshot-window";
@@ -4306,6 +4307,14 @@ ipcMain.handle("clipboard:writeText", async (_event, text: string) => {
 	}
 });
 ipcMain.handle("clipboard:readText", () => clipboard.readText());
+registerPlanningDocumentIpc({
+	ipcMain,
+	dialog,
+	downloadsDirectory: () => app.getPath("downloads"),
+	exportsDirectory: path.join(desktopDataDir, "planning-exports"),
+	openPath: (filePath) => shell.openPath(filePath),
+	showItemInFolder: (filePath) => shell.showItemInFolder(filePath),
+});
 registerChatImageIpc({
 	ipcMain,
 	clipboard: { writeImage: writeClipboardImage },

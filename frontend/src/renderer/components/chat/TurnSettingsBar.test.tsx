@@ -2169,3 +2169,13 @@ describe("composer add menu", () => {
 		expect(screen.queryByText("Fast mode")).not.toBeInTheDocument();
 	});
 });
+
+describe("a fixed permission", () => {
+	it("is named in place of the permission picker", () => {
+		render(
+			<TurnSettingsBar models={[]} settings={{}} harness="claude-code" permissionNote="Read only" configOptions={OPTIONS} onChange={vi.fn()} onChangeConfigOption={vi.fn()} />,
+		);
+		expect(screen.getByText("Read only")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /Permission|Approval|Bypass/ })).not.toBeInTheDocument();
+	});
+});
