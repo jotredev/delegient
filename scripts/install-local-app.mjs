@@ -24,7 +24,7 @@ import {
 	rmSync,
 	statSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -396,6 +396,10 @@ export function prepareApp({ root, dest, arch, exec }) {
 	return staging;
 }
 
+// The app skips moving an older install's ~/.ao once its state directory exists,
+// so the log never creates it. The build's caches still do.
+export const logDirectory = (stateDir) => (existsSync(stateDir) ? join(stateDir, "logs") : tmpdir());
+
 // Restarting the app can close the terminal this runs in, so the swap continues
 // in its own session and this process only relays its output.
 async function swapDetached(logDir, lock) {
@@ -461,7 +465,7 @@ async function main(argv) {
 		prepareApp({ root: repoRoot, dest, arch: process.arch, exec: run });
 		// Always detached: the app may be opened at any moment, and restarting it
 		// must not depend on this terminal.
-		await swapDetached(join(io.stateDir, "logs"), lock);
+		await swapDetached(logDirectory(io.stateDir), lock);
 	} finally {
 		closeSync(lock);
 	}

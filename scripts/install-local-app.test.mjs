@@ -12,6 +12,7 @@ import {
 	claimInstall,
 	destination,
 	launchEnvironment,
+	logDirectory,
 	needsInstall,
 	packagedAppPath,
 	prepareApp,
@@ -365,6 +366,14 @@ test("keeps the lock while the detached swap holds it, and frees it after", macO
 	swap.kill();
 	await new Promise((resolve) => swap.on("exit", resolve));
 	closeSync(claimInstall(dest));
+});
+
+test("does not create the state directory just to write its log", (t) => {
+	const stateDir = join(packageDir(t), ".delegient");
+	assert.equal(logDirectory(stateDir), tmpdir());
+	assert.equal(existsSync(stateDir), false);
+	mkdirSync(stateDir);
+	assert.equal(logDirectory(stateDir), join(stateDir, "logs"));
 });
 
 test("runs the binary by its real name", () => {
