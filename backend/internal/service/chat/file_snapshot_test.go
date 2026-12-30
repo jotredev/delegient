@@ -215,6 +215,74 @@ func newGitHarnessFor(t *testing.T, conv ports.ChatConversation, workspace strin
 	return h
 }
 
+// A planning chat runs in the person's own folder and writes nothing there, so a
+// rollback changes only the conversation: their uncommitted work stays as it is,
+// and no copy of it goes into their repository.
+func TestPlanningChatNeverSnapshotsOrRestoresTheProjectFolder(t *testing.T) {
+	chatsvc.EnableForkSnapshots(true)
+	t.Cleanup(func() { chatsvc.EnableForkSnapshots(false) })
+	recorder := newHistoryRecorder()
+	workspace := gitWorkspace(t)
+	writeWorkspaceFile(t, workspace, "a.txt", "unsaved\n")
+	writeWorkspaceFile(t, workspace, "notes.txt", "untracked\n")
+	refs := gitOutputIn(t, workspace, "for-each-ref")
+	h := newHarnessInWorkspace(t, recorder, func(st *sqlite.Store) chatsvc.Store { return st }, domain.HarnessCodex, workspace,
+		func(cfg *chatsvc.StartConfig) { cfg.Kind = domain.KindPlanner })
+	ctx := context.Background()
+	record, found, err := h.st.GetSession(ctx, testSession)
+	if err != nil || !found {
+		t.Fatalf("read seeded session: found=%v, err=%v", found, err)
+	}
+	record.Kind, record.Metadata.WorkspacePath = domain.KindPlanner, workspace
+	if err := h.st.UpdateSession(ctx, record); err != nil {
+		t.Fatalf("record planning chat: %v", err)
+	}
+
+	first := completeTurn(t, h, "first", "provider-turn-1")
+	h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool { return len(s.Messages) == 2 })
+	writeWorkspaceFile(t, workspace, "a.txt", "edited between turns\n")
+	second := completeTurn(t, h, "second", "provider-turn-2")
+	h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool { return len(s.Messages) == 4 })
+	writeWorkspaceFile(t, workspace, "added.txt", "also theirs\n")
+	untouched := func(when string) {
+		t.Helper()
+		for name, want := range map[string]string{"a.txt": "edited between turns\n", "notes.txt": "untracked\n", "added.txt": "also theirs\n"} {
+			if got := readWorkspaceFile(t, workspace, name); got != want {
+				t.Fatalf("%s: %s = %q, want %q", when, name, got, want)
+			}
+		}
+	}
+	if got := gitOutputIn(t, workspace, "for-each-ref"); got != refs {
+		t.Fatalf("turns added refs to the person's repository:\n%s", got)
+	}
+
+	preview, err := h.svc.RollbackPreview(ctx, testSession, second)
+	if err != nil || preview.Unavailable == "" || preview.PlanID != "" || len(preview.Changes) != 0 {
+		t.Fatalf("preview = %+v, %v; want files unavailable", preview, err)
+	}
+	if discarded, err := h.svc.Rollback(ctx, testSession, second, ""); err != nil || discarded != 1 {
+		t.Fatalf("conversation rollback = %d, %v", discarded, err)
+	}
+	untouched("after rolling the conversation back")
+
+	// Even a plan id that matches a snapshot restores nothing.
+	ref := filesnapshot.Ref(testSession, first)
+	if err := filesnapshot.Capture(ctx, workspace, ref); err != nil {
+		t.Fatalf("capture: %v", err)
+	}
+	writeWorkspaceFile(t, workspace, "a.txt", "newer\n")
+	plan, err := filesnapshot.Plan(ctx, workspace, ref)
+	if err != nil || plan.PlanID == "" {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	if _, err := h.svc.Rollback(ctx, testSession, first, plan.PlanID); !errors.Is(err, chatsvc.ErrFilesNotRestorable) {
+		t.Fatalf("rollback with files = %v, want ErrFilesNotRestorable", err)
+	}
+	if got := readWorkspaceFile(t, workspace, "a.txt"); got != "newer\n" {
+		t.Fatalf("a.txt = %q, want it untouched", got)
+	}
+}
+
 func gitWorkspace(t *testing.T) string {
 	t.Helper()
 	workspace := t.TempDir()

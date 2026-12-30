@@ -227,6 +227,9 @@ type Controller struct {
 	// workspacePath is the worktree whose files are snapshotted before each turn
 	// and restored by a rollback.
 	workspacePath string
+	// usesProjectFolder marks a planning chat, whose workspacePath is the
+	// person's own folder: its files are never snapshotted or restored.
+	usesProjectFolder bool
 	// dataDir holds the session's shared skills; a review's controller has none.
 	dataDir string
 	// skillSharing reports the skill sharing setting; nil is off.

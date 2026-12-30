@@ -79,7 +79,7 @@ func (s *Service) RollbackPreview(ctx context.Context, id domain.SessionID, turn
 		return RollbackPreview{}, fmt.Errorf("%w: turn %s is not in this session's conversation",
 			domain.ErrNoConversationTurn, turnID)
 	}
-	restore, unavailable, err := planFileRestore(ctx, record.Metadata.WorkspacePath, id, turnID)
+	restore, unavailable, err := planFileRestore(ctx, record.Kind.UsesProjectFolder(), record.Metadata.WorkspacePath, id, turnID)
 	if err != nil {
 		return RollbackPreview{}, err
 	}
@@ -91,7 +91,7 @@ func (s *Service) RollbackPreview(ctx context.Context, id domain.SessionID, turn
 // confirmed. What it overwrites is saved under a ref first, so it outlives the
 // rollback, and a failed write is undone before this returns.
 func (c *Controller) restoreFiles(ctx context.Context, turnID, planID string) (filesnapshot.Restore, error) {
-	restore, unavailable, err := planFileRestore(ctx, c.workspacePath, c.sessionID, turnID)
+	restore, unavailable, err := planFileRestore(ctx, c.usesProjectFolder, c.workspacePath, c.sessionID, turnID)
 	if err != nil {
 		return filesnapshot.Restore{}, err
 	}
@@ -115,7 +115,12 @@ func (c *Controller) restoreFiles(ctx context.Context, turnID, planID string) (f
 
 // planFileRestore works out how to put the worktree back to before turnID. A
 // non-empty unavailable says, in words a user can act on, why it cannot be.
-func planFileRestore(ctx context.Context, workspace string, session domain.SessionID, turnID string) (filesnapshot.Restore, string, error) {
+func planFileRestore(ctx context.Context, usesProjectFolder bool, workspace string, session domain.SessionID, turnID string) (filesnapshot.Restore, string, error) {
+	// A planning chat writes nothing, so anything a restore would undo there is
+	// the person's own work.
+	if usesProjectFolder {
+		return filesnapshot.Restore{}, "this is a planning chat, which never changes the project's files", nil
+	}
 	if workspace == "" {
 		return filesnapshot.Restore{}, "this session has no workspace", nil
 	}
@@ -147,6 +152,11 @@ func planFileRestore(ctx context.Context, workspace string, session domain.Sessi
 // from an older turn, gets one; other turns never wait for it. A failure never
 // holds the turn: it only means that turn's files can't be restored or forked.
 func (c *Controller) snapshotFiles(ctx context.Context, turnIDs []string) {
+	// The project folder is the person's: no copy of it goes into their
+	// repository, neither to roll back nor to fork.
+	if c.usesProjectFolder {
+		return
+	}
 	_, rollsBack := c.conv.(ports.ChatRollbacker)
 	forForks := forkSnapshots.Load() && forksOlderTurns(c.harness) && c.reviewID == ""
 	// The session's artifacts are kept alongside the files, not after them, so
