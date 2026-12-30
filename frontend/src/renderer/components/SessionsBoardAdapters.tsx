@@ -28,6 +28,7 @@ import { workerQueueQueryKey } from "../hooks/useWorkerQueue";
 import { keptArtifactsQueryKey } from "../hooks/useKeptArtifacts";
 import { useSettings } from "../hooks/useSettings";
 import { prepareUnpublish, sessionDeleteTargets, sessionPublishedCheck, warnLinksStillLive } from "../lib/unpublish-artifacts";
+import { useUiStore } from "../stores/ui-store";
 import { sessionBranchPresentation } from "../lib/session-branch";
 import { BranchNamingLabel } from "./BranchNamingLabel";
 import { formatTimeCompact } from "../lib/format-time";
@@ -932,6 +933,37 @@ const DELETION_CAUSES = {
 	unchecked: "deleteOrchestrator.cause.unchecked",
 } as const satisfies Record<DeletionItem["cause"], MessageKey>;
 
+type KeptBranch = components["schemas"]["OrchestratorKeptBranch"];
+
+const KEPT_REASONS = {
+	default: "deleteOrchestrator.branches.reason.default",
+	protected: "deleteOrchestrator.branches.reason.protected",
+	in_use: "deleteOrchestrator.branches.reason.in_use",
+	other_pr: "deleteOrchestrator.branches.reason.other_pr",
+	new_commits: "deleteOrchestrator.branches.reason.new_commits",
+	checked_out: "deleteOrchestrator.branches.reason.checked_out",
+	not_created: "deleteOrchestrator.branches.reason.not_created",
+	unreachable: "deleteOrchestrator.branches.reason.unreachable",
+	no_provider: "deleteOrchestrator.branches.reason.no_provider",
+	refused: "deleteOrchestrator.branches.reason.refused",
+	failed: "deleteOrchestrator.branches.reason.failed",
+} as const satisfies Record<KeptBranch["reason"], MessageKey>;
+
+/** Says which branches a deletion could not remove; it stays until dismissed. */
+function warnKeptBranches(t: TFunction, kept: KeptBranch[]) {
+	if (kept.length === 0) return;
+	const lines = kept.map((item) => {
+		const branch = [item.repo, item.branch].filter(Boolean).join("/");
+		const reason = t(KEPT_REASONS[item.reason], { detail: item.detail ?? "" });
+		return t(item.remote ? "deleteOrchestrator.branches.remote" : "deleteOrchestrator.branches.local", { branch, reason });
+	});
+	useUiStore.getState().showGlobalToast(t("deleteOrchestrator.branches.title", { count: kept.length }), lines.join("\n"), {
+		tone: "error",
+		durationMs: 0,
+		dismissible: true,
+	});
+}
+
 /**
  * The one confirmation for deleting an orchestrator, running or archived, with
  * its workers. The daemon says what would be lost; what was shown is sent back,
@@ -988,7 +1020,7 @@ export function DeleteOrchestratorDialog({
 		setError(null);
 		try {
 			const links = await artifacts.prepareLinks();
-			const { error: deleteError } = await client.POST("/api/v1/sessions/{sessionId}/deletion", {
+			const { data: deleted, error: deleteError } = await client.POST("/api/v1/sessions/{sessionId}/deletion", {
 				params: { path: { sessionId: session.id } },
 				body: { acknowledged: pending.map((item) => item.key), ...(artifacts.keeping ? { keepArtifacts: true } : {}) },
 			});
@@ -1003,6 +1035,7 @@ export function DeleteOrchestratorDialog({
 			}
 			onOpenChange(false);
 			onDeleted?.();
+			warnKeptBranches(t, deleted?.keptBranches ?? []);
 			if (router?.state.location.pathname.split("/").includes(session.id)) {
 				void navigate(hostId
 					? { to: "/host/$hostId/project/$projectId", params: { hostId, projectId: workspaceId } }

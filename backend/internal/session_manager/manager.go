@@ -7191,6 +7191,17 @@ func DefaultSpawnBranch(id domain.SessionID, kind domain.SessionKind, prefix str
 	return defaultSessionBranch(id, kind, prefix, branchNamespace)
 }
 
+// GeneratedBranches are the branches this installation generates for a session.
+// Another installation sharing a clone generates different ones.
+func GeneratedBranches(project domain.ProjectRecord, rec domain.SessionRecord, dataDir string) []string {
+	kind := project.Kind.WithDefault()
+	own := DefaultSpawnBranch(rec.ID, domain.KindWorker, "", kind, dataDir)
+	if rec.Kind != domain.KindOrchestrator {
+		return []string{own}
+	}
+	return []string{own, DefaultSpawnBranch(rec.ID, domain.KindOrchestrator, sessionPrefix(project), kind, dataDir)}
+}
+
 // DefaultOrchestratorBranch returns the branch every orchestrator of a project
 // shared before each got its own (see domain.OrchestratorWorktreeName), in the
 // current data-dir namespace. Sessions created then still record it.

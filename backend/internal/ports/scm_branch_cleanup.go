@@ -28,3 +28,38 @@ type MergedBranchWorkspace interface {
 	DeleteMergedBranch(ctx context.Context, repo, branch, mergedHead string) (kept string, err error)
 	UnsavedWork(ctx context.Context, path, mergedHead string) (reason string, err error)
 }
+
+// SCMBranch is what the provider says about one branch right now.
+type SCMBranch struct {
+	Tip                string // "" when the branch does not exist
+	Default, Protected bool
+	// BasePRs holds the head branch of each open pull request into it, "" for
+	// one that comes from a fork or could not be listed.
+	BasePRs []string
+}
+
+// SCMBranchDiscarder deletes the branches of work the person chose to lose.
+type SCMBranchDiscarder interface {
+	ParseRepository(remote string) (SCMRepo, bool)
+	InspectBranch(ctx context.Context, repo SCMRepo, branch string) (SCMBranch, error)
+	// DeleteBranchAt deletes branch only while it is still at tip. It returns
+	// why the provider will not delete it, or "" once it is gone.
+	DeleteBranchAt(ctx context.Context, repo SCMRepo, branch, tip string) (kept string, err error)
+}
+
+// DiscardBranchWorkspace is the local half of the same deletion.
+type DiscardBranchWorkspace interface {
+	LocalBranches(ctx context.Context, repo string) (map[string]string, error)
+	// BranchTips maps the local branches, and origin's as last seen, to their
+	// commits.
+	BranchTips(ctx context.Context, repo string) (local, origin map[string]string, err error)
+	// ContainsCommit reports whether commit is of or one of its ancestors. A
+	// commit this clone does not have is contained in nothing.
+	ContainsCommit(ctx context.Context, repo, commit, of string) (bool, error)
+	// CheckedOutAt is the folder that has branch checked out, "" for none.
+	CheckedOutAt(ctx context.Context, repo, branch string) (string, error)
+	// DeleteBranchAt deletes the local branch only while it is still at tip.
+	DeleteBranchAt(ctx context.Context, repo, branch, tip string) error
+	// ForgetOriginBranch drops the record of a branch origin no longer has.
+	ForgetOriginBranch(ctx context.Context, repo, branch string) error
+}

@@ -11979,7 +11979,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeleteSessionResponse'
+                $ref: '#/components/schemas/DeleteOrchestratorResponse'
           description: OK
         "400":
           content:
@@ -24415,6 +24415,21 @@ components:
         keepArtifacts:
           type: boolean
       type: object
+    DeleteOrchestratorResponse:
+      properties:
+        keptBranches:
+          items:
+            $ref: '#/components/schemas/OrchestratorKeptBranch'
+          type: array
+        ok:
+          type: boolean
+        sessionId:
+          type: string
+      required:
+      - ok
+      - sessionId
+      - keptBranches
+      type: object
     DeleteSessionResponse:
       properties:
         ok:
@@ -26807,6 +26822,36 @@ components:
       - workers
       - pending
       - keptHistories
+      type: object
+    OrchestratorKeptBranch:
+      properties:
+        branch:
+          type: string
+        detail:
+          description: The session, folder or error behind the reason.
+          type: string
+        reason:
+          enum:
+          - default
+          - protected
+          - in_use
+          - other_pr
+          - new_commits
+          - checked_out
+          - not_created
+          - unreachable
+          - no_provider
+          - refused
+          - failed
+          type: string
+        remote:
+          description: Only the provider's copy stayed.
+          type: boolean
+        repo:
+          description: Repository of a workspace project.
+          type: string
+      required:
+      - reason
       type: object
     OrchestratorResponse:
       properties:

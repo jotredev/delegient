@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -161,5 +162,53 @@ func TestMergedPR(t *testing.T) {
 	got, err := newProviderForTest(t, f).MergedPR(ctx(), validMergeRequest().PR)
 	if err != nil || got != (ports.SCMMergedPR{Merged: true, HeadSHA: mergedHead, BaseBranch: "main"}) {
 		t.Fatalf("got = %+v, err = %v", got, err)
+	}
+}
+
+func TestInspectBranch_ReportsProtectionAndThePullRequestsIntoIt(t *testing.T) {
+	f := newFakeGH(t)
+	f.on(http.MethodPost, "/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"repository": map[string]any{
+			"defaultBranchRef": map[string]any{"name": "main"},
+			"ref":              map[string]any{"target": map[string]any{"oid": oldTip}, "branchProtectionRule": map[string]any{"id": "BPR_1"}},
+			"asBase": map[string]any{"totalCount": 3, "nodes": []any{
+				map[string]any{"headRefName": "feat/a", "isCrossRepository": false},
+				map[string]any{"headRefName": "feat/b", "isCrossRepository": true},
+			}},
+		}}})
+	})
+
+	got, err := newProviderForTest(t, f).InspectBranch(ctx(), validMergeRequest().PR.Repo, "feat/x")
+
+	// The third pull request was not listed, so it counts as someone else's.
+	want := ports.SCMBranch{Tip: oldTip, Protected: true, BasePRs: []string{"feat/a", "", ""}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("InspectBranch = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestDeleteBranchAt_DeletesOnlyAtThatCommit(t *testing.T) {
+	b := &fakeBranch{tip: oldTip, asHead: 1}
+	kept, err := b.serve(t).DeleteBranchAt(ctx(), validMergeRequest().PR.Repo, "feat/x", oldTip)
+	if err != nil || kept != "" || b.deletedBeforeOid != oldTip || b.deletedQualifiedName != "refs/heads/feat/x" {
+		t.Fatalf("kept = %q, err = %v, branch = %+v", kept, err, b)
+	}
+
+	moved := &fakeBranch{tip: movedTip}
+	kept, err = moved.serve(t).DeleteBranchAt(ctx(), validMergeRequest().PR.Repo, "feat/x", oldTip)
+	if err != nil || kept == "" || moved.deletes != 0 {
+		t.Fatalf("a moved branch: kept = %q, err = %v, deletes = %d", kept, err, moved.deletes)
+	}
+
+	gone := &fakeBranch{}
+	kept, err = gone.serve(t).DeleteBranchAt(ctx(), validMergeRequest().PR.Repo, "feat/x", oldTip)
+	if err != nil || kept != "" || gone.deletes != 0 {
+		t.Fatalf("a branch already gone: kept = %q, err = %v", kept, err)
+	}
+
+	refused := &fakeBranch{tip: oldTip, tipAfterError: oldTip, mutationError: "Cannot delete a protected branch"}
+	kept, err = refused.serve(t).DeleteBranchAt(ctx(), validMergeRequest().PR.Repo, "feat/x", oldTip)
+	if err != nil || kept == "" {
+		t.Fatalf("a refused delete: kept = %q, err = %v", kept, err)
 	}
 }

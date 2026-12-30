@@ -62,6 +62,20 @@ type DeleteOrchestratorOptions struct {
 	// Stopped, when set, runs once the orchestrator is stopped, to cancel its
 	// queued tasks.
 	Stopped func() error
+	// BranchesKept, when set, receives the branches that could not be deleted.
+	BranchesKept func([]domain.KeptBranch)
+}
+
+// branchDiscarder deletes the branches an orchestrator and its workers created.
+// *pr.BranchDiscard implements it.
+type branchDiscarder interface {
+	PlanDiscard(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord) (func(context.Context) []domain.KeptBranch, error)
+}
+
+// sessionFolderCleaner removes a stopped session's folder ahead of its record,
+// so that no branch of it is still checked out.
+type sessionFolderCleaner interface {
+	CleanupSession(ctx context.Context, id domain.SessionID) (string, error)
 }
 
 // Both are optional so focused fakes keep implementing the stable commander
@@ -206,10 +220,11 @@ var errOrchestratorWorkChanged = apierr.Conflict("ORCHESTRATOR_WORK_CHANGED",
 	"There is pending work you have not confirmed, so it was not deleted.", nil)
 
 // DeleteOrchestrator is the single place that deletes an orchestrator and all
-// it owns: itself, its workers and reviewers, and everything they take up on
-// this computer. It stops the orchestrator, cancels its queue, stops and
+// it owns: itself, its workers and reviewers, everything they take up on this
+// computer, and the branches they created, here and at the provider. It stops the orchestrator, cancels its queue, stops and
 // deletes its workers, and deletes it last, so that after a failure it remains,
-// archived at worst, and the call can be repeated. Pending work the person did
+// archived at worst, and the call can be repeated. A branch that cannot be
+// deleted does not stop it. Pending work the person did
 // not acknowledge stops it before anything is lost.
 func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, opts DeleteOrchestratorOptions) error {
 	orchestrator, err := s.orchestratorRecord(ctx, id)
@@ -263,6 +278,9 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
+	if err := s.discardBranches(ctx, orchestrator, workers, opts); err != nil {
+		return err
+	}
 	for _, worker := range workers {
 		if err := s.purgeSession(ctx, worker.ID, opts); err != nil {
 			return incompleteDeletion(worker, err)
@@ -280,19 +298,57 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	return nil
 }
 
-// purgeSession deletes one stopped session and what it takes up on disk. It is
-// forced, losing uncommitted changes, only when the person accepted losing
-// that session's work.
-func (s *Service) purgeSession(ctx context.Context, id domain.SessionID, opts DeleteOrchestratorOptions) error {
-	if releaser, ok := s.manager.(sessionReleaser); ok {
-		force := slices.ContainsFunc(opts.Acknowledged, func(key string) bool {
-			parts := strings.SplitN(key, ":", 3)
-			return len(parts) > 1 && parts[1] == string(id) &&
-				slices.Contains([]string{PendingDirty, PendingWorking, PendingWaiting, PendingUnchecked}, parts[0])
-		})
-		if err := releaser.ReleaseSessionForDelete(ctx, id, force); err != nil {
-			return toAPIError(err)
+// discardBranches deletes their branches while the records that prove they are
+// theirs still exist, so that a repeated call finds them again. Their folders
+// go first: git keeps a branch a folder has checked out.
+func (s *Service) discardBranches(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, opts DeleteOrchestratorOptions) error {
+	if s.branches == nil {
+		return nil
+	}
+	discard, err := s.branches.PlanDiscard(ctx, orchestrator, workers)
+	if err != nil {
+		return toAPIError(err)
+	}
+	for _, rec := range append(slices.Clone(workers), orchestrator) {
+		if err := s.releaseSession(ctx, rec.ID, opts); err != nil {
+			return incompleteDeletion(rec, err)
 		}
+		if cleaner, ok := s.manager.(sessionFolderCleaner); ok {
+			// A folder that stays keeps its branch, which is then reported.
+			if _, err := cleaner.CleanupSession(ctx, rec.ID); err != nil && s.logger != nil {
+				s.logger.Warn("delete orchestrator: folder not released", "session", rec.ID, "err", err)
+			}
+		}
+	}
+	if kept := discard(ctx); opts.BranchesKept != nil {
+		opts.BranchesKept(kept)
+	}
+	return nil
+}
+
+// releaseSession removes what AO keeps for a stopped session. It is forced,
+// losing uncommitted changes, only when the person accepted losing that
+// session's work.
+func (s *Service) releaseSession(ctx context.Context, id domain.SessionID, opts DeleteOrchestratorOptions) error {
+	releaser, ok := s.manager.(sessionReleaser)
+	if !ok {
+		return nil
+	}
+	force := slices.ContainsFunc(opts.Acknowledged, func(key string) bool {
+		parts := strings.SplitN(key, ":", 3)
+		return len(parts) > 1 && parts[1] == string(id) &&
+			slices.Contains([]string{PendingDirty, PendingWorking, PendingWaiting, PendingUnchecked}, parts[0])
+	})
+	if err := releaser.ReleaseSessionForDelete(ctx, id, force); err != nil {
+		return toAPIError(err)
+	}
+	return nil
+}
+
+// purgeSession deletes one stopped session and what it takes up on disk.
+func (s *Service) purgeSession(ctx context.Context, id domain.SessionID, opts DeleteOrchestratorOptions) error {
+	if err := s.releaseSession(ctx, id, opts); err != nil {
+		return err
 	}
 	var err error
 	if opts.KeepArtifacts {
