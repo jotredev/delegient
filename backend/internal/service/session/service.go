@@ -1563,6 +1563,14 @@ func restoreModeView(mode sessionmanager.RestoreMode) RestoreModeView {
 
 // Kill delegates terminal intent and teardown to the internal manager.
 func (s *Service) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
+	freed, err := s.kill(ctx, id)
+	if err == nil {
+		s.reclaimBuildCache(ctx, id)
+	}
+	return freed, err
+}
+
+func (s *Service) kill(ctx context.Context, id domain.SessionID) (bool, error) {
 	s.cancelTitleRefinement(id)
 	before, live := s.liveSessionBeforeEnd(ctx, id)
 	freed, err := s.manager.Kill(ctx, id)
@@ -1592,6 +1600,7 @@ func (s *Service) RequestKill(ctx context.Context, id domain.SessionID) (session
 		s.recordTerminated(ctx, id, actionStatusForError(err), apiErr)
 		return result, apiErr
 	}
+	s.reclaimBuildCache(ctx, id)
 	// RequestKill can acknowledge terminal intent while cleanup still runs.
 	// A later cleanup failure must not leave a completed action in chat.
 	if !result.CleanupPending {

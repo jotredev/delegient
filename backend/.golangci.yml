@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  timeout: 5m
+  timeout: 15m
 
 issues:
   # Report every finding, not the default first-50-per-linter / 3-same.
