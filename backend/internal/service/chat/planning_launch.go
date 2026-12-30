@@ -26,7 +26,7 @@ func applyPlanningLaunch(cfg *StartConfig) {
 	if planner {
 		cfg.ReadOnly = true
 	}
-	var servers []ports.ChatMCPServerConfig
+	servers := make([]ports.ChatMCPServerConfig, 0, len(cfg.MCPServers))
 	for _, server := range cfg.MCPServers {
 		if server.Name == delegientToolServer {
 			server.Env = markPlanningEnv(server.Env, planner)

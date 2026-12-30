@@ -213,20 +213,23 @@ func keychainLoginError(source string, env map[string]string) error {
 			return nil
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(source, "config.toml"))
-	if err != nil {
+	if !keychainOnly(filepath.Join(source, "config.toml")) {
 		return nil
 	}
+	return ports.NewChatProviderFailure("Planning cannot use this Codex sign-in", ports.PlanningSignInMessage, ports.ErrPlanningSignIn)
+}
+
+// keychainOnly reports whether the config keeps OpenAI's sign-in in the system
+// keychain. A config that cannot be read is Codex's to report.
+func keychainOnly(path string) bool {
+	data, err := os.ReadFile(path)
 	var config struct {
 		Store    string `toml:"cli_auth_credentials_store"`
 		Provider string `toml:"model_provider"`
 	}
-	// A config Codex cannot read either is Codex's to report.
-	if toml.Unmarshal(data, &config) != nil || (config.Store != "keyring" && config.Store != "auto") ||
-		(config.Provider != "" && config.Provider != "openai") {
-		return nil
-	}
-	return ports.NewChatProviderFailure("Planning cannot use this Codex sign-in", ports.PlanningSignInMessage, ports.ErrPlanningSignIn)
+	return err == nil && toml.Unmarshal(data, &config) == nil &&
+		(config.Store == "keyring" || config.Store == "auto") &&
+		(config.Provider == "" || config.Provider == "openai")
 }
 
 // applyPlanningPolicy lets a planning chat ask about one thing only: the
