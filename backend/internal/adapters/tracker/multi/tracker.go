@@ -70,6 +70,21 @@ func (m *Tracker) List(ctx context.Context, repo domain.TrackerRepo, filter doma
 	return t.List(ctx, repo, filter)
 }
 
+// CreateIssue delegates to the sub-tracker matching repo.Provider.
+func (m *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error) {
+	t, err := m.resolve(string(repo.Provider))
+	if err != nil {
+		return domain.Issue{}, fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	creator, ok := t.(ports.IssueCreator)
+	if !ok {
+		return domain.Issue{}, fmt.Errorf("%w: %s cannot create issues", ports.ErrIssueNotCreated, repo.Provider)
+	}
+	return creator.CreateIssue(ctx, repo, title, body)
+}
+
+var _ ports.IssueCreator = (*Tracker)(nil)
+
 // Preflight probes every registered sub-tracker. The first error is
 // returned, but all trackers are probed so a transient failure from one
 // does not mask a successful verification from another. When no

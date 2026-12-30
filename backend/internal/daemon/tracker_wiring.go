@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -146,6 +147,18 @@ func (t *lazyTracker) Get(ctx context.Context, id domain.TrackerID) (domain.Issu
 		return domain.Issue{}, err
 	}
 	return tracker.Get(ctx, id)
+}
+
+func (t *lazyTracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error) {
+	tracker, err := t.resolve()
+	if err != nil {
+		return domain.Issue{}, fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	creator, ok := tracker.(ports.IssueCreator)
+	if !ok {
+		return domain.Issue{}, fmt.Errorf("%w: %s cannot create issues", ports.ErrIssueNotCreated, t.name)
+	}
+	return creator.CreateIssue(ctx, repo, title, body)
 }
 
 func (t *lazyTracker) List(ctx context.Context, repo domain.TrackerRepo, filter domain.ListFilter) ([]domain.Issue, error) {

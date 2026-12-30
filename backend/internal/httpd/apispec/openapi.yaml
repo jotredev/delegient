@@ -7165,7 +7165,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PlanningIdeasRequest'
+              $ref: '#/components/schemas/CreatePlanningIssuesRequest'
         required: true
       responses:
         "200":
@@ -7204,7 +7204,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Create issues from ideas (not available yet)
+      summary: Create one issue per idea, or preview it
       tags:
       - planning
   /api/v1/projects/{projectId}/planning/issues/{number}:
@@ -7280,7 +7280,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PlanningIdeasRequest'
+              $ref: '#/components/schemas/LaunchPlanningIdeasRequest'
         required: true
       responses:
         "201":
@@ -7307,6 +7307,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
         "500":
           content:
             application/json:
@@ -7319,7 +7325,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Launch ideas into an orchestrator (not available yet)
+      summary: Launch ideas into an orchestrator
       tags:
       - planning
   /api/v1/projects/clone:
@@ -25059,13 +25065,30 @@ components:
       required:
       - title
       type: object
+    CreatePlanningIssuesRequest:
+      properties:
+        ideaIds:
+          items:
+            type: string
+          type: array
+        preview:
+          type: boolean
+      required:
+      - ideaIds
+      type: object
     CreatePlanningIssuesResponse:
       properties:
+        provider:
+          type: string
+        repo:
+          type: string
         results:
           items:
             $ref: '#/components/schemas/PlanningIssueResult'
           type: array
       required:
+      - provider
+      - repo
       - results
       type: object
     CreateReportRequest:
@@ -26444,6 +26467,18 @@ components:
       required:
       - ok
       - sessionId
+      type: object
+    LaunchPlanningIdeasRequest:
+      properties:
+        ideaIds:
+          items:
+            type: string
+          type: array
+        requestId:
+          type: string
+      required:
+      - ideaIds
+      - requestId
       type: object
     LaunchPlanningIdeasResponse:
       properties:
@@ -28319,15 +28354,6 @@ components:
       - author
       - createdAt
       type: object
-    PlanningIdeasRequest:
-      properties:
-        ideaIds:
-          items:
-            type: string
-          type: array
-      required:
-      - ideaIds
-      type: object
     PlanningIssue:
       properties:
         body:
@@ -28385,12 +28411,17 @@ components:
       properties:
         error:
           type: string
+        errorCode:
+          type: string
         ideaId:
           type: string
         issue:
           $ref: '#/components/schemas/PlanningIssueRef'
+        title:
+          type: string
       required:
       - ideaId
+      - title
       type: object
     PlanningLaunch:
       properties:
