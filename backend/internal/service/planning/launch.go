@@ -26,6 +26,8 @@ type LaunchStore interface {
 	ListPRFactsForSession(ctx context.Context, id domain.SessionID) ([]domain.PRFacts, error)
 	AddPlanningLaunch(ctx context.Context, launch domain.PlanningLaunch) error
 	MarkPlanningLaunchIntegrated(ctx context.Context, id string, at time.Time) error
+	GetPlanningLaunchWork(ctx context.Context, launchID string) (domain.PlanningLaunchWork, error)
+	SavePlanningLaunchWork(ctx context.Context, launchID string, work domain.PlanningLaunchWork) error
 	SetPlanningIdeaIssue(ctx context.Context, id string, issue domain.PlanningIssue, now time.Time) error
 	SetPlanningIdeaIssueClosed(ctx context.Context, id string, closedAt *time.Time) error
 	ClaimPlanningIdeaIssueRequest(ctx context.Context, id string, now time.Time) (bool, error)

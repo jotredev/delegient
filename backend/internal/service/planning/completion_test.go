@@ -201,3 +201,89 @@ func TestOpeningPlanningChecksIssuesEveryFewMinutes(t *testing.T) {
 		t.Fatalf("status = %s", w.view(a).Status)
 	}
 }
+
+func TestLaunchPullRequestsSurviveDeletionAndRestart(t *testing.T) {
+	w := newLaunchWorld(t)
+	a := w.newIdea("Alpha", "a")
+	orch, err := w.launch("r1", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := w.pr(orch, 1, false, false)
+	w.sweep()
+	w.remove(orch)
+	w.f.open()
+	w.build()
+	w.sweep()
+	if got := w.view(a).Status; got == "done" {
+		t.Fatal("done before the pull request merged")
+	}
+	w.merged(url)
+	w.sweep()
+	if got := w.view(a).Status; got != "done" {
+		t.Fatalf("status = %s, want done", got)
+	}
+}
+
+func TestDeletingAnIdeaDropsItsLaunchPullRequests(t *testing.T) {
+	w := newLaunchWorld(t)
+	ctx := context.Background()
+	a := w.newIdea("Alpha", "a")
+	orch, err := w.launch("r1", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.pr(orch, 1, false, false)
+	w.sweep()
+	launches, err := w.f.store.ListPlanningIdeaLaunches(ctx, a)
+	if err != nil || len(launches) != 1 {
+		t.Fatal(launches, err)
+	}
+	work, err := w.f.store.GetPlanningLaunchWork(ctx, launches[0].ID)
+	if err != nil || len(work.PRs) != 1 {
+		t.Fatal(work, err)
+	}
+	if err := w.f.store.DeletePlanningIdea(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	work, err = w.f.store.GetPlanningLaunchWork(ctx, launches[0].ID)
+	if err != nil || len(work.PRs) != 0 {
+		t.Fatalf("work = %+v, %v; want none", work, err)
+	}
+}
+
+func TestReplacingAnOrchestratorHandsOverItsLaunches(t *testing.T) {
+	w := newLaunchWorld(t)
+	ctx := context.Background()
+	a := w.newIdea("Alpha", "a")
+	old, err := w.launch("r1", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Opened after the last sweep, so only the hand over can keep it.
+	url := w.pr(old, 1, false, false)
+	if holds, err := w.f.store.OrchestratorHoldsWork(ctx, old); err != nil || !holds {
+		t.Fatalf("holds = %v, %v; an unfinished idea is work", holds, err)
+	}
+	w.end(old)
+	next := w.f.session(domain.KindOrchestrator, "")
+	if err := w.f.store.ReassignOrchestrator(ctx, old, next, w.f.now); err != nil {
+		t.Fatal(err)
+	}
+
+	view := w.view(a)
+	if view.Status != "running" || view.Launches[len(view.Launches)-1].OrchestratorSessionID != string(next) {
+		t.Fatalf("view = %+v, want running in %s", view, next)
+	}
+	again, err := w.launch("r2", a)
+	if err != nil || again != next || len(w.spawns) != 1 {
+		t.Fatalf("relaunch = %s, %v, %d spawns; want the successor", again, err, len(w.spawns))
+	}
+	w.remove(old)
+	w.sweep()
+	w.merged(url)
+	w.sweep()
+	if got := w.view(a).Status; got != "done" {
+		t.Fatalf("status = %s, want done", got)
+	}
+}

@@ -2,12 +2,11 @@ package planning
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
-	"os"
-	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,23 +37,19 @@ const (
 	SweepEvery = 30 * time.Second
 )
 
-// launchLedger is what a launch's orchestrator produced, kept in the data
-// folder because deleting an orchestrator deletes its pull request records.
-type launchLedger struct {
-	PlanID  string               `json:"planId,omitempty"`
-	FinalPR *ledgerPR            `json:"finalPr,omitempty"`
-	PRs     map[string]*ledgerPR `json:"prs,omitempty"`
-	// Working holds the workers last seen with no pull request yet.
-	Working map[domain.SessionID]bool `json:"working,omitempty"`
+// launchWork is what a launch's orchestrator produced. It is stored with the
+// launch because deleting an orchestrator deletes its pull request records.
+type launchWork struct {
+	planID string
+	prs    map[string]*workPR
+	// pending holds the workers last seen with no pull request yet.
+	pending map[domain.SessionID]bool
 }
 
-type ledgerPR struct {
-	URL    string `json:"url"`
-	Number int    `json:"number"`
-	Merged bool   `json:"merged,omitempty"`
-	Closed bool   `json:"closed,omitempty"`
-	// Watched is set while a live session's observer keeps the record current.
-	Watched bool `json:"-"`
+type workPR struct {
+	domain.PlanningLaunchPR
+	// watched is set while a live session's observer keeps the record current.
+	watched bool
 }
 
 // Sweep follows every unfinished launch: it notes what its orchestrator
@@ -101,10 +96,9 @@ func (l *Launcher) sweepProject(ctx context.Context, project domain.ProjectID) e
 	return errors.Join(errs...)
 }
 
-// follow updates one orchestrator's ledger and settles its launches.
+// follow updates what one orchestrator produced and settles its launches.
 func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchestrator domain.SessionID, group []domain.PlanningLaunch, sessions []domain.SessionRecord) error {
-	path := l.ledgerPath(project, orchestrator)
-	ledger, err := readLedger(path)
+	stored, work, err := l.loadWork(ctx, group)
 	if err != nil {
 		return err
 	}
@@ -114,8 +108,8 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 	live := slices.ContainsFunc(sessions, func(rec domain.SessionRecord) bool {
 		return rec.ID == orchestrator && !rec.IsTerminated
 	})
-	if live || ledger.Working == nil {
-		ledger.Working = map[domain.SessionID]bool{}
+	if live {
+		work.pending = map[domain.SessionID]bool{}
 	}
 	for _, rec := range sessions {
 		if rec.ID != orchestrator && rec.OrchestratorSessionID != orchestrator {
@@ -126,62 +120,119 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 			return err
 		}
 		for _, fact := range facts {
-			pr := ledger.pr(fact.URL, fact.Number)
+			pr := work.pr(fact.URL, fact.Number)
 			pr.Merged = pr.Merged || fact.Merged
 			pr.Closed = fact.Closed && !pr.Merged
-			pr.Watched = !rec.IsTerminated
+			pr.watched = !rec.IsTerminated
 		}
 		switch {
 		case rec.Kind != domain.KindWorker:
 		case len(facts) > 0:
-			delete(ledger.Working, rec.ID)
+			delete(work.pending, rec.ID)
 		case !rec.IsTerminated:
-			ledger.Working[rec.ID] = true
+			work.pending[rec.ID] = true
 		}
 	}
 
-	plan, planned := l.launchPlan(ctx, orchestrator, ledger.PlanID)
+	plan, planned := l.launchPlan(ctx, orchestrator, work.planID)
 	if planned {
-		ledger.PlanID = plan.ID
+		work.planID = plan.ID
 		if plan.FinalPR != nil && plan.FinalPR.URL != "" {
-			if ledger.FinalPR == nil || ledger.FinalPR.URL != plan.FinalPR.URL {
-				ledger.FinalPR = &ledgerPR{URL: plan.FinalPR.URL, Number: plan.FinalPR.Number}
+			for _, pr := range work.prs {
+				pr.Final = false
 			}
-			ledger.FinalPR.Merged = ledger.FinalPR.Merged || plan.FinalPR.State == "merged"
-			if known, ok := ledger.PRs[plan.FinalPR.URL]; ok {
-				ledger.FinalPR.Watched = known.Watched
-				ledger.FinalPR.Merged = ledger.FinalPR.Merged || known.Merged
-			}
+			final := work.pr(plan.FinalPR.URL, plan.FinalPR.Number)
+			final.Final = true
+			final.Merged = final.Merged || plan.FinalPR.State == "merged"
 		}
 		if err := l.tiePlanIssue(ctx, project, group, plan); err != nil {
 			return err
 		}
 	}
 
-	l.refresh(ctx, project, orchestrator, &ledger)
+	l.refresh(ctx, project, orchestrator, &work)
 
 	var integrated bool
-	if ledger.PlanID != "" {
+	if work.planID != "" {
+		final := work.final()
 		integrated = (planned && plan.Status == string(domain.WorkflowPlanIntegrated)) ||
-			(ledger.FinalPR != nil && ledger.FinalPR.Merged)
+			(final != nil && final.Merged)
 	} else {
-		integrated = len(ledger.Working) == 0 && len(ledger.PRs) > 0
-		for _, pr := range ledger.PRs {
+		integrated = len(work.pending) == 0 && len(work.prs) > 0
+		for _, pr := range work.prs {
 			integrated = integrated && pr.Merged
 		}
 	}
-	if !integrated {
-		return writeLedger(path, ledger)
-	}
+	next := work.stored()
 	for _, launch := range group {
-		if err := l.store.MarkPlanningLaunchIntegrated(ctx, launch.ID, l.now()); err != nil {
-			return err
+		if !reflect.DeepEqual(stored[launch.ID], next) {
+			if err := l.store.SavePlanningLaunchWork(ctx, launch.ID, next); err != nil {
+				return err
+			}
+		}
+		if integrated {
+			if err := l.store.MarkPlanningLaunchIntegrated(ctx, launch.ID, l.now()); err != nil {
+				return err
+			}
 		}
 	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return err
+	return nil
+}
+
+// loadWork reads what each launch stored and joins it.
+func (l *Launcher) loadWork(ctx context.Context, group []domain.PlanningLaunch) (map[string]domain.PlanningLaunchWork, launchWork, error) {
+	stored := map[string]domain.PlanningLaunchWork{}
+	work := launchWork{prs: map[string]*workPR{}, pending: map[domain.SessionID]bool{}}
+	for _, launch := range group {
+		saved, err := l.store.GetPlanningLaunchWork(ctx, launch.ID)
+		if err != nil {
+			return nil, work, err
+		}
+		stored[launch.ID] = saved
+		if saved.PlanID != "" {
+			work.planID = saved.PlanID
+		}
+		for _, id := range saved.PendingWorkers {
+			work.pending[id] = true
+		}
+		for _, seen := range saved.PRs {
+			pr := work.pr(seen.URL, seen.Number)
+			pr.Merged = pr.Merged || seen.Merged
+			pr.Closed = seen.Closed && !pr.Merged
+			pr.Final = pr.Final || seen.Final
+		}
+	}
+	return stored, work, nil
+}
+
+func (w *launchWork) pr(address string, number int) *workPR {
+	pr, ok := w.prs[address]
+	if !ok {
+		pr = &workPR{PlanningLaunchPR: domain.PlanningLaunchPR{URL: address, Number: number}}
+		w.prs[address] = pr
+	}
+	return pr
+}
+
+func (w *launchWork) final() *workPR {
+	for _, pr := range w.prs {
+		if pr.Final {
+			return pr
+		}
 	}
 	return nil
+}
+
+// stored is the work in the order the store reads it back.
+func (w *launchWork) stored() domain.PlanningLaunchWork {
+	out := domain.PlanningLaunchWork{PlanID: w.planID}
+	for _, id := range slices.Sorted(maps.Keys(w.pending)) {
+		out.PendingWorkers = append(out.PendingWorkers, id)
+	}
+	for _, address := range slices.Sorted(maps.Keys(w.prs)) {
+		out.PRs = append(out.PRs, w.prs[address].PlanningLaunchPR)
+	}
+	return out
 }
 
 // launchPlan reads the orchestrator's plan, or the one seen before it was
@@ -231,25 +282,19 @@ func (l *Launcher) tiePlanIssue(ctx context.Context, project domain.ProjectID, g
 }
 
 // refresh reads from the provider the pull requests no live session watches.
-func (l *Launcher) refresh(ctx context.Context, project domain.ProjectID, orchestrator domain.SessionID, ledger *launchLedger) {
+func (l *Launcher) refresh(ctx context.Context, project domain.ProjectID, orchestrator domain.SessionID, work *launchWork) {
 	if l.prs == nil {
 		return
 	}
-	var stale []*ledgerPR
-	if ledger.PlanID != "" {
+	var stale []*workPR
+	for _, pr := range work.prs {
 		// With a plan only the final pull request decides.
-		if pr := ledger.FinalPR; pr != nil && !pr.Merged && !pr.Watched {
+		if !pr.Merged && !pr.watched && (work.planID == "" || pr.Final) {
 			stale = append(stale, pr)
-		}
-	} else {
-		for _, pr := range ledger.PRs {
-			if !pr.Merged && !pr.Watched {
-				stale = append(stale, pr)
-			}
 		}
 	}
 	var refs []ports.SCMPRRef
-	var asked []*ledgerPR
+	var asked []*workPR
 	for _, pr := range stale {
 		repo, ok := l.prs.ParseRepository(repositoryOf(pr.URL))
 		if ok {
@@ -347,47 +392,4 @@ func (l *Launcher) checkIssues(ctx context.Context, ideaIDs []string) {
 			}
 		}
 	}
-}
-
-func (l *Launcher) ledgerPath(project domain.ProjectID, orchestrator domain.SessionID) string {
-	return filepath.Join(l.dataDir, "planning", "launches", filepath.Base(string(project)), filepath.Base(string(orchestrator))+".json")
-}
-
-func (ledger *launchLedger) pr(address string, number int) *ledgerPR {
-	if ledger.PRs == nil {
-		ledger.PRs = map[string]*ledgerPR{}
-	}
-	pr, ok := ledger.PRs[address]
-	if !ok {
-		pr = &ledgerPR{URL: address, Number: number}
-		ledger.PRs[address] = pr
-	}
-	return pr
-}
-
-func readLedger(path string) (launchLedger, error) {
-	var ledger launchLedger
-	raw, err := os.ReadFile(filepath.Clean(path))
-	if os.IsNotExist(err) {
-		return ledger, nil
-	}
-	if err != nil {
-		return ledger, err
-	}
-	err = json.Unmarshal(raw, &ledger)
-	return ledger, err
-}
-
-func writeLedger(path string, ledger launchLedger) error {
-	if ledger.PlanID == "" && len(ledger.PRs) == 0 && len(ledger.Working) == 0 && ledger.FinalPR == nil {
-		return nil
-	}
-	raw, err := json.Marshal(ledger)
-	if err != nil {
-		return err
-	}
-	if old, err := os.ReadFile(filepath.Clean(path)); err == nil && slices.Equal(old, raw) {
-		return nil
-	}
-	return atomicWrite(path, string(raw))
 }

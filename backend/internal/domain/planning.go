@@ -103,6 +103,24 @@ type PlanningLaunch struct {
 	CreatedAt             time.Time
 }
 
+// PlanningLaunchPR is a pull request a launched idea's orchestrator produced.
+type PlanningLaunchPR struct {
+	URL    string
+	Number int
+	Merged bool
+	Closed bool
+	// Final marks the plan's final pull request.
+	Final bool
+}
+
+// PlanningLaunchWork is what was last seen of a launch's work.
+type PlanningLaunchWork struct {
+	PlanID string
+	// PendingWorkers had no pull request yet.
+	PendingWorkers []SessionID
+	PRs            []PlanningLaunchPR
+}
+
 // Planning errors.
 var (
 	ErrPlanningIdeaNotFound     = errors.New("planning idea not found")
