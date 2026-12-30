@@ -79,6 +79,7 @@ func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, m
 			}
 		}
 		if inspector == nil {
+			failures = append(failures, errors.New("this workspace cannot read unintegrated commits"))
 			continue
 		}
 		base := bases[names[i]]

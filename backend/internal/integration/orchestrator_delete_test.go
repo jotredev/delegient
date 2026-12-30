@@ -16,6 +16,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/workspace/gitworktree"
+	workspacerouter "github.com/aoagents/agent-orchestrator/backend/internal/adapters/workspace/router"
 	"github.com/aoagents/agent-orchestrator/backend/internal/artifactversions"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
@@ -95,7 +96,7 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 	messenger := &captureMessenger{}
 	lcm := lifecycle.New(store, messenger)
 	manager := sessionmanager.New(sessionmanager.Deps{
-		Runtime: &stubRuntime{}, Agents: historyAgents{}, Workspace: workspace, Store: store,
+		Runtime: &stubRuntime{}, Agents: historyAgents{}, Workspace: workspacerouter.New(workspacerouter.Deps{Git: workspace, Projects: store}), Store: store,
 		Messenger: messenger, Lifecycle: lcm, DataDir: data,
 		LookPath: func(string) (string, error) { return "/usr/bin/true", nil },
 	})
@@ -132,6 +133,12 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 		}
 	}
 
+	rec, _, err := store.GetSession(ctx, worker.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, git, rec.Metadata.WorkspacePath, "commit", "-q", "--allow-empty", "-m", "not integrated")
+
 	check, err := svc.CheckOrchestratorDeletion(ctx, orchestrator.ID, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -140,8 +147,8 @@ func TestDeletingAnOrchestratorLeavesNothingBehind(t *testing.T) {
 	for _, item := range check.Pending {
 		acknowledged = append(acknowledged, item.Key)
 	}
-	if check.Workers != 1 || len(acknowledged) == 0 {
-		t.Fatalf("check = %+v, want one worker with uncommitted changes", check)
+	if check.Workers != 1 || !slices.ContainsFunc(check.Pending, func(item sessionsvc.DeletionItem) bool { return item.Cause == sessionsvc.PendingUnmerged }) {
+		t.Fatalf("check = %+v, want one worker with a commit missing from main", check)
 	}
 	if err := svc.DeleteOrchestrator(ctx, orchestrator.ID, sessionsvc.DeleteOrchestratorOptions{Acknowledged: acknowledged}); err != nil {
 		t.Fatal(err)
