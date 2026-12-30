@@ -394,6 +394,9 @@ type Store interface {
 	UpdateSessionEffort(ctx context.Context, id domain.SessionID, effort string) (bool, error)
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
 	SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) error
+	// SetSessionCreatedBranch records the local branch a spawn created, which
+	// the branch cleanup later needs to tell it from one the session reused.
+	SetSessionCreatedBranch(ctx context.Context, id domain.SessionID, branch string) error
 	SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) (bool, error)
 	// UpdateSessionArtifactOutput is the only write that changes artifact_dir
 	// and session_output_type on an existing row; UpdateSession leaves them
@@ -2758,6 +2761,13 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 			workspaceCfg.FreshBranch = true
 			ws, err = m.workspace.Create(ctx, workspaceCfg)
 		}
+		if err == nil && ws.CreatedBranch {
+			// Without the record the cleanup keeps the branch, so a failure
+			// here does not fail the spawn.
+			if recordErr := m.store.SetSessionCreatedBranch(ctx, id, ws.Branch); recordErr != nil {
+				m.logger.Warn("record created branch", "session", id, "err", recordErr)
+			}
+		}
 		return ws, nil, err
 	}
 	workspaceProject, ok := m.workspace.(ports.WorkspaceProject)
@@ -3563,6 +3573,19 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 			return KillResult{}, m.terminateWithPreservedWorkspace(ctx, rec, refusedShellTerminalOpen, err, true)
 		}
 		releaseTerminals = release
+	}
+	// Deleting an orchestrator stops it first: a folder it shares with another
+	// one stays.
+	if rec.Kind == domain.KindOrchestrator {
+		if shared, err := m.sharedWorktree(ctx, rec); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: workspace ownership: %w", id, err)
+		} else if shared {
+			if err := m.recordTermination(ctx, id, true); err != nil {
+				return KillResult{}, err
+			}
+			m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+			return KillResult{}, nil
+		}
 	}
 	if ws.Path != "" && !workspaceProject && m.branchStates != nil {
 		if err := m.branchStates.ReconcileSessionBranchState(ctx, id); err != nil {
@@ -6831,30 +6854,15 @@ func (m *Manager) Cleanup(ctx context.Context, project domain.ProjectID) (Cleanu
 		if !rec.IsTerminated || settled[rec.ID] {
 			continue
 		}
-		ws := teardownWorkspaceInfo(rec)
-		if ws.Path == "" {
-			m.cleanupAgentWorkspace(ctx, rec, "")
-			m.cleanupSystemPromptDir(rec.ID)
-			m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+		if teardownWorkspaceInfo(rec).Path == "" {
+			m.cleanupTerminated(ctx, rec)
 			continue
 		}
-		// Runtime teardown is keyed on the terminated session's own handle, not
-		// the workspace path, so it runs even when the workspace is shared with a
-		// live successor — otherwise a skipped session would leak its runtime
-		// (the lingering keep-alive shell) until cleanup reruns.
-		// Deliberately run before acquiring the workspace gate so that any code
-		// path Destroy invokes synchronously (for example, a test fake or a future
-		// runtime adapter that spawns a successor during teardown) can itself call
-		// Spawn or Restore without deadlocking on the gate.
-		if h := runtimeHandle(rec.Metadata); h.ID != "" {
-			_ = m.destroySessionRuntime(ctx, h) // best effort; usually already gone
-		}
-		reclaim, refusal := m.cleanupWorkspaceUnderGate(ctx, rec, ws)
+		reclaim, refusal := m.cleanupTerminated(ctx, rec)
 		if refusal.refused() {
 			result.Skipped = append(result.Skipped, CleanupSkip{SessionID: rec.ID, Code: refusal.code, Reason: refusal.reason})
 			continue
 		}
-		m.cleanupSystemPromptDir(rec.ID)
 		if reclaim == ports.WorkspaceReclaimAlreadyAbsent {
 			result.AlreadyGone = append(result.AlreadyGone, rec.ID)
 			continue
@@ -6862,6 +6870,54 @@ func (m *Manager) Cleanup(ctx context.Context, project domain.ProjectID) (Cleanu
 		result.Cleaned = append(result.Cleaned, rec.ID)
 	}
 	return result, nil
+}
+
+// CleanupSession reclaims the workspace of one terminated session, the way
+// Cleanup does for a whole project. It returns why the workspace was left
+// alone, or "" when nothing of it remains to reclaim.
+func (m *Manager) CleanupSession(ctx context.Context, id domain.SessionID) (string, error) {
+	rec, ok, err := m.store.GetSession(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("cleanup %s: %w", id, err)
+	}
+	if !ok {
+		return "", nil
+	}
+	if !rec.IsTerminated {
+		return "the session is still open", nil
+	}
+	if m.settledWorkspaceCleanups(ctx, []domain.SessionRecord{rec})[id] {
+		return "", nil
+	}
+	_, refusal := m.cleanupTerminated(ctx, rec)
+	return refusal.reason, nil
+}
+
+// cleanupTerminated releases what a terminated session still holds on disk.
+func (m *Manager) cleanupTerminated(ctx context.Context, rec domain.SessionRecord) (ports.WorkspaceReclaim, cleanupRefusal) {
+	ws := teardownWorkspaceInfo(rec)
+	if ws.Path == "" {
+		m.cleanupAgentWorkspace(ctx, rec, "")
+		m.cleanupSystemPromptDir(rec.ID)
+		m.recordSettledWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable)
+		return "", cleanupRefusal{}
+	}
+	// Runtime teardown is keyed on the terminated session's own handle, not
+	// the workspace path, so it runs even when the workspace is shared with a
+	// live successor — otherwise a skipped session would leak its runtime
+	// (the lingering keep-alive shell) until cleanup reruns.
+	// Deliberately run before acquiring the workspace gate so that any code
+	// path Destroy invokes synchronously (for example, a test fake or a future
+	// runtime adapter that spawns a successor during teardown) can itself call
+	// Spawn or Restore without deadlocking on the gate.
+	if h := runtimeHandle(rec.Metadata); h.ID != "" {
+		_ = m.destroySessionRuntime(ctx, h) // best effort; usually already gone
+	}
+	reclaim, refusal := m.cleanupWorkspaceUnderGate(ctx, rec, ws)
+	if !refusal.refused() {
+		m.cleanupSystemPromptDir(rec.ID)
+	}
+	return reclaim, refusal
 }
 
 // cleanupWorkspaceUnderGate acquires the per-project workspace gate and then

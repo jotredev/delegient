@@ -286,6 +286,8 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Post("/sessions/{sessionId}/pr/claim", c.claimPR)
 	r.Patch("/sessions/{sessionId}", c.rename)
 	r.Delete("/sessions/{sessionId}", c.deleteSession)
+	r.Get("/sessions/{sessionId}/deletion", c.checkDeletion)
+	r.Post("/sessions/{sessionId}/deletion", c.deleteOrchestrator)
 	r.Patch("/sessions/{sessionId}/task-type", c.changeTaskType)
 	r.Patch("/sessions/{sessionId}/merge-policy", c.setMergePolicy)
 	r.Patch("/sessions/{sessionId}/auto-inject-review", c.setAutoInjectReviewPolicy)

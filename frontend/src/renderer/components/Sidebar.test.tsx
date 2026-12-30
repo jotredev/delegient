@@ -23,6 +23,7 @@ import {
 	SIDEBAR_MIN_WIDTH,
 	resolveNextNavigationAfterSessionKill,
 } from "./Sidebar";
+import { useDeleteOrchestratorStore } from "./ArchiveModalHost";
 import { SettingsProvider } from "./SettingsDialog";
 import {
 	STANDALONE_PROJECT_KIND,
@@ -4776,6 +4777,33 @@ describe("Sidebar orchestrator rows", () => {
 		await userEvent.click(row("Pagos con Stripe"));
 
 		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId/sessions/$sessionId", params: { projectId: "proj-1", sessionId: "proj-1-1" } });
+	});
+
+	it("offers Delete orchestrator last and in red, in the three-dot and right-click menus", async () => {
+		const user = userEvent.setup();
+		renderProject();
+		const lastItem = async () => (await screen.findAllByRole("menuitem")).at(-1)!;
+
+		await user.click(screen.getByLabelText("Actions for Pagos con Stripe"));
+		expect(await lastItem()).toHaveAccessibleName("Delete orchestrator");
+		expect(await lastItem()).toHaveClass("text-destructive");
+		await user.keyboard("{Escape}");
+
+		fireEvent.contextMenu(row("Pagos con Stripe"));
+		expect(await lastItem()).toHaveAccessibleName("Delete orchestrator");
+	});
+
+	it("asks to delete the orchestrator from its menu with the keyboard", async () => {
+		const user = userEvent.setup();
+		renderProject();
+
+		screen.getByLabelText("Actions for Pagos con Stripe").focus();
+		await user.keyboard("{Enter}");
+		await screen.findAllByRole("menuitem");
+		await user.keyboard("{End}{Enter}");
+
+		expect(useDeleteOrchestratorStore.getState().session?.id).toBe("proj-1-1");
+		act(() => useDeleteOrchestratorStore.setState({ session: null }));
 	});
 
 	it("renames from the row's menu, which leads with Rename, and by double-clicking the name", async () => {

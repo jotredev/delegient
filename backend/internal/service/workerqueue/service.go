@@ -73,6 +73,8 @@ type Service struct {
 	// starting holds the entries whose start is in flight: they stay in the
 	// store until it succeeds or fails for good, so a stop never loses them.
 	starting map[domain.QueuedSpawnID]bool
+	// removing counts the deletes running per orchestrator; its entries wait.
+	removing map[domain.SessionID]int
 	nudge    chan domain.ProjectID
 }
 
@@ -84,7 +86,7 @@ func New(d Deps) *Service {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Service{d: d, locks: map[domain.ProjectID]*sync.Mutex{}, reserved: map[domain.ProjectID]int{}, starting: map[domain.QueuedSpawnID]bool{}, nudge: make(chan domain.ProjectID, 64)}
+	return &Service{d: d, locks: map[domain.ProjectID]*sync.Mutex{}, reserved: map[domain.ProjectID]int{}, starting: map[domain.QueuedSpawnID]bool{}, removing: map[domain.SessionID]int{}, nudge: make(chan domain.ProjectID, 64)}
 }
 
 // AdmitInput is one spawn request seen by admission.

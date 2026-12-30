@@ -49,7 +49,7 @@ describe("IssuePanel", () => {
 		const panel = screen.getByTestId("workflow-detail-panel");
 		expect(panel).toHaveTextContent("#40 · Orchestrator");
 		expect(panel).toHaveTextContent("Inicio de sesión con Google y GitHub");
-		expect(panel).toHaveTextContent("Issue in progress");
+		expect(panel).toHaveTextContent("In progress");
 		expect(await screen.findByText("claude-opus-5-5")).toBeInTheDocument();
 		expect(panel).toHaveTextContent("Orchestrator · Claude Code");
 		expect(panel).toHaveTextContent("high reasoning");

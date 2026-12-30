@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -59,11 +61,21 @@ func TestPlanningChatLeavesTheProjectFolderAlone(t *testing.T) {
 	if _, err := m.Kill(ctx, rec.ID); err != nil {
 		t.Fatalf("kill: %v", err)
 	}
+	// Orchestrator deletion's steps never read or force-remove that folder.
+	if work, err := m.InspectSessionWork(ctx, rec.ID, nil); err != nil || work.Dirty || len(work.Branches) != 0 {
+		t.Fatalf("pending work = %+v, %v", work, err)
+	}
+	if err := m.ReleaseSessionForDelete(ctx, rec.ID, true); err != nil {
+		t.Fatalf("release for delete: %v", err)
+	}
+	if reason, err := m.CleanupSession(ctx, rec.ID); err != nil || reason != "" {
+		t.Fatalf("cleanup session = %q, %v", reason, err)
+	}
 	if _, err := m.Cleanup(ctx, "mer"); err != nil {
 		t.Fatalf("cleanup: %v", err)
 	}
-	if ws.destroyed != 0 {
-		t.Fatalf("destroyed %d workspaces", ws.destroyed)
+	if ws.destroyed != 0 || slices.ContainsFunc(ws.calls, func(call string) bool { return strings.Contains(call, "Destroy") }) {
+		t.Fatalf("destroyed %d workspaces, calls %v", ws.destroyed, ws.calls)
 	}
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatalf("the person's file: %v", err)

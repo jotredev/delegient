@@ -91,7 +91,8 @@ import {
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
 import { prefetchEditorHandoffState } from "../hooks/useEditorHandoff";
 import { dropdownMenuKit, MenuEntries, MenuKitContext, type MenuEntry } from "./menu-model";
-import { isArchivedSession } from "../lib/standalone-archive";
+import { archivedProjectSessions, isArchivedSession } from "../lib/standalone-archive";
+import { requestDeleteOrchestrator } from "./ArchiveModalHost";
 import { hasTrustedApiBaseUrl } from "../lib/api-client";
 import { useCommandPaletteEnabled } from "../hooks/useCommandPaletteEnabled";
 import { useEdgeFade } from "../hooks/useEdgeFade";
@@ -2142,7 +2143,7 @@ const ProjectItem = memo(function ProjectItem({
 		// Scratchpad's is its own section's row. A noun, not "Archive", so it never
 		// reads as archiving the project. Hidden while empty, as the board's button
 		// and the Cmd+K command are.
-		const archivedCount = isStandalone ? 0 : workerSessions(workspace.sessions).filter(isArchivedSession).length;
+		const archivedCount = isStandalone ? 0 : archivedProjectSessions(workspace.sessions).length;
 		const rest: MenuEntry[] = [
 			// A new task in someone else's agent is a dead end: it takes no session but its own.
 			...(!isAgent
@@ -3528,9 +3529,9 @@ const SessionRow = memo(function SessionRow({
 				</HoverCardContent>
 			) : null}
 			</HoverCard>
-			<ContextMenuContent className="w-48">
+			<ContextMenuContent className={orchestratorRow ? "w-60" : "w-48"}>
 				{/* Archiving is the owner workspace's; a guest's archive would always be refused. */}
-				<SessionContextMenuItems onArchive={session.cloud?.shared ? undefined : () => setArchiveOpen(true)} onRename={beginRename} renameFirst={Boolean(orchestratorRow)} session={session} />
+				<SessionContextMenuItems onArchive={session.cloud?.shared ? undefined : () => setArchiveOpen(true)} onDelete={orchestratorRow && !session.cloud ? () => requestDeleteOrchestrator(session) : undefined} onRename={beginRename} renameFirst={Boolean(orchestratorRow)} session={session} />
 			</ContextMenuContent>
 		</ContextMenu>
 	);
@@ -3594,9 +3595,9 @@ function OrchestratorActions({
 								<MoreVertical aria-hidden="true" />
 							</Button>
 						</DropdownMenuTrigger>
-						<DropdownMenuContent side="right" align="start" className="w-48">
+						<DropdownMenuContent side="right" align="start" className="w-60">
 							<MenuKitContext.Provider value={dropdownMenuKit}>
-								<SessionContextMenuItems onArchive={() => onArchiveOpenChange(true)} onRename={onRename} renameFirst session={session} />
+								<SessionContextMenuItems onArchive={() => onArchiveOpenChange(true)} onDelete={session.cloud ? undefined : () => requestDeleteOrchestrator(session)} onRename={onRename} renameFirst session={session} />
 							</MenuKitContext.Provider>
 						</DropdownMenuContent>
 					</DropdownMenu>

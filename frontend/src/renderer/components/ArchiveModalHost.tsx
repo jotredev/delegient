@@ -1,15 +1,29 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { create } from "zustand";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useConnectedHosts } from "../hooks/useHostConnection";
 import { useRemoteHostWorkspacesQuery, useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
 import { LOCAL_HOST, refKey } from "../lib/hosts";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { recordManualWorkerOpen } from "../lib/session-management-telemetry";
-import { isArchivedSession } from "../lib/standalone-archive";
+import { archivedProjectSessions } from "../lib/standalone-archive";
 import { useUiStore, type ArchiveModalRequest } from "../stores/ui-store";
-import { workerSessions, type WorkspaceSession, type WorkspaceSummary } from "../types/workspace";
+import { isOrchestratorSession, orchestratorName, type WorkspaceSession, type WorkspaceSummary } from "../types/workspace";
 import { SessionArchiveModal } from "./SessionArchiveModal";
+import { DeleteOrchestratorDialog } from "./SessionsBoardAdapters";
+
+/**
+ * The orchestrator waiting for its delete to be confirmed. Its sidebar row
+ * leaves as soon as it stops, so the confirmation lives here, where a failure
+ * can still be read and retried.
+ */
+export const useDeleteOrchestratorStore = create<{ session: WorkspaceSession | null }>(() => ({ session: null }));
+
+export function requestDeleteOrchestrator(session: WorkspaceSession) {
+	useDeleteOrchestratorStore.setState({ session });
+}
 
 /**
  * The archive modal, mounted once by the shell so it opens over whatever page
@@ -19,13 +33,18 @@ import { SessionArchiveModal } from "./SessionArchiveModal";
  * restoring a session from inside it moves the user, and that closes it.
  */
 export function ArchiveModalHost() {
+	const doomed = useDeleteOrchestratorStore((state) => state.session);
 	const request = useUiStore((state) => state.archiveModal);
 	// The last request outlives the close, so the closing animation keeps its
 	// cards. Nothing mounts until the first open.
 	const [shown, setShown] = useState(request);
 	if (request && request !== shown) setShown(request);
-	if (!shown) return null;
-	return <ArchiveModal open={request !== null} request={shown} />;
+	return (
+		<>
+			{doomed ? <DeleteOrchestratorDialog onOpenChange={(open) => !open && useDeleteOrchestratorStore.setState({ session: null })} open session={doomed} /> : null}
+			{shown ? <ArchiveModal open={request !== null} request={shown} /> : null}
+		</>
+	);
 }
 
 function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalRequest }) {
@@ -40,10 +59,15 @@ function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalR
 	const remote = useRemoteHostWorkspacesQuery(hostId ?? "", { enabled: open && Boolean(hostId), subscribed: open && Boolean(hostId) });
 	const workspaces = hostId ? remote.data : local.data;
 
+	const { t } = useTranslation();
+	const fallbackName = t("shell.orchestrator");
 	const liveSessions = useMemo(() => {
 		const scoped = projectId ? (workspaces ?? []).filter((workspace) => workspace.id === projectId) : workspaces ?? [];
-		return archivedNewestFirst(scoped);
-	}, [projectId, workspaces]);
+		// An unnamed orchestrator reads as it did in the sidebar, not as its id.
+		return archivedNewestFirst(scoped).map((session) =>
+			isOrchestratorSession(session) && !orchestratorName(session) ? { ...session, title: fallbackName } : session,
+		);
+	}, [fallbackName, projectId, workspaces]);
 	// Closing keeps the last list on screen: disabled, the cloud part of the
 	// workspace list can drop out, and the exit animation would show it empty.
 	const shownSessionsRef = useRef(liveSessions);
@@ -104,7 +128,6 @@ function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalR
 
 function archivedNewestFirst(workspaces: WorkspaceSummary[]): WorkspaceSession[] {
 	return workspaces
-		.flatMap((workspace) => workerSessions(workspace.sessions))
-		.filter(isArchivedSession)
+		.flatMap((workspace) => archivedProjectSessions(workspace.sessions))
 		.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
