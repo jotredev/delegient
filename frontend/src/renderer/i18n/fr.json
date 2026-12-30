@@ -7237,6 +7237,7 @@
 	"planning.panel.showDone_many": "Voir {{count}} terminées",
 	"planning.panel.showDone_other": "Voir {{count}} terminées",
 	"planning.chat.title": "Discussion de planification",
+	"planning.chat.copyNotice": "Ouvrir et afficher utilisent une copie : les modifications faites là ne reviennent pas dans Delegient.",
 	"planning.chat.document": "Idée",
 	"planning.chat.status.done": "Terminée",
 	"planning.chat.status.running": "En cours",

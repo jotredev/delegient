@@ -7021,6 +7021,7 @@
 	"planning.panel.showDone_one": "{{count}} erledigte anzeigen",
 	"planning.panel.showDone_other": "{{count}} erledigte anzeigen",
 	"planning.chat.title": "Planungs-Chat",
+	"planning.chat.copyNotice": "Öffnen und Anzeigen verwenden eine Kopie: Änderungen dort kommen nicht zu Delegient zurück.",
 	"planning.chat.document": "Idee",
 	"planning.chat.status.done": "Erledigt",
 	"planning.chat.status.running": "In Arbeit",

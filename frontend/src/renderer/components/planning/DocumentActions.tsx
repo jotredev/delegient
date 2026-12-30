@@ -4,7 +4,7 @@ import { aoBridge } from "../../lib/bridge";
 import { isMacPlatform } from "../../lib/platform";
 import { useUiStore } from "../../stores/ui-store";
 import { Button } from "../ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import type { PlanningDocumentRequest } from "../../../shared/planning-document";
 import type { PlanningIdeaDetail } from "./usePlanning";
 
@@ -30,6 +30,8 @@ export function DocumentActions({ idea }: { idea: PlanningIdeaDetail }) {
 				<DropdownMenuItem onSelect={() => run("open")}><SquareArrowOutUpRight aria-hidden="true" />{t("planning.chat.openInApp")}</DropdownMenuItem>
 				<DropdownMenuItem onSelect={() => void aoBridge.clipboard.writeText(idea.document).catch(failed)}><Copy aria-hidden="true" />{t("planning.chat.copyMarkdown")}</DropdownMenuItem>
 				<DropdownMenuItem onSelect={() => run("reveal")}><FolderOpen aria-hidden="true" />{t(isMacPlatform() ? "planning.chat.showInFinder" : "planning.chat.showInFileManager")}</DropdownMenuItem>
+				<DropdownMenuSeparator />
+				<DropdownMenuLabel className="text-caption font-normal tracking-normal text-muted-foreground">{t("planning.chat.copyNotice")}</DropdownMenuLabel>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

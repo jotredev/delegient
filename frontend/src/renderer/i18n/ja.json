@@ -7021,6 +7021,7 @@
 	"planning.panel.showDone_one": "完了 {{count}} 件を表示",
 	"planning.panel.showDone_other": "完了 {{count}} 件を表示",
 	"planning.chat.title": "プランニングチャット",
+	"planning.chat.copyNotice": "「開く」と「表示」はコピーを使います。そこでの編集は Delegient に反映されません。",
 	"planning.chat.document": "アイデア",
 	"planning.chat.status.done": "完了",
 	"planning.chat.status.running": "進行中",

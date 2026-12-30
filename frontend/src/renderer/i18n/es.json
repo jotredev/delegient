@@ -7237,6 +7237,7 @@
 	"planning.panel.showDone_many": "Ver {{count}} hechas",
 	"planning.panel.showDone_other": "Ver {{count}} hechas",
 	"planning.chat.title": "Chat de planeación",
+	"planning.chat.copyNotice": "Abrir y mostrar usan una copia: lo que edites ahí no vuelve a Delegient.",
 	"planning.chat.document": "Idea",
 	"planning.chat.status.done": "Hecha",
 	"planning.chat.status.running": "En marcha",

@@ -7442,6 +7442,7 @@
 	"planning.panel.showDone_many": "Показать {{count}} готовых",
 	"planning.panel.showDone_other": "Показать {{count}} готовых",
 	"planning.chat.title": "Чат планирования",
+	"planning.chat.copyNotice": "«Открыть» и «Показать» используют копию: изменения в ней не вернутся в Delegient.",
 	"planning.chat.document": "Идея",
 	"planning.chat.status.done": "Готово",
 	"planning.chat.status.running": "В работе",

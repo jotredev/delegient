@@ -7001,6 +7001,7 @@
 	"planning.panel.showDone_one": "Tamamlanan {{count}} fikri göster",
 	"planning.panel.showDone_other": "Tamamlanan {{count}} fikri göster",
 	"planning.chat.title": "Planlama sohbeti",
+	"planning.chat.copyNotice": "Açma ve gösterme bir kopya kullanır: orada yaptığınız değişiklikler Delegient'e geri dönmez.",
 	"planning.chat.document": "Fikir",
 	"planning.chat.status.done": "Tamamlandı",
 	"planning.chat.status.running": "Sürüyor",

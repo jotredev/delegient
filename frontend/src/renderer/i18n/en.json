@@ -7001,6 +7001,7 @@
 	"planning.panel.showDone_one": "Show {{count}} done",
 	"planning.panel.showDone_other": "Show {{count}} done",
 	"planning.chat.title": "Planning chat",
+	"planning.chat.copyNotice": "Open and show use a copy: edits there don't come back to Delegient.",
 	"planning.chat.document": "Idea",
 	"planning.chat.status.done": "Done",
 	"planning.chat.status.running": "In progress",

@@ -194,6 +194,13 @@ describe("IdeaDocumentView", () => {
 		await waitFor(() => expect(planningDocument).toHaveBeenCalledWith({ action, ideaId: "idea-1", title: "Dictado por voz", content: document_ }));
 	});
 
+	it("says in the menu that opening and showing use a copy", async () => {
+		const user = userEvent.setup();
+		renderView();
+		await user.click(await screen.findByRole("button", { name: "Download or open" }));
+		expect(screen.getByRole("menu")).toHaveTextContent("Open and show use a copy: edits there don't come back to Delegient.");
+	});
+
 	it("copies the Markdown", async () => {
 		const user = userEvent.setup();
 		renderView();

@@ -7003,6 +7003,7 @@
 	"planning.panel.showDone_one": "显示 {{count}} 个已完成",
 	"planning.panel.showDone_other": "显示 {{count}} 个已完成",
 	"planning.chat.title": "规划对话",
+	"planning.chat.copyNotice": "“打开”和“显示”使用副本：在副本中的修改不会同步回 Delegient。",
 	"planning.chat.document": "想法",
 	"planning.chat.status.done": "已完成",
 	"planning.chat.status.running": "进行中",

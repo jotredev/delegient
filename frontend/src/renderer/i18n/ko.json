@@ -7021,6 +7021,7 @@
 	"planning.panel.showDone_one": "완료 {{count}}개 보기",
 	"planning.panel.showDone_other": "완료 {{count}}개 보기",
 	"planning.chat.title": "기획 채팅",
+	"planning.chat.copyNotice": "열기와 표시는 사본을 사용합니다. 사본에서 수정한 내용은 Delegient에 반영되지 않습니다.",
 	"planning.chat.document": "아이디어",
 	"planning.chat.status.done": "완료",
 	"planning.chat.status.running": "진행 중",
