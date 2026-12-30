@@ -231,11 +231,11 @@ async function startState(bundle, io) {
 // it was open, open again.
 export async function swapApp({ dest, staging }, io) {
 	const previous = previousPath(dest);
-	// Both exist only when an earlier run could not put things back, and that
-	// copy may be the last version that works.
-	if (existsSync(previous) && existsSync(dest)) {
+	// Left only by a run that could not put things back, so it may be the last
+	// version that works, of this destination or another one in the folder.
+	if (existsSync(previous)) {
 		throw new Error(
-			`A previous version is still at ${previous}. Move it away or back to ${dest} and run npm run app again.`,
+			`A previous version is still at ${previous}. Move it away or back to its place and run npm run app again.`,
 		);
 	}
 	const found = appProcesses(dest, io.ps());

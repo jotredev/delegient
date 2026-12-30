@@ -346,3 +346,14 @@ test("takes over the lock of an install that ended", (t) => {
 	claimInstall(dest, spawnSync(process.execPath, ["-e", ""]).pid);
 	claimInstall(dest)();
 });
+
+// A run cut between the two renames leaves only the backup, and the backup name
+// is shared by every destination in the folder.
+test("keeps the only copy left when the destination is missing", async (t) => {
+	const m = machine(t, { open: false });
+	const previous = join(m.root, ".Delegient.app.previous");
+	renameSync(m.dest, previous);
+	await assert.rejects(swapApp(m, m.io), /previous version is still at/);
+	assert.equal(readFileSync(join(previous, "version"), "utf8"), "old");
+	assert.equal(existsSync(m.dest), false);
+});
