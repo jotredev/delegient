@@ -59,10 +59,19 @@ func (m *Manager) stageAttachments(
 	// The canonical copy is already the durable half of every attachment;
 	// completeAsyncChatSpawn materializes it as soon as the worktree exists.
 	provisioning := rec.ProvisionState.IsProvisioning()
+	planner := rec.Kind.UsesProjectFolder()
+	if planner {
+		// Outside the project folder, so nothing is written into it.
+		dir, err := m.ensurePlannerFilesDir(id)
+		if err != nil {
+			return nil, err
+		}
+		rec.Metadata.WorkspacePath = dir
+	}
 	if rec.Metadata.WorkspacePath == "" && !provisioning {
 		return nil, fmt.Errorf("session %s has no workspace", id)
 	}
-	if rec.Metadata.WorkspacePath != "" {
+	if rec.Metadata.WorkspacePath != "" && !planner {
 		// Establish the git guard before any attachment becomes visible to git.
 		if err := m.workspace.AddExclude(ctx, workspaceInfo(rec), "/"+attachmentsDir+"/"); err != nil {
 			return nil, fmt.Errorf("exclude attachments: %w", err)
@@ -108,6 +117,9 @@ func (m *Manager) stageAttachments(
 			}
 		}
 		refs = append(refs, attachmentsDir+"/"+name)
+	}
+	if planner {
+		return m.plannerAttachmentRefs(id, refs), nil
 	}
 
 	if rec.Metadata.WorkspacePath == "" {

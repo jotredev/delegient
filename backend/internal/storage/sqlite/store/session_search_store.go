@@ -29,6 +29,8 @@ const sessionSearchFilterSQL = `
   -- A deleted session's documents are removed after it, in batches; until
   -- then they are not results.
   AND d.session_id NOT IN (SELECT session_id FROM session_search_deleted)
+  -- Planning chats are found in Planning, not among sessions.
+  AND d.session_id NOT IN (SELECT id FROM sessions WHERE kind = 'planner')
   AND (? = '' OR d.project_id = ?)
   AND (? = '' OR d.harness = ?)
   AND (? = '' OR d.session_id = ?)
@@ -80,7 +82,8 @@ func sessionSearchFilterArgs(params domain.SessionSearchParams) []any {
 // the sessions table aliased as s: a browse that dropped one (a pasted PR's
 // session, path:, !term) listed every session instead.
 const browseSessionFilterSQL = `
-WHERE (? = '' OR s.project_id = ?)
+WHERE s.kind <> 'planner'
+  AND (? = '' OR s.project_id = ?)
   AND (? = '' OR s.harness = ?)
   AND (? = '' OR s.id = ?)
   AND (? = '' OR s.id IN (

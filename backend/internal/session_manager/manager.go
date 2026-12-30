@@ -1186,6 +1186,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	ctx, cancelBudget := ports.ExtendSpawnRequestBudget(ctx, postCreateBudget(0, project.Config.PostCreate))
 	defer cancelBudget()
 	budget = ctx
+	if cfg.Kind == domain.KindPlanner {
+		if err := preparePlannerSpawn(&cfg, project); err != nil {
+			return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: %w", err)
+		}
+	}
 	standalone := cfg.ProjectID == ""
 	projectKind := project.Kind.WithDefault()
 	if standalone {
@@ -1409,7 +1414,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 
-	asyncChat := cfg.Async && mode == domain.SessionModeChat && m.chat != nil && (cfg.Kind == domain.KindOrchestrator || cfg.Kind == domain.KindWorker)
+	asyncChat := cfg.Async && mode == domain.SessionModeChat && m.chat != nil && (cfg.Kind == domain.KindOrchestrator || cfg.Kind == domain.KindWorker || cfg.Kind == domain.KindPlanner)
 	resolvedSelection := agentConfig
 	if mode == domain.SessionModeChat {
 		resolvedSelection = cfg.AgentConfig
@@ -1619,7 +1624,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	branch := cfg.Branch
 	if prep != nil {
 		branch = prep.record.Metadata.Branch
-	} else if branch == "" {
+	} else if branch == "" && !cfg.Kind.UsesProjectFolder() {
 		branch = DefaultSpawnBranch(id, cfg.Kind, sessionPrefix(project), projectKind, m.dataDir)
 	}
 
@@ -1635,7 +1640,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			projectKind:       projectKind,
 			record:            rec,
 			branch:            branch,
-			prompt:            appendAttachmentReferences(prompt, spawnAttachmentRefs(cfg.Attachments)),
+			prompt:            appendAttachmentReferences(prompt, m.openingAttachmentRefs(cfg, id)),
 			systemPrompt:      systemPrompt,
 			systemPromptFile:  systemPromptFile,
 			promptBytes:       promptBytes,
@@ -2711,6 +2716,10 @@ func (m *Manager) createSessionWorkspace(ctx context.Context, project domain.Pro
 // createSessionWorkspaceAt starts a workspace project's root at startRef when
 // set; session import uses it to continue from the original commit.
 func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.ProjectRecord, cfg ports.SpawnConfig, id domain.SessionID, branch string, baseRefs map[string]string, startRef string) (ports.WorkspaceInfo, *ports.WorkspaceProjectInfo, error) {
+	if cfg.Kind.UsesProjectFolder() {
+		ws, err := plannerWorkspace(project, cfg.ProjectID, id)
+		return ws, nil, err
+	}
 	projectKind := project.Kind.WithDefault()
 	if cfg.ProjectID == "" {
 		projectKind = domain.ProjectKindScratch
@@ -2889,6 +2898,11 @@ func (m *Manager) destroySpawnWorkspace(ctx context.Context, ws ports.WorkspaceI
 	if release, ok := ctx.Value(spawnWorkspaceGateKey{}).(func()); ok {
 		release()
 	}
+	// The project folder is not the spawn's to remove, and there is nothing to
+	// undo in it: report it released.
+	if m.usesProjectFolder(context.WithoutCancel(ctx), ws.SessionID) {
+		return true
+	}
 	release := m.acquireWorkspaceGate(ws.ProjectID)
 	inUse, err := m.isWorkspaceInUse(ctx, ws.ProjectID, ws.Path, ws.SessionID)
 	release()
@@ -3034,7 +3048,7 @@ func effectiveHarness(explicit domain.AgentHarness, kind domain.SessionKind, cfg
 }
 
 func roleConfigName(kind domain.SessionKind) string {
-	if kind == domain.KindOrchestrator {
+	if kind == domain.KindOrchestrator || kind == domain.KindPlanner {
 		return "orchestrator"
 	}
 	return "worker"
@@ -3249,7 +3263,8 @@ func validateSpawnModel(harness domain.AgentHarness, model string) error {
 }
 
 func roleOverride(kind domain.SessionKind, cfg domain.ProjectConfig) domain.RoleOverride {
-	if kind == domain.KindOrchestrator {
+	// Planning is closer to orchestrating than to working.
+	if kind == domain.KindOrchestrator || kind == domain.KindPlanner {
 		return cfg.Orchestrator
 	}
 	return cfg.Worker
@@ -3478,7 +3493,7 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 	m.stopPreviewBestEffort(ctx, id)
 	m.destroyBrowserBestEffort(ctx, id)
 	handle := runtimeHandle(rec.Metadata)
-	ws := workspaceInfo(rec)
+	ws := teardownWorkspaceInfo(rec)
 
 	var workspaceProjectRows []ports.WorkspaceRepoInfo
 	workspaceProject := false
@@ -3904,7 +3919,7 @@ func (m *Manager) RestoreWithMode(ctx context.Context, id domain.SessionID) (res
 	// the workspace landed has neither WorkspacePath nor Branch, and there is
 	// nothing meaningful to restore from. Surface this as a typed 409 instead of
 	// letting workspace.Restore fail with an opaque wrapped error.
-	if meta.WorkspacePath == "" || (meta.Branch == "" && projectKindForSession(project, rec.ProjectID) != domain.ProjectKindScratch) {
+	if meta.WorkspacePath == "" || (meta.Branch == "" && requiresBranch(project, rec)) {
 		return RestoreResult{}, fmt.Errorf("restore %s: %w", id, ErrIncompleteHandle)
 	}
 	// Resumability is decided inside restoreArgv, not here. A promptless session
@@ -4421,7 +4436,7 @@ func (m *Manager) resumeAgentRecordWithReservedGeneration(
 
 	meta := rec.Metadata
 	if meta.WorkspacePath == "" ||
-		(meta.Branch == "" && projectKindForSession(project, rec.ProjectID) != domain.ProjectKindScratch) {
+		(meta.Branch == "" && requiresBranch(project, rec)) {
 		return RestoreResult{}, fmt.Errorf("%s %s: %w", operation, rec.ID, ErrIncompleteHandle)
 	}
 	ws := ports.WorkspaceInfo{
@@ -4907,7 +4922,7 @@ func (m *Manager) SaveAndTeardownAll(ctx context.Context) error {
 		if rec.IsTerminated || rec.IsTaskPreparation {
 			continue
 		}
-		if rec.Metadata.WorkspacePath == "" || rec.Metadata.Branch == "" {
+		if rec.Metadata.WorkspacePath == "" || rec.Metadata.Branch == "" || rec.Kind.UsesProjectFolder() {
 			continue
 		}
 		if err := m.saveAndTeardownOne(ctx, rec); err != nil {
@@ -4946,7 +4961,7 @@ func (m *Manager) saveAndTeardownOne(ctx context.Context, rec domain.SessionReco
 	}
 
 	// 1. Capture uncommitted work (ref may be "" for clean worktrees).
-	ws := workspaceInfo(rec)
+	ws := teardownWorkspaceInfo(rec)
 	ref, err := m.workspace.StashUncommitted(ctx, ws)
 	if err != nil {
 		return fmt.Errorf("save %s: stash: %w", rec.ID, err)
@@ -5020,7 +5035,7 @@ func (m *Manager) reconcileLive(ctx context.Context, rec domain.SessionRecord) e
 		return nil
 	}
 	projectKind := projectKindForSession(project, rec.ProjectID)
-	if rec.Metadata.WorkspacePath == "" || (rec.Metadata.Branch == "" && projectKind != domain.ProjectKindScratch) {
+	if rec.Metadata.WorkspacePath == "" || (rec.Metadata.Branch == "" && requiresBranch(project, rec)) {
 		// The previous daemon died before Spawn committed a workspace (e.g. the
 		// app was closed while "Preparing the worker terminal" was still
 		// creating the worktree). Nothing observable was ever built, so — same
@@ -5680,6 +5695,9 @@ func (m *Manager) markSessionWorktreesActive(ctx context.Context, rows []domain.
 }
 
 func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.ProjectRecord, rec domain.SessionRecord) (ports.WorkspaceInfo, error) {
+	if rec.Kind.UsesProjectFolder() {
+		return plannerWorkspace(project, rec.ProjectID, rec.ID)
+	}
 	if projectKindForSession(project, rec.ProjectID) != domain.ProjectKindWorkspace {
 		recreated, err := workspacePathMissing(rec.Metadata.WorkspacePath)
 		if err != nil {
@@ -6798,7 +6816,7 @@ func (m *Manager) Cleanup(ctx context.Context, project domain.ProjectID) (Cleanu
 		if !rec.IsTerminated || settled[rec.ID] {
 			continue
 		}
-		ws := workspaceInfo(rec)
+		ws := teardownWorkspaceInfo(rec)
 		if ws.Path == "" {
 			m.cleanupAgentWorkspace(ctx, rec, "")
 			m.cleanupSystemPromptDir(rec.ID)
@@ -7237,6 +7255,12 @@ func promptProjectContext(projectID domain.ProjectID, project domain.ProjectReco
 	}
 }
 
+// requiresBranch reports whether a session's workspace must name a branch to be
+// restorable: plain folders and planning chats have none.
+func requiresBranch(project domain.ProjectRecord, rec domain.SessionRecord) bool {
+	return !rec.Kind.UsesProjectFolder() && projectKindForSession(project, rec.ProjectID) != domain.ProjectKindScratch
+}
+
 func projectKindForSession(project domain.ProjectRecord, projectID domain.ProjectID) domain.ProjectKind {
 	if projectID == "" {
 		return domain.ProjectKindScratch
@@ -7281,14 +7305,40 @@ func spawnAttachmentRefs(attachments []ports.SpawnAttachment) []string {
 	return refs
 }
 
+// openingAttachmentRefs names a spawn's attachments as its first message does.
+func (m *Manager) openingAttachmentRefs(cfg ports.SpawnConfig, id domain.SessionID) []string {
+	refs := spawnAttachmentRefs(cfg.Attachments)
+	if cfg.Kind.UsesProjectFolder() {
+		return m.plannerAttachmentRefs(id, refs)
+	}
+	return refs
+}
+
+// chatDirectories adds the folder a planning chat's attachments live in to the
+// folders its agent may read.
+func (m *Manager) chatDirectories(kind domain.SessionKind, id domain.SessionID, dirs []string) []string {
+	if !kind.UsesProjectFolder() {
+		return dirs
+	}
+	return append(dirs, m.plannerFilesDir(id))
+}
+
 func (m *Manager) importAttachments(ctx context.Context, rec domain.SessionRecord) error {
-	if rec.Metadata.WorkspacePath == "" {
+	if rec.Metadata.WorkspacePath == "" || rec.Kind.UsesProjectFolder() {
 		return nil
 	}
 	return m.attachments.ImportWorkspace(ctx, rec.ID, rec.Metadata.WorkspacePath)
 }
 
 func (m *Manager) restoreAttachments(ctx context.Context, id domain.SessionID, workspace ports.WorkspaceInfo) error {
+	if m.usesProjectFolder(ctx, id) {
+		dir, err := m.ensurePlannerFilesDir(id)
+		if err != nil {
+			return err
+		}
+		_, err = m.attachments.MaterializeWorkspace(ctx, id, dir, nil)
+		return err
+	}
 	_, err := m.attachments.MaterializeWorkspace(ctx, id, workspace.Path, func() error {
 		if err := m.workspace.AddExclude(ctx, workspace, "/"+attachmentsDir+"/"); err != nil {
 			return fmt.Errorf("exclude restored attachments: %w", err)
@@ -9051,6 +9101,15 @@ func lastCheckedOutBranch(rec domain.SessionRecord) string {
 		return rec.BranchState.Branch
 	}
 	return strings.TrimPrefix(rec.BranchState.RemoteBranch, "origin/")
+}
+
+// teardownWorkspaceInfo is workspaceInfo for paths that stash or remove: the
+// project folder is never a session's workspace to do that to.
+func teardownWorkspaceInfo(rec domain.SessionRecord) ports.WorkspaceInfo {
+	if rec.Kind.UsesProjectFolder() {
+		return ports.WorkspaceInfo{SessionID: rec.ID, ProjectID: rec.ProjectID}
+	}
+	return workspaceInfo(rec)
 }
 
 func workspaceInfo(rec domain.SessionRecord) ports.WorkspaceInfo {

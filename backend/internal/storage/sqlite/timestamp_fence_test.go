@@ -139,7 +139,9 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// sessions_background_task_cdc_update fires only when background_task_since
 	// changes and writes nothing but a change_log row, which representation-only
 	// repair removes with the other CDC rows.
-	const reviewed = "0d112569a5b929a4e67355f668be61387ed2b0f5dfd2bc8782e3dabc1876ba24"
+	// planning_*_cdc_* write nothing but a change_log row, which
+	// representation-only repair removes with the other CDC rows.
+	const reviewed = "faae67160bea92b10fabb174bb7c0ca60d6ff66ad12064b760e96efc585a3de7"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}
