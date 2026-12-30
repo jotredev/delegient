@@ -295,3 +295,26 @@ func TestLaunchRejectsAMessageThatDoesNotFit(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestIdeaOfADeletedOrchestratorLaunchesAgain(t *testing.T) {
+	w := newLaunchWorld(t)
+	a := w.newIdea("Alpha", "a")
+	first, err := w.launch("r1", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.pr(first, 1, false, false)
+	w.sweep()
+	w.remove(first)
+
+	second, err := w.launch("r2", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second == first {
+		t.Fatalf("launch reused the deleted orchestrator %s", first)
+	}
+	if got := w.view(a).Status; got != "running" {
+		t.Fatalf("status = %s, want running", got)
+	}
+}

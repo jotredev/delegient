@@ -44,6 +44,8 @@ type launchLedger struct {
 	PlanID  string               `json:"planId,omitempty"`
 	FinalPR *ledgerPR            `json:"finalPr,omitempty"`
 	PRs     map[string]*ledgerPR `json:"prs,omitempty"`
+	// Working holds the workers last seen with no pull request yet.
+	Working map[domain.SessionID]bool `json:"working,omitempty"`
 }
 
 type ledgerPR struct {
@@ -106,8 +108,15 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 	if err != nil {
 		return err
 	}
-	// A live worker that has not opened a pull request is still working.
-	busy := false
+	// A live worker that has not opened a pull request is still working. Once the
+	// orchestrator stops, as deleting it does before its workers, they are
+	// remembered so that their removal does not pass for finished work.
+	live := slices.ContainsFunc(sessions, func(rec domain.SessionRecord) bool {
+		return rec.ID == orchestrator && !rec.IsTerminated
+	})
+	if live || ledger.Working == nil {
+		ledger.Working = map[domain.SessionID]bool{}
+	}
 	for _, rec := range sessions {
 		if rec.ID != orchestrator && rec.OrchestratorSessionID != orchestrator {
 			continue
@@ -122,8 +131,12 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 			pr.Closed = fact.Closed && !pr.Merged
 			pr.Watched = !rec.IsTerminated
 		}
-		if rec.Kind == domain.KindWorker && !rec.IsTerminated && len(facts) == 0 {
-			busy = true
+		switch {
+		case rec.Kind != domain.KindWorker:
+		case len(facts) > 0:
+			delete(ledger.Working, rec.ID)
+		case !rec.IsTerminated:
+			ledger.Working[rec.ID] = true
 		}
 	}
 
@@ -152,7 +165,7 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 		integrated = (planned && plan.Status == string(domain.WorkflowPlanIntegrated)) ||
 			(ledger.FinalPR != nil && ledger.FinalPR.Merged)
 	} else {
-		integrated = !busy && len(ledger.PRs) > 0
+		integrated = len(ledger.Working) == 0 && len(ledger.PRs) > 0
 		for _, pr := range ledger.PRs {
 			integrated = integrated && pr.Merged
 		}
@@ -366,7 +379,7 @@ func readLedger(path string) (launchLedger, error) {
 }
 
 func writeLedger(path string, ledger launchLedger) error {
-	if ledger.PlanID == "" && len(ledger.PRs) == 0 && ledger.FinalPR == nil {
+	if ledger.PlanID == "" && len(ledger.PRs) == 0 && len(ledger.Working) == 0 && ledger.FinalPR == nil {
 		return nil
 	}
 	raw, err := json.Marshal(ledger)

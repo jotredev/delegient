@@ -116,6 +116,31 @@ func TestCompletion(t *testing.T) {
 			w.remove(orch)
 			w.merged("https://github.com/o/r/pull/9")
 		}, true},
+		"no plan, orchestrator deleted while a worker had no PR": {func(w *launchWorld, orch domain.SessionID) {
+			w.pr(orch, 1, true, false)
+			worker := w.f.session(domain.KindWorker, orch)
+			w.sweep()
+			// Deleting stops the orchestrator first, then removes its workers.
+			w.end(orch)
+			w.remove(worker)
+			w.sweep()
+			w.remove(orch)
+		}, false},
+		"no plan, orchestrator deleted before any PR existed": {func(w *launchWorld, orch domain.SessionID) {
+			first := w.f.session(domain.KindWorker, orch)
+			second := w.f.session(domain.KindWorker, orch)
+			w.sweep()
+			w.pr(first, 1, true, false)
+			w.sweep()
+			w.end(orch)
+			w.remove(first, second, orch)
+		}, false},
+		"no plan, a worker ends without a PR": {func(w *launchWorld, orch domain.SessionID) {
+			w.pr(orch, 1, true, false)
+			worker := w.f.session(domain.KindWorker, orch)
+			w.sweep()
+			w.end(worker)
+		}, true},
 		"deleted with nothing merged": {func(w *launchWorld, orch domain.SessionID) {
 			w.pr(orch, 1, false, false)
 			w.sweep()
