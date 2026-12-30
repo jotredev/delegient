@@ -132,7 +132,9 @@ Una idea con issue pero sin orquestador conserva su estado y muestra el número 
 
 **Entra:** proyectos locales, con issues de GitHub y GitLab, y textos en los diez idiomas de la app.
 
-**Queda fuera (IA):** proyectos en la nube, compartidos o de otra computadora; el teléfono; planear por voz; prioridades, fechas y orden a mano; y un panel con las ideas de todos los proyectos.
+**Queda fuera (IA):** proyectos en la nube, compartidos o de otra computadora; el teléfono; planear por voz; etiquetas de prioridad y fechas; y un panel con las ideas de todos los proyectos.
+
+**Añadido el 2026-12-30, a petición de la persona (#168):** las ideas se ordenan por prioridad arrastrando sus tarjetas, o con el teclado. El orden es del proyecto, lo guarda el daemon, una idea nueva entra al final y editarla o cambiar su estado no la mueve. El agente de planeación no puede cambiarlo.
 
 ## Cómo se construye
 

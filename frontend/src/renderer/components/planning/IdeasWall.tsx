@@ -4,9 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../ui/button";
 import { Segmented, SegmentedItem } from "../ui/segmented";
 import type { MessageKey } from "../../i18n";
+import { useUiStore } from "../../stores/ui-store";
 import { IdeaCard } from "./IdeaCard";
+import { IdeaColumns } from "./IdeaColumns";
 import { matchesFilter, type IdeaFilter } from "./presentation";
-import { usePlanningIdeas, type PlanningIdea } from "./usePlanning";
+import { SortableIdeas } from "./SortableIdeas";
+import { useIdeaOrder, usePlanningIdeas, type PlanningIdea } from "./usePlanning";
 
 const FILTERS: Array<{ value: IdeaFilter; label: MessageKey }> = [
 	{ value: "all", label: "planning.panel.filter.all" },
@@ -17,11 +20,13 @@ const FILTERS: Array<{ value: IdeaFilter; label: MessageKey }> = [
 
 function Cards({ ideas }: { ideas: PlanningIdea[] }) {
 	return (
-		<div className="columns-[15rem] gap-3">
+		<IdeaColumns order={ideas.map((idea) => idea.id)}>
 			{ideas.map((idea) => (
-				<IdeaCard key={idea.id} idea={idea} />
+				<div key={idea.id} data-idea-id={idea.id} className="absolute [&>article]:mb-0">
+					<IdeaCard idea={idea} />
+				</div>
 			))}
-		</div>
+		</IdeaColumns>
 	);
 }
 
@@ -31,8 +36,9 @@ export function IdeasWall({ projectId }: { projectId: string }) {
 	const ideas = usePlanningIdeas(projectId);
 	const [filter, setFilter] = useState<IdeaFilter>("all");
 	const [showDone, setShowDone] = useState(false);
-	const all = ideas.data ?? [];
-	const shown = all.filter((idea) => matchesFilter(idea, filter));
+	const { ideas: all, move } = useIdeaOrder(projectId, ideas.data ?? [], () =>
+		useUiStore.getState().showGlobalToast(t("planning.panel.order.failed")),
+	);
 	const done = all.filter((idea) => idea.status === "done");
 	return (
 		<div className="flex flex-col gap-3 px-2">
@@ -69,10 +75,8 @@ export function IdeasWall({ projectId }: { projectId: string }) {
 						{t("planning.panel.newChat")}
 					</Button>
 				</div>
-			) : shown.length === 0 ? (
-				<p className="text-sm text-muted-foreground">{t("planning.panel.noMatches")}</p>
 			) : (
-				<Cards ideas={shown} />
+				<SortableIdeas ideas={all} visible={(idea) => matchesFilter(idea, filter)} onMove={move} />
 			)}
 			{done.length > 0 && filter === "all" ? (
 				<div className="flex flex-col gap-3">
