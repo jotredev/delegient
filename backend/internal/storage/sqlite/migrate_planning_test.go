@@ -16,30 +16,36 @@ func planningSnapshot(t *testing.T, db *sql.DB) string {
 		`SELECT * FROM conversations ORDER BY id`,
 		`SELECT type, name, sql FROM sqlite_master WHERE tbl_name IN ('sessions', 'conversations') AND type IN ('trigger', 'index') ORDER BY name`,
 	} {
-		rows, err := db.Query(query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cols, err := rows.Columns()
-		if err != nil {
-			t.Fatal(err)
-		}
-		values := make([]any, len(cols))
-		refs := make([]any, len(cols))
-		for i := range values {
-			refs[i] = &values[i]
-		}
-		for rows.Next() {
-			if err := rows.Scan(refs...); err != nil {
-				t.Fatal(err)
-			}
-			fmt.Fprintln(&out, values...)
-		}
-		if err := rows.Close(); err != nil {
-			t.Fatal(err)
-		}
+		dumpRows(t, db, query, &out)
 	}
 	return out.String()
+}
+
+func dumpRows(t *testing.T, db *sql.DB, query string, out *strings.Builder) {
+	t.Helper()
+	rows, err := db.Query(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	cols, err := rows.Columns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := make([]any, len(cols))
+	refs := make([]any, len(cols))
+	for i := range values {
+		refs[i] = &values[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(refs...); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintln(out, values...)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Widening the session kinds keeps every session, conversation, trigger and

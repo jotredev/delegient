@@ -246,15 +246,15 @@ func checkScope(chat domain.SessionRecord, project domain.ProjectID) error {
 	return nil
 }
 
-func (s *Service) requireProject(ctx context.Context, id domain.ProjectID) (domain.ProjectRecord, error) {
+func (s *Service) requireProject(ctx context.Context, id domain.ProjectID) error {
 	project, ok, err := s.store.GetProject(ctx, string(id))
 	if err != nil {
-		return domain.ProjectRecord{}, fmt.Errorf("planning: project %s: %w", id, err)
+		return fmt.Errorf("planning: project %s: %w", id, err)
 	}
 	if !ok || !project.ArchivedAt.IsZero() {
-		return domain.ProjectRecord{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+		return apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
 	}
-	return project, nil
+	return nil
 }
 
 func (s *Service) idea(ctx context.Context, id string) (domain.PlanningIdea, error) {
@@ -298,7 +298,7 @@ func validDocument(title, summary, body string) error {
 
 // CreateIdea stores a new idea.
 func (s *Service) CreateIdea(ctx context.Context, projectID domain.ProjectID, in IdeaInput, actor Actor) (IdeaDetailView, error) {
-	if _, err := s.requireProject(ctx, projectID); err != nil {
+	if err := s.requireProject(ctx, projectID); err != nil {
 		return IdeaDetailView{}, err
 	}
 	author, caller, err := s.author(ctx, actor)
@@ -417,7 +417,7 @@ func (s *Service) Idea(ctx context.Context, id string) (IdeaDetailView, error) {
 
 // Ideas lists a project's ideas, most recently active first.
 func (s *Service) Ideas(ctx context.Context, projectID domain.ProjectID) ([]IdeaView, error) {
-	if _, err := s.requireProject(ctx, projectID); err != nil {
+	if err := s.requireProject(ctx, projectID); err != nil {
 		return nil, err
 	}
 	ideas, err := s.store.ListPlanningIdeas(ctx, projectID)

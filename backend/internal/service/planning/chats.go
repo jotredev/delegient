@@ -51,7 +51,7 @@ type NewChatInput struct {
 
 // StartChat opens a planning chat.
 func (s *Service) StartChat(ctx context.Context, projectID domain.ProjectID, in NewChatInput) (ChatView, error) {
-	if _, err := s.requireProject(ctx, projectID); err != nil {
+	if err := s.requireProject(ctx, projectID); err != nil {
 		return ChatView{}, err
 	}
 	message := strings.TrimSpace(in.Message)
@@ -85,7 +85,7 @@ func chatTitle(message string) string {
 
 // Chats lists a project's planning chats, most recently active first.
 func (s *Service) Chats(ctx context.Context, projectID domain.ProjectID) ([]ChatView, error) {
-	if _, err := s.requireProject(ctx, projectID); err != nil {
+	if err := s.requireProject(ctx, projectID); err != nil {
 		return nil, err
 	}
 	sessions, err := s.store.ListSessions(ctx, projectID)
@@ -147,7 +147,7 @@ func chatView(rec domain.SessionRecord, ideas, pendingQuestions int) ChatView {
 
 // Issue reads one of the project's tracker issues, for a chat or the person.
 func (s *Service) Issue(ctx context.Context, projectID domain.ProjectID, number string) (IssueView, error) {
-	if _, err := s.requireProject(ctx, projectID); err != nil {
+	if err := s.requireProject(ctx, projectID); err != nil {
 		return IssueView{}, err
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(number, "#"))
