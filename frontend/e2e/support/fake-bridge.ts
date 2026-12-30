@@ -174,6 +174,7 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 					setInterfaceV2: async () => undefined,
 				},
 				menu: { action: async () => undefined, notifyShellFocus: () => undefined },
+				planningDocument: async () => ({ done: true }),
 				clipboard: {
 					writeText: async () => undefined,
 					readText: async () => "",
@@ -1249,6 +1250,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 					setInterfaceV2: async () => undefined,
 				},
 				menu: { action: async () => undefined, notifyShellFocus: () => undefined },
+				planningDocument: async () => ({ done: true }),
 				clipboard: { writeText: async () => undefined, readText: async () => "", writeImage: async () => undefined },
 				chatImage: {
 					fetch: async () => ({ bytes: new Uint8Array(), mimeType: "image/png" }),
