@@ -105,7 +105,7 @@ func (q *Queries) GetPlanningChatLocale(ctx context.Context, sessionID string) (
 }
 
 const getPlanningIdea = `-- name: GetPlanningIdea :one
-SELECT id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, done_at, issue_provider, issue_repo, issue_number, issue_url, issue_closed_at, issue_requested_at, created_at, updated_at FROM planning_ideas WHERE id = ?
+SELECT id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, done_at, issue_provider, issue_repo, issue_number, issue_url, issue_closed_at, issue_requested_at, created_at, updated_at, position FROM planning_ideas WHERE id = ?
 `
 
 func (q *Queries) GetPlanningIdea(ctx context.Context, id string) (PlanningIdea, error) {
@@ -131,6 +131,7 @@ func (q *Queries) GetPlanningIdea(ctx context.Context, id string) (PlanningIdea,
 		&i.IssueRequestedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Position,
 	)
 	return i, err
 }
@@ -197,8 +198,12 @@ func (q *Queries) InsertPlanningChat(ctx context.Context, arg InsertPlanningChat
 
 const insertPlanningIdea = `-- name: InsertPlanningIdea :exec
 INSERT INTO planning_ideas (
-    id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, created_at, updated_at, position
+) VALUES (
+    ?1, ?2, ?3, ?4, ?5, ?6,
+    ?7, ?8, ?9, ?10, ?11, ?12,
+    (SELECT COALESCE(MAX(p.position), 0) + 1 FROM planning_ideas p WHERE p.project_id = ?2)
+)
 `
 
 type InsertPlanningIdeaParams struct {
@@ -357,6 +362,38 @@ func (q *Queries) ListPlanningIdeaLaunches(ctx context.Context, ideaID string) (
 	return items, nil
 }
 
+const listPlanningIdeaPositions = `-- name: ListPlanningIdeaPositions :many
+SELECT id, position FROM planning_ideas WHERE project_id = ? ORDER BY position, id
+`
+
+type ListPlanningIdeaPositionsRow struct {
+	ID       string
+	Position int64
+}
+
+func (q *Queries) ListPlanningIdeaPositions(ctx context.Context, projectID string) ([]ListPlanningIdeaPositionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlanningIdeaPositions, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlanningIdeaPositionsRow{}
+	for rows.Next() {
+		var i ListPlanningIdeaPositionsRow
+		if err := rows.Scan(&i.ID, &i.Position); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlanningIdeaVersions = `-- name: ListPlanningIdeaVersions :many
 SELECT idea_id, version, title, summary, body, author, created_at FROM planning_idea_versions WHERE idea_id = ? ORDER BY version DESC
 `
@@ -393,7 +430,7 @@ func (q *Queries) ListPlanningIdeaVersions(ctx context.Context, ideaID string) (
 }
 
 const listPlanningIdeas = `-- name: ListPlanningIdeas :many
-SELECT id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, done_at, issue_provider, issue_repo, issue_number, issue_url, issue_closed_at, issue_requested_at, created_at, updated_at FROM planning_ideas WHERE project_id = ? ORDER BY updated_at DESC, id
+SELECT id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, done_at, issue_provider, issue_repo, issue_number, issue_url, issue_closed_at, issue_requested_at, created_at, updated_at, position FROM planning_ideas WHERE project_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListPlanningIdeas(ctx context.Context, projectID string) ([]PlanningIdea, error) {
@@ -425,6 +462,7 @@ func (q *Queries) ListPlanningIdeas(ctx context.Context, projectID string) ([]Pl
 			&i.IssueRequestedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Position,
 		); err != nil {
 			return nil, err
 		}
@@ -744,6 +782,20 @@ func (q *Queries) SetPlanningIdeaIssueClosed(ctx context.Context, arg SetPlannin
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setPlanningIdeaPosition = `-- name: SetPlanningIdeaPosition :exec
+UPDATE planning_ideas SET position = ? WHERE id = ?
+`
+
+type SetPlanningIdeaPositionParams struct {
+	Position int64
+	ID       string
+}
+
+func (q *Queries) SetPlanningIdeaPosition(ctx context.Context, arg SetPlanningIdeaPositionParams) error {
+	_, err := q.db.ExecContext(ctx, setPlanningIdeaPosition, arg.Position, arg.ID)
+	return err
 }
 
 const touchPlanningIdea = `-- name: TouchPlanningIdea :exec

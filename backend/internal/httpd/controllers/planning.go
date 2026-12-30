@@ -23,6 +23,7 @@ type PlanningService interface {
 	Idea(ctx context.Context, id string) (planning.IdeaDetailView, error)
 	UpdateIdea(ctx context.Context, id string, patch planning.IdeaPatch, actor planning.Actor) (planning.IdeaDetailView, error)
 	DeleteIdea(ctx context.Context, id string) error
+	MoveIdea(ctx context.Context, id string, in planning.MoveInput) error
 	Versions(ctx context.Context, id string) ([]planning.VersionView, error)
 	AddQuestion(ctx context.Context, ideaID, text string, options []string, actor planning.Actor) (planning.IdeaDetailView, error)
 	AnswerQuestion(ctx context.Context, ideaID, questionID, answer string, actor planning.Actor) (planning.IdeaDetailView, error)
@@ -60,6 +61,7 @@ func (c *PlanningController) Register(r chi.Router) {
 	route(http.MethodGet, "/planning/ideas/{ideaId}", c.idea)
 	route(http.MethodPatch, "/planning/ideas/{ideaId}", c.updateIdea)
 	route(http.MethodDelete, "/planning/ideas/{ideaId}", c.deleteIdea)
+	route(http.MethodPut, "/planning/ideas/{ideaId}/position", c.moveIdea)
 	route(http.MethodGet, "/planning/ideas/{ideaId}/versions", c.versions)
 	route(http.MethodPost, "/planning/ideas/{ideaId}/questions", c.addQuestion)
 	route(http.MethodPost, "/planning/ideas/{ideaId}/questions/{questionId}/answer", c.answerQuestion)
@@ -157,6 +159,19 @@ func (c *PlanningController) updateIdea(w http.ResponseWriter, r *http.Request) 
 
 func (c *PlanningController) deleteIdea(w http.ResponseWriter, r *http.Request) {
 	if err := c.Svc.DeleteIdea(r.Context(), chi.URLParam(r, "ideaId")); err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *PlanningController) moveIdea(w http.ResponseWriter, r *http.Request) {
+	var req MovePlanningIdeaRequest
+	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
+		return
+	}
+	in := planning.MoveInput{BeforeIdeaID: req.BeforeIdeaID, AfterIdeaID: req.AfterIdeaID}
+	if err := c.Svc.MoveIdea(r.Context(), chi.URLParam(r, "ideaId"), in); err != nil {
 		envelope.WriteError(w, r, err)
 		return
 	}

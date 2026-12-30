@@ -47,6 +47,7 @@ func TestPlanningChatCannotStartClaimMergeOrRegister(t *testing.T) {
 		{"launch ideas", http.MethodPost, "/api/v1/projects/p/planning/launch"},
 		{"delete an idea", http.MethodDelete, "/api/v1/planning/ideas/i"},
 		{"mark an idea done", http.MethodPost, "/api/v1/planning/ideas/i/done"},
+		{"reorder ideas", http.MethodPut, "/api/v1/planning/ideas/i/position"},
 	}
 	for _, tc := range refused {
 		rec := do("p-planner", tc.method, tc.path, "{}")

@@ -707,6 +707,7 @@ type PlanningIdea struct {
 	IssueRequestedAt sql.NullTime
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	Position         int64
 }
 
 type PlanningIdeaLaunch struct {

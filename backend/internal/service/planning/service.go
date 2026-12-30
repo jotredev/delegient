@@ -34,6 +34,7 @@ type Store interface {
 	GetPlanningIdea(ctx context.Context, id string) (domain.PlanningIdea, error)
 	ListPlanningIdeas(ctx context.Context, project domain.ProjectID) ([]domain.PlanningIdea, error)
 	SavePlanningIdea(ctx context.Context, next domain.PlanningIdea, readVersion int) (domain.PlanningIdea, error)
+	MovePlanningIdea(ctx context.Context, project domain.ProjectID, id, anchorID string, after bool) error
 	ListPlanningIdeaVersions(ctx context.Context, id string) ([]domain.PlanningIdeaVersion, error)
 	SetPlanningIdeaDone(ctx context.Context, id string, doneAt *time.Time, now time.Time) error
 	DeletePlanningIdea(ctx context.Context, id string) error
@@ -420,7 +421,30 @@ func (s *Service) Idea(ctx context.Context, id string) (IdeaDetailView, error) {
 	return IdeaDetailView{IdeaView: view, Body: idea.Body, Document: composeDocument(idea, questions)}, nil
 }
 
-// Ideas lists a project's ideas, most recently active first.
+// MoveInput is an idea's new place: right before or right after another one.
+type MoveInput struct {
+	BeforeIdeaID string
+	AfterIdeaID  string
+}
+
+// MoveIdea changes the person's priority order. Moving relative to a neighbour
+// leaves the ideas a filter hides where they were among the rest.
+func (s *Service) MoveIdea(ctx context.Context, id string, in MoveInput) error {
+	anchor, after := in.BeforeIdeaID, false
+	if in.AfterIdeaID != "" {
+		anchor, after = in.AfterIdeaID, true
+	}
+	if anchor == "" || anchor == id || (in.BeforeIdeaID != "" && in.AfterIdeaID != "") {
+		return apierr.Invalid("PLANNING_MOVE_INVALID", "Name one other idea to move before or after", nil)
+	}
+	idea, err := s.idea(ctx, id)
+	if err != nil {
+		return err
+	}
+	return apiError(s.store.MovePlanningIdea(ctx, idea.ProjectID, id, anchor, after))
+}
+
+// Ideas lists a project's ideas in the person's priority order.
 func (s *Service) Ideas(ctx context.Context, projectID domain.ProjectID) ([]IdeaView, error) {
 	if err := s.requireProject(ctx, projectID); err != nil {
 		return nil, err

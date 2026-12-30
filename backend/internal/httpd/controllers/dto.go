@@ -5620,6 +5620,13 @@ type UpdatePlanningIdeaRequest struct {
 	Complete *bool   `json:"complete,omitempty"`
 }
 
+// MovePlanningIdeaRequest places an idea right before or right after another
+// idea of the same project. Send exactly one.
+type MovePlanningIdeaRequest struct {
+	BeforeIdeaID string `json:"beforeIdeaId,omitempty"`
+	AfterIdeaID  string `json:"afterIdeaId,omitempty"`
+}
+
 // PlanningIdeaResponse is one idea with its document.
 type PlanningIdeaResponse struct {
 	Idea planning.IdeaDetailView `json:"idea"`

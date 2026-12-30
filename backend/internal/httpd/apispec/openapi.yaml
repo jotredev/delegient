@@ -6137,6 +6137,59 @@ paths:
       summary: Mark an idea done
       tags:
       - planning
+  /api/v1/planning/ideas/{ideaId}/position:
+    put:
+      operationId: movePlanningIdea
+      parameters:
+      - description: Idea identifier.
+        in: path
+        name: ideaId
+        required: true
+        schema:
+          description: Idea identifier.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovePlanningIdeaRequest'
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Move an idea in the priority order
+      tags:
+      - planning
   /api/v1/planning/ideas/{ideaId}/questions:
     post:
       operationId: addPlanningQuestion
@@ -27609,6 +27662,13 @@ components:
       - terminateOnPrMerge
       - autoInjectReview
       - autoInjectCI
+      type: object
+    MovePlanningIdeaRequest:
+      properties:
+        afterIdeaId:
+          type: string
+        beforeIdeaId:
+          type: string
       type: object
     MovePreviewResponse:
       properties:
