@@ -70,6 +70,7 @@ type lifecycleStack struct {
 	backgroundWaitDone <-chan struct{}
 	reviewDoneDone     <-chan struct{}
 	scmDone            <-chan struct{}
+	branchCleanupDone  <-chan struct{}
 	trackerDone        <-chan struct{}
 	herdr              *herdr.Server
 	automationDone     <-chan struct{}
@@ -255,6 +256,9 @@ func (l *lifecycleStack) Stop() {
 	}
 	if l.scmDone != nil {
 		<-l.scmDone
+	}
+	if l.branchCleanupDone != nil {
+		<-l.branchCleanupDone
 	}
 	if l.trackerDone != nil {
 		<-l.trackerDone

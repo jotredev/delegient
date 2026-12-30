@@ -384,7 +384,7 @@ func (w *Workspace) Create(ctx context.Context, cfg ports.WorkspaceConfig) (port
 			return ports.WorkspaceInfo{}, err
 		}
 	}
-	baseRef, err := w.addWorktree(ctx, repo, path, cfg.Branch, cfg.BaseBranch, cfg.BaseRef, seedRef, true, cfg.RequireNewBranch)
+	baseRef, created, err := w.addWorktree(ctx, repo, path, cfg.Branch, cfg.BaseBranch, cfg.BaseRef, seedRef, true, cfg.RequireNewBranch)
 	if err != nil {
 		// An occupied path is refused before git runs, so there is no prepared
 		// branch or worktree to roll back, and the rollback would misreport the
@@ -405,7 +405,7 @@ func (w *Workspace) Create(ctx context.Context, cfg ports.WorkspaceConfig) (port
 		baseSHA = seedSHA
 	}
 	w.deleteOrphanedFileSnapshots(ctx, repo)
-	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseSHA: baseSHA, BaseRef: baseRef, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: repo}, nil
+	return ports.WorkspaceInfo{Path: path, Branch: cfg.Branch, BaseSHA: baseSHA, CreatedBranch: created, BaseRef: baseRef, SessionID: cfg.SessionID, ProjectID: cfg.ProjectID, RepoPath: repo}, nil
 }
 
 // rollbackPreparedAdd cleans only the exact registered worktree, without
@@ -1436,7 +1436,7 @@ func (w *Workspace) Restore(ctx context.Context, cfg ports.WorkspaceConfig) (por
 	if err := w.validateBranch(ctx, repo, recreateBranch); err != nil {
 		return ports.WorkspaceInfo{}, err
 	}
-	baseRef, err := w.addWorktree(ctx, repo, path, recreateBranch, cfg.BaseBranch, cfg.BaseRef, "", false, false)
+	baseRef, _, err := w.addWorktree(ctx, repo, path, recreateBranch, cfg.BaseBranch, cfg.BaseRef, "", false, false)
 	if err != nil {
 		return ports.WorkspaceInfo{}, err
 	}
@@ -1529,16 +1529,16 @@ func registeredWorktreeDirMissing(rec worktreeRecord) (bool, error) {
 	return false, nil
 }
 
-func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBranch, baseRef, seedRef string, resolveExistingBase, requireNewBranch bool) (string, error) {
+func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBranch, baseRef, seedRef string, resolveExistingBase, requireNewBranch bool) (string, bool, error) {
 	// Refuse early if the branch is already checked out in another worktree:
 	// `git worktree add` will fail, but its stderr leaks through as an opaque
 	// 500. A typed sentinel lets the HTTP layer surface a 409.
 	records, err := w.listRecords(ctx, repo)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if conflict, ok := findWorktreeByBranch(records, branch); ok && filepath.Clean(conflict.Path) != filepath.Clean(path) {
-		return "", fmt.Errorf("%w: %q is checked out at %q", ErrBranchCheckedOutElsewhere, branch, conflict.Path)
+		return "", false, fmt.Errorf("%w: %q is checked out at %q", ErrBranchCheckedOutElsewhere, branch, conflict.Path)
 	}
 	// A registration at path whose directory is gone makes a plain add fail
 	// ("is a missing but already registered worktree; use 'add -f' to
@@ -1547,23 +1547,23 @@ func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBra
 	// it feeds are as close together as git allows.
 	force, err := staleRegistrationForPath(records, path)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	// The opposite leftover: a folder at path that git no longer registers.
 	// `git worktree add` refuses any non-empty path ("'<path>' already
 	// exists"), which for a reused path blocks every later add there
 	// (issue #7358).
 	if err := w.clearOrphanedWorktreePath(ctx, repo, path, records); err != nil {
-		return "", err
+		return "", false, err
 	}
 
 	localBranch, err := w.refExists(ctx, repo, "refs/heads/"+branch)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if localBranch {
 		if requireNewBranch {
-			return "", fmt.Errorf("%w: %q", ports.ErrWorkspaceBranchAlreadyExists, branch)
+			return "", false, fmt.Errorf("%w: %q", ports.ErrWorkspaceBranchAlreadyExists, branch)
 		}
 		// Create needs a freshly resolved base for accurate initial diffs even
 		// when the requested branch already exists. Restore already has durable
@@ -1573,37 +1573,38 @@ func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBra
 			refs, err := w.resolveWorktreeRefsWithBudget(ctx, repo, branch, baseBranch)
 			if err != nil {
 				if errors.Is(err, errNoBaseRef) {
-					return "", fmt.Errorf("%w: %q has no local head, no remote, and no tag — run `git fetch` then retry", ErrBranchNotFetched, branch)
+					return "", false, fmt.Errorf("%w: %q has no local head, no remote, and no tag — run `git fetch` then retry", ErrBranchNotFetched, branch)
 				}
-				return "", err
+				return "", false, err
 			}
 			baseRef = refs.baseRef
 		}
 		if _, err := w.run(ctx, w.binary, worktreeAddBranchArgs(repo, path, branch, force)...); err != nil {
-			return "", fmt.Errorf("gitworktree: worktree add existing branch %q: %w", branch, err)
+			return "", false, fmt.Errorf("gitworktree: worktree add existing branch %q: %w", branch, err)
 		}
-		return baseRef, nil
+		return baseRef, false, nil
 	}
 	if baseRef == "" {
 		refs, resolveErr := w.resolveWorktreeRefsWithBudget(ctx, repo, branch, baseBranch)
 		err = resolveErr
 		if err != nil {
 			if errors.Is(err, errNoBaseRef) {
-				return "", fmt.Errorf("%w: %q has no local head, no remote, and no tag — run `git fetch` then retry", ErrBranchNotFetched, branch)
+				return "", false, fmt.Errorf("%w: %q has no local head, no remote, and no tag — run `git fetch` then retry", ErrBranchNotFetched, branch)
 			}
-			return "", err
+			return "", false, err
 		}
 		baseRef = refs.baseRef
-		if err := w.addNewBranchWorktree(ctx, repo, branch, path, refs.seedRef, force); err != nil {
-			return "", fmt.Errorf("gitworktree: worktree add branch %q from %q: %w", branch, refs.seedRef, err)
+		created, err := w.addNewBranchWorktree(ctx, repo, branch, path, refs.seedRef, force)
+		if err != nil {
+			return "", false, fmt.Errorf("gitworktree: worktree add branch %q from %q: %w", branch, refs.seedRef, err)
 		}
-		return baseRef, nil
+		return baseRef, created, nil
 	}
 	if seedRef == "" {
 		seedRef = baseRef
 		requestedRef := "origin/" + branch
 		if exists, err := w.refExists(ctx, repo, requestedRef); err != nil {
-			return "", err
+			return "", false, err
 		} else if exists {
 			seedRef = requestedRef
 		}
@@ -1612,10 +1613,11 @@ func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBra
 	// Restore reaches this path when its local branch is gone but its durable
 	// comparison ref remains. Fresh creation returns above after resolving its
 	// seed and comparison refs independently.
-	if err := w.addNewBranchWorktree(ctx, repo, branch, path, seedRef, force); err != nil {
-		return "", fmt.Errorf("gitworktree: worktree add branch %q from %q: %w", branch, seedRef, err)
+	created, err := w.addNewBranchWorktree(ctx, repo, branch, path, seedRef, force)
+	if err != nil {
+		return "", false, fmt.Errorf("gitworktree: worktree add branch %q from %q: %w", branch, seedRef, err)
 	}
-	return baseRef, nil
+	return baseRef, created, nil
 }
 
 // staleRegistrationForPath reports whether records carries a registration for
@@ -1766,14 +1768,14 @@ func (w *Workspace) isOrphanedWorktreeOf(ctx context.Context, repo, path string)
 // worktree that won. The leftover ref is harmless and self-correcting: the next
 // addWorktree for it takes the existing-branch path, and workspaceProjectBranch
 // simply picks the next free candidate.
-func (w *Workspace) addNewBranchWorktree(ctx context.Context, repo, branch, path, baseRef string, force bool) error {
+func (w *Workspace) addNewBranchWorktree(ctx context.Context, repo, branch, path, baseRef string, force bool) (bool, error) {
 	_, err := w.run(ctx, w.binary, worktreeAddNewBranchArgs(repo, branch, path, baseRef, force)...)
 	if err == nil {
-		return nil
+		return true, nil
 	}
 	// --force was already in play, so the stale registration is not what failed.
 	if force || !isMissingRegisteredWorktreeError(err) {
-		return err
+		return false, err
 	}
 	// Report the recovery failure alongside the original: on its own, the
 	// original ("is a missing but already registered worktree") names the
@@ -1783,18 +1785,19 @@ func (w *Workspace) addNewBranchWorktree(ctx context.Context, repo, branch, path
 	// lost the race and must not be read as a stale registration) and "missing
 	// but locked" (a registration that acquired a lock after the caller's
 	// pre-check). Joining keeps errors.Is working for both.
-	created, refErr := w.refExists(ctx, repo, "refs/heads/"+branch)
+	exists, refErr := w.refExists(ctx, repo, "refs/heads/"+branch)
 	if refErr != nil {
-		return errors.Join(err, refErr)
+		return false, errors.Join(err, refErr)
 	}
 	retryArgs := worktreeAddNewBranchArgs(repo, branch, path, baseRef, true)
-	if created {
+	if exists {
 		retryArgs = worktreeAddBranchArgs(repo, path, branch, true)
 	}
 	if _, retryErr := w.run(ctx, w.binary, retryArgs...); retryErr != nil {
-		return errors.Join(err, retryErr)
+		return false, errors.Join(err, retryErr)
 	}
-	return nil
+	// A branch found after the failed add may be anyone's.
+	return !exists, nil
 }
 
 type workspaceProjectRepo struct {
@@ -1883,7 +1886,7 @@ func (w *Workspace) createWorkspaceProjectRepo(ctx context.Context, repo workspa
 	}
 	// addWorktree handles both the ordinary new-branch path and a preparation
 	// recovered after a daemon crash left this branch or registration behind.
-	if _, err := w.addWorktree(ctx, repo.repoPath, repo.outputPath, branch, repo.baseBranch, baseRef, seedRef, false, requireNewBranch); err != nil {
+	if _, _, err := w.addWorktree(ctx, repo.repoPath, repo.outputPath, branch, repo.baseBranch, baseRef, seedRef, false, requireNewBranch); err != nil {
 		return "", fmt.Errorf("gitworktree: workspace repo %q worktree add branch %q from %q: %w", repo.name, branch, seedRef, err)
 	}
 	return baseSHA, nil
@@ -2566,12 +2569,21 @@ func movePathAside(path, suffix string) (string, error) {
 }
 
 func runCommand(ctx context.Context, binary string, args ...string) ([]byte, error) {
+	return runPrepared(gitCommand(ctx, binary, args...), binary, args)
+}
+
+// gitCommand builds one non-interactive command of this adapter.
+func gitCommand(ctx context.Context, binary string, args ...string) *exec.Cmd {
 	cmd := aoprocess.CommandContext(ctx, binary, args...)
 	cmd.Env = os.Environ()
 	if readsGitMessages(args) {
 		cmd.Env = untranslatedGitEnv(cmd.Env)
 	}
 	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=Never")
+	return cmd
+}
+
+func runPrepared(cmd *exec.Cmd, binary string, args []string) ([]byte, error) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return out, commandError{args: append([]string{binary}, args...), output: string(out), err: err}
