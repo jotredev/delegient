@@ -2,7 +2,7 @@ import { uiUsage, useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { apiErrorException } from "../lib/api-error-exception";
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Bell, Check, ChevronRight, CircleAlert, Coffee, Loader2, Smartphone } from "@/components/app-icons";
+import { ArrowLeft, Bell, Check, ChevronRight, CircleAlert, Coffee, Lightbulb, Loader2, Smartphone } from "@/components/app-icons";
 import { effectiveShortcutBindings, shortcutBindingKeys, type AppShortcutId } from "../../shared/shortcuts";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type AnimationEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,6 +60,7 @@ import { useSessionSwitchStore } from "../stores/session-switch-store";
 import { RoundedInterfaceIcon } from "./SessionInterfaceSwitch";
 import { useLocaleStore } from "../stores/locale-store";
 import { useSidebarOrderStore } from "../stores/sidebar-order-store";
+import { listsOrchestratorRows } from "../lib/sidebar-order";
 import { useSoundNotificationsStore } from "../stores/sound-notifications-store";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SessionArchiveDialog } from "./SessionArchiveDialog";
@@ -561,7 +562,7 @@ export const CommandPalette = memo(function CommandPalette() {
 	}, [scoped, sessionMenuEntries, switchItemFor, t]);
 	const projectActionsFor = useCallback((workspace: WorkspaceSummary): CommandItemModel[] => {
 		const canPin = workspace.id !== STANDALONE_WORKSPACE_ID && !workspace.hostId;
-		return buildProjectActions(workspace, {
+		const actions = buildProjectActions(workspace, {
 			canPin,
 			isPinned: canPin && pinnedProjectIds.includes(workspace.id),
 			restarting: restartingProjectIds.has(workspace.id),
@@ -572,7 +573,18 @@ export const CommandPalette = memo(function CommandPalette() {
 			// Remote projects remove through their host, which the sidebar handles.
 			...(removeProject && !workspace.hostId ? { remove: () => setRemoveTarget(workspace) } : {}),
 		}, t);
-	}, [workspaces, pinnedProjectIds, restartingProjectIds, copyToClipboard, removeProject, t]);
+		if (!listsOrchestratorRows(workspace)) return actions;
+		// Under the board, as the sidebar menu lists it.
+		actions.splice(actions.findIndex((item) => item.id === "project-action:board") + 1, 0, {
+			id: "project-action:planning",
+			group: "current",
+			title: t("planning.common.title"),
+			icon: <Lightbulb aria-hidden="true" />,
+			keywords: ["planning", "ideas", "plan"],
+			action: { kind: "run", run: () => void navigate({ to: "/projects/$projectId/planning", params: { projectId: workspace.id } }) },
+		});
+		return actions;
+	}, [workspaces, pinnedProjectIds, restartingProjectIds, copyToClipboard, removeProject, navigate, t]);
 	const menuViewItems = useMemo((): CommandItemModel[] => {
 		switch (view.mode) {
 			case "menu-submenu":
@@ -614,7 +626,7 @@ export const CommandPalette = memo(function CommandPalette() {
 			: [];
 		const projectRows = currentProject
 			? projectActionsFor(currentProject)
-				.filter((item) => ["project-action:board", "project-action:terminal", "project-action:copy-path", "project-action:pin", "project-action:remove"].includes(item.id))
+				.filter((item) => ["project-action:board", "project-action:planning", "project-action:terminal","project-action:copy-path", "project-action:pin", "project-action:remove"].includes(item.id))
 				// Removing waits for a search, so it never sits in the default list.
 				.map((item) => (item.id === "project-action:remove" ? { ...item, searchOnly: true } : item))
 			: [];

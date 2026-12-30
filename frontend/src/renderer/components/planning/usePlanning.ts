@@ -20,8 +20,9 @@ function unwrap<T>({ data, error }: { data?: T; error?: unknown }): T {
 	return data;
 }
 
-export function usePlanningChats(projectId: string) {
+export function usePlanningChats(projectId: string, { enabled = true }: { enabled?: boolean } = {}) {
 	return useQuery({
+		enabled,
 		queryKey: [...planningChatsQueryRoot, projectId],
 		queryFn: async () =>
 			unwrap(await apiClient.GET("/api/v1/projects/{projectId}/planning/chats", { params: { path: { projectId } } })).chats,
