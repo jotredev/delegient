@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTimeCompact, formatTimeTerse } from "./format-time";
+import { formatTimeCompact, formatTimeOnCard, formatTimeTerse } from "./format-time";
 
 describe("formatTimeTerse", () => {
 	const now = new Date("2026-08-26T12:00:00Z");
@@ -11,6 +11,17 @@ describe("formatTimeTerse", () => {
 		["2026-08-14T12:00:00Z", "12d"],
 	])("formats %s as %s", (timestamp, expected) => {
 		expect(formatTimeTerse(timestamp, now)).toBe(expected);
+	});
+});
+
+describe("formatTimeOnCard", () => {
+	const now = new Date("2026-08-26T12:00:00Z");
+
+	it("reads «1m» during the first minute without changing the time elsewhere", () => {
+		const justNow = "2026-08-26T11:59:30Z";
+		expect(formatTimeOnCard(justNow, now)).toBe("1m");
+		expect(formatTimeTerse(justNow, now)).toBe("now");
+		expect(formatTimeCompact(justNow, { now })).toBe("just now");
 	});
 });
 

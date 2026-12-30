@@ -40,3 +40,9 @@ export function formatTimeTerse(
 	if (diffHours < 24) return `${diffHours}h`;
 	return `${Math.floor(diffHours / 24)}d`;
 }
+
+/** The workflow cards' time: the terse one, whose untranslated «now» reads «1m» here. */
+export function formatTimeOnCard(isoDate: string, now: number | Date): string {
+	const terse = formatTimeTerse(isoDate, now);
+	return terse === "now" ? "1m" : terse;
+}

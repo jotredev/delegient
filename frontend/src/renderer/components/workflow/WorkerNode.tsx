@@ -2,7 +2,7 @@ import type { NodeProps } from "@xyflow/react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, GitBranch } from "@/components/app-icons";
-import { formatTimeCompact } from "../../lib/format-time";
+import { formatTimeOnCard } from "../../lib/format-time";
 import { queuedEntryFor } from "../../lib/workflow-panel-model";
 import { workerNextStep, workerPillView } from "../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../lib/workflow-agent";
@@ -87,7 +87,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} tip={integrated ? integratedTip : undefined} view={view} />
 					{started ? (
-						<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(node.stateSince, { now })}</span>
+						<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeOnCard(node.stateSince, now)}</span>
 					) : null}
 				</>
 			}

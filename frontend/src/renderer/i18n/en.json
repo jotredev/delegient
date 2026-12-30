@@ -4108,7 +4108,7 @@
 	"displayStatus.interrupted": "Interrupted",
 	"displayStatus.idle": "Idle",
 	"displayStatus.fixingCiFailures": "Fixing CI failures",
-	"displayStatus.addressingComments": "Addressing comments",
+	"displayStatus.addressingComments": "Fixing comments",
 	"displayStatus.reviewing": "Reviewing",
 	"displayStatus.retryingReview": "Retrying review",
 	"displayStatus.draft": "Draft",

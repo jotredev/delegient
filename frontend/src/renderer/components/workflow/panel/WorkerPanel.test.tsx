@@ -49,7 +49,7 @@ describe("WorkerPanel", () => {
 		render(wrap(<WorkerPanel {...props()} node={nodeOf(43)} />));
 		expect(screen.getByText("#43 · Worker")).toBeInTheDocument();
 		expect(screen.getByRole("heading", { level: 2, name: "Guardar sesión y refrescar token" })).toBeInTheDocument();
-		expect(screen.getByText("Addressing comments")).toBeInTheDocument();
+		expect(screen.getByText("Fixing comments")).toBeInTheDocument();
 		const header = screen.getByRole("banner");
 		expect(header).toHaveTextContent("Worker · Claude Code · medium reasoning");
 		expect(header).toHaveTextContent("Reviewer · Codex · Requested changes");
