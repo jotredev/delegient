@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -99,10 +100,18 @@ func (p *Provider) DeleteMergedBranch(ctx context.Context, repo ports.SCMRepo, b
 		return "", nil
 	case after.Tip != state.Tip:
 		return "it changed while it was being checked", nil
-	case errors.Is(err, errGraphQL):
+	case errors.Is(err, errGraphQL) && refusesDelete(err):
 		return "GitHub refused to delete it: " + err.Error(), nil
 	}
 	return "", err
+}
+
+// refusesDelete reports a rejection that repeating will not change. GitHub
+// reports its own passing failures the same way, so only known ones count.
+func refusesDelete(err error) bool {
+	message := strings.ToLower(err.Error())
+	return slices.ContainsFunc([]string{"protected", "rule violation", "not accessible", "permission"},
+		func(reason string) bool { return strings.Contains(message, reason) })
 }
 
 func (p *Provider) branchState(ctx context.Context, repo ports.SCMRepo, branch string) (branchState, error) {

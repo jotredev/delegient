@@ -98,6 +98,7 @@ func TestDeleteMergedBranch_Keeps(t *testing.T) {
 		{"open PR into it", "work", "open pull request", fakeBranch{tip: mergedHead, asBase: 1}},
 		{"default branch", "main", "default branch", fakeBranch{tip: mergedHead}},
 		{"refused by GitHub", "work", "protected", fakeBranch{tip: mergedHead, mutationError: "protected branch", tipAfterError: mergedHead}},
+		{"refused by a ruleset", "work", "rule violations", fakeBranch{tip: mergedHead, mutationError: "Repository rule violations found", tipAfterError: mergedHead}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := tc.b
@@ -139,6 +140,14 @@ func TestDeleteMergedBranch_ReportsAGitHubFailure(t *testing.T) {
 	})
 	if _, err := newProviderForTest(t, f).DeleteMergedBranch(ctx(), validMergeRequest().PR.Repo, "work", mergedHead); err == nil {
 		t.Fatal("no error")
+	}
+}
+
+// GitHub also answers its own failures as a GraphQL error.
+func TestDeleteMergedBranch_ReportsAnUnknownRefusalToRetry(t *testing.T) {
+	b := &fakeBranch{tip: mergedHead, mutationError: "Something went wrong while executing your query.", tipAfterError: mergedHead}
+	if kept, err := deleteMerged(t, b, "work"); err == nil || kept != "" {
+		t.Fatalf("kept = %q, err = %v", kept, err)
 	}
 }
 

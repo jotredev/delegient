@@ -19,6 +19,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
+	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
 
@@ -82,6 +83,9 @@ func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store
 	cleanup := &prsvc.BranchCleanup{
 		Store: store, SCM: github, Git: git, Sessions: closer, Messenger: messenger,
 		DefaultBranch: newPRGuard(store, nil).DefaultBranch, Logger: logger,
+		SessionBranch: func(id domain.SessionID) string {
+			return sessionmanager.DefaultSpawnBranch(id, domain.KindWorker, "", domain.ProjectKindSingleRepo, dataDir)
+		},
 	}
 	return cleanup.Start(ctx, branchCleanupInterval)
 }

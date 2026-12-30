@@ -141,6 +141,7 @@ func (w *cleanupWorld) cleaner() *prsvc.BranchCleanup {
 		Store: w, SCM: w, Git: w.ws, Sessions: w, Messenger: w,
 		DefaultBranch: func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil },
 		Logger:        slog.New(slog.DiscardHandler),
+		SessionBranch: func(id domain.SessionID) string { return "orchestrator/" + string(id) + "/root" },
 	}
 }
 
@@ -440,6 +441,38 @@ func TestBranchCleanup_KeepsAPartWhosePRIsOlderThanTheWorker(t *testing.T) {
 		t.Errorf("local = %v, GitHub = %v", w.localBranches(), w.remote)
 	}
 	if len(w.notices) != 1 || !strings.Contains(w.notices[0], "fix/part: nothing shows") {
+		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+// Another installation sharing the clone names its branches under its own
+// namespace, with the same session ids.
+func TestBranchCleanup_KeepsBranchesOfAnotherNamespace(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.repo, "branch", "orchestrator/dev/mer-2/root", "main")
+	w.run()
+
+	w.wantBranches(append(slices.Clone(keptLocal), "orchestrator/dev/mer-2/root"), []string{})
+}
+
+func TestBranchCleanup_WaitsForAnotherSessionOnTheIssueBranch(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.sessions = append(w.sessions, domain.SessionRecord{ID: "mer-3", ProjectID: "mer", Kind: domain.KindWorker,
+		Metadata: domain.SessionMetadata{Branch: issueBranchName}})
+	w.run()
+	w.run()
+
+	if !slices.Contains(w.localBranches(), issueBranchName) {
+		t.Fatalf("local branches = %v", w.localBranches())
+	}
+	if len(w.notices) != 1 || !strings.Contains(w.notices[0], issueBranchName+": session mer-3") {
+		t.Fatalf("notices = %q", w.notices)
+	}
+
+	w.session("mer-3").IsTerminated = true
+	w.run()
+	w.wantBranches(keptLocal, []string{})
+	if len(w.notices) != 1 {
 		t.Errorf("notices = %q", w.notices)
 	}
 }

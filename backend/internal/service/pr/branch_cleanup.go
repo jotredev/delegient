@@ -42,6 +42,9 @@ type BranchCleanup struct {
 	Sessions      BranchCleanupSessions
 	Messenger     ports.AgentMessenger
 	DefaultBranch func(context.Context, domain.ProjectRecord) (string, error)
+	// SessionBranch is the branch this installation generates for a worker.
+	// Another installation sharing a clone generates a different one.
+	SessionBranch func(domain.SessionID) string
 	Logger        *slog.Logger
 }
 
@@ -260,7 +263,7 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		if err != nil {
 			return false, notified, err
 		}
-		branches, others := state.workerBranches(worker, job, local, reported)
+		branches, others := state.workerBranches(worker, job, c.SessionBranch(worker.ID), local, reported)
 		for _, branch := range others {
 			unproven[branch] = worker.ID
 		}
@@ -300,15 +303,19 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 			delete(copies, branch)
 		}
 	}
-	protected := state.protectedBranches(job)
+	protected, inUse := state.protectedBranches(job)
 	for _, branch := range slices.Sorted(maps.Keys(unproven)) {
-		if !owned[branch] && !held[branch] && !protected[branch] {
+		if _, used := inUse[branch]; !used && !owned[branch] && !held[branch] && !protected[branch] {
 			kept = append(kept, fmt.Sprintf("%s: nothing shows that session %s created it", branch, unproven[branch]))
 		}
 	}
 
 	for _, branch := range slices.Sorted(maps.Keys(owned)) {
 		if held[branch] || protected[branch] {
+			continue
+		}
+		if id, ok := inUse[branch]; ok {
+			waiting = append(waiting, fmt.Sprintf("%s: session %s is using it", branch, id))
 			continue
 		}
 		head, ok := heads[branch]
@@ -446,9 +453,9 @@ func stayReason(worker domain.SessionRecord, prs []domain.PullRequest) string {
 // is the worker's when it is named after the session, the session reported
 // creating its pull request, or it is a part of the plan: a pull request into
 // the issue branch, opened after the worker existed.
-func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob, local map[string]string, reported []string) (own, others []string) {
+func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob, generated string, local map[string]string, reported []string) (own, others []string) {
 	for branch := range local {
-		if namedAfter(branch, worker.ID) {
+		if namedAfter(branch, generated) {
 			own = append(own, branch)
 		}
 	}
@@ -459,7 +466,7 @@ func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob
 		}
 		part := job.issueBranch != "" && pr.TargetBranch == job.issueBranch &&
 			!pr.CreatedAtProvider.IsZero() && !pr.CreatedAtProvider.Before(born)
-		if part || namedAfter(pr.SourceBranch, worker.ID) || slices.Contains(reported, pr.URL) ||
+		if part || namedAfter(pr.SourceBranch, generated) || slices.Contains(reported, pr.URL) ||
 			pr.HTMLURL != "" && slices.Contains(reported, pr.HTMLURL) {
 			own = append(own, pr.SourceBranch)
 		} else {
@@ -469,31 +476,37 @@ func (s cleanupState) workerBranches(worker domain.SessionRecord, job cleanupJob
 	return own, others
 }
 
-// namedAfter matches orchestrator/[namespace/]<id>[/...] and the older ao/ form.
-func namedAfter(branch string, id domain.SessionID) bool {
-	parts := strings.Split(branch, "/")
-	if len(parts) < 2 || parts[0] != domain.SessionBranchPrefix && parts[0] != domain.LegacySessionBranchPrefix {
-		return false
-	}
-	return parts[1] == string(id) || len(parts) > 2 && parts[2] == string(id)
-}
-
-// protectedBranches are never deleted: the default branch, the orchestrators'
-// own, and any another open session is on.
-func (s cleanupState) protectedBranches(job cleanupJob) map[string]bool {
-	protected := map[string]bool{job.defaultBranch: true}
-	for _, rec := range s.sessions {
-		branch := rec.Metadata.Branch
-		switch {
-		case rec.Kind == domain.KindOrchestrator:
-			// An orchestrator may have the issue branch checked out; only
-			// the branch generated for it is its own.
-			if branch != job.issueBranch {
-				protected[branch] = true
-			}
-		case !rec.IsTerminated && !slices.ContainsFunc(job.workers, func(w domain.SessionRecord) bool { return w.ID == rec.ID }):
-			protected[branch] = true
+// namedAfter reports whether branch is in the namespace of a session's
+// generated branch, orchestrator/[data dir/]<id>/root, or its older ao/ form.
+// Another data dir's sessions share the ids but not the namespace.
+func namedAfter(branch, generated string) bool {
+	namespace := strings.TrimSuffix(generated, "/root")
+	legacy := domain.LegacySessionBranchPrefix + strings.TrimPrefix(namespace, domain.SessionBranchPrefix)
+	for _, prefix := range []string{namespace, legacy} {
+		if branch == prefix || strings.HasPrefix(branch, prefix+"/") {
+			return true
 		}
 	}
-	return protected
+	return false
+}
+
+// protectedBranches are never deleted: the default branch and the
+// orchestrators' own. inUse are the ones another open session is on, which
+// wait until it leaves them.
+func (s cleanupState) protectedBranches(job cleanupJob) (protected map[string]bool, inUse map[string]domain.SessionID) {
+	protected, inUse = map[string]bool{job.defaultBranch: true}, map[string]domain.SessionID{}
+	for _, rec := range s.sessions {
+		branch := rec.Metadata.Branch
+		generated := strings.HasPrefix(branch, domain.SessionBranchPrefix+"/") || strings.HasPrefix(branch, domain.LegacySessionBranchPrefix+"/")
+		switch {
+		case rec.Kind == domain.KindOrchestrator && branch == job.issueBranch:
+			// An orchestrator may have the issue branch checked out; that
+			// does not make it its own.
+		case rec.Kind == domain.KindOrchestrator && (generated || rec.IsTerminated):
+			protected[branch] = true
+		case !rec.IsTerminated && !slices.ContainsFunc(job.workers, func(w domain.SessionRecord) bool { return w.ID == rec.ID }):
+			inUse[branch] = rec.ID
+		}
+	}
+	return protected, inUse
 }
