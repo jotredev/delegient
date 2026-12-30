@@ -10,7 +10,10 @@ import { usePlanningIdeas } from "./usePlanning";
 /** The ideas of one chat, to read and to choose which to launch. */
 export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string; sessionId: string }) {
 	const { t } = useTranslation();
-	const ideas = (usePlanningIdeas(projectId).data ?? []).filter((idea) => idea.chatSessionId === sessionId);
+	// In the order they came up in the chat, so a card never jumps while the agent saves.
+	const ideas = (usePlanningIdeas(projectId).data ?? [])
+		.filter((idea) => idea.chatSessionId === sessionId)
+		.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
 	const selected = ideas.filter((idea) => chosen.has(idea.id));
 	const toggle = (id: string, on: boolean) => {
@@ -23,13 +26,13 @@ export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string;
 	};
 	const title = t("planning.chat.ideas");
 	return (
-		<aside aria-label={title} className="m-2 flex w-68 shrink-0 flex-col rounded-2xl bg-card">
+		<aside aria-label={title} className="flex w-68 shrink-0 flex-col rounded-2xl bg-raised">
 			<h2 className="px-4 pb-2 pt-4 text-sm font-semibold text-foreground">
 				{title} <span className="font-normal text-muted-foreground">{ideas.length}</span>
 			</h2>
 			<ul className="board-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2">
 				{ideas.map((idea) => (
-					<li key={idea.id} className="flex flex-col gap-2 rounded-xl bg-muted p-3">
+					<li key={idea.id} className="flex flex-col gap-2 rounded-xl bg-card p-3">
 						<div className="flex items-start justify-between gap-2">
 							<IdeaStatusBadge status={idea.status} />
 							<Checkbox

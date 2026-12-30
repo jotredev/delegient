@@ -30,7 +30,7 @@ vi.mock("./IdeaLaunchActions", () => ({
 }));
 
 const idea = (id: string, title: string, chatSessionId: string, status = "idea") =>
-	({ id, title, summary: `about ${title}`, status, chatSessionId, projectId: "p1" });
+	({ id, title, summary: `about ${title}`, status, chatSessionId, projectId: "p1", createdAt: `2026-12-30T00:00:0${id.charCodeAt(0) % 10}Z` });
 
 let ideas = [idea("a", "Dictado", "p1-1", "needs_you"), idea("b", "Buscar", "p1-1", "ready"), idea("c", "Otra", "p1-2")];
 let session: Record<string, unknown>;
@@ -69,6 +69,13 @@ describe("PlanningChatView", () => {
 		expect(within(panel).getByText("Ready")).toBeInTheDocument();
 		expect(within(panel).queryByText("Otra")).not.toBeInTheDocument();
 		expect(within(panel).getAllByRole("link", { name: /View document/ })[0]).toHaveAttribute("href", "/projects/p1/planning/ideas/a");
+	});
+
+	it("lists the ideas in the order they came up", async () => {
+		ideas = [idea("b", "Buscar", "p1-1"), idea("a", "Dictado", "p1-1")];
+		renderView();
+		await screen.findByText("Dictado");
+		expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Dictado", "Buscar"]);
 	});
 
 	it("hands the buttons exactly the chosen ideas, with the keyboard too", async () => {

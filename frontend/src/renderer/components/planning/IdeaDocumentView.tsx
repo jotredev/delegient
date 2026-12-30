@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../../lib/api-client";
+import { cn } from "../../lib/utils";
 import { formatVersionTime, VersionItem } from "../ArtifactHistory";
 import { MarkdownEditor } from "../MarkdownEditor";
 import { MarkdownFileView } from "../markdown/MarkdownFileView";
@@ -45,11 +46,15 @@ function Markdown({ idea, content }: { idea: PlanningIdeaDetail; content: string
 	);
 }
 
+// The pieces read as one document on the planning pane: no page of their own,
+// with the headings and bullets of the approved screen.
+const DOCUMENT_LOOK =
+	"[&_.ao-document-surface]:min-h-0! [&_.ao-document-surface]:bg-transparent! [&_.markdown-body]:bg-transparent! [&_.markdown-body]:py-2! [&_.markdown-body_h1]:text-[1.7rem]! [&_.markdown-body_h2]:text-[1.15rem]! [&_.markdown-body_ul]:list-disc [&_.markdown-body_ol]:list-decimal";
+
 function Reading({ idea }: { idea: PlanningIdeaDetail }) {
 	const { before, heading, after } = splitDocument(idea.body, idea.document);
 	return (
-		// The pieces read as one document, so their own page padding and height go.
-		<div className="flex flex-col pb-10 pt-6 [&_.ao-document-surface]:min-h-0 [&_.markdown-body]:py-3">
+		<div className={cn("flex flex-col pb-10 pt-6", DOCUMENT_LOOK)}>
 			<Markdown idea={idea} content={before} />
 			<Markdown idea={idea} content={heading} />
 			<div className="mx-auto w-full max-w-[52rem] px-6 py-2">
@@ -130,7 +135,7 @@ function IdeaDocument({ idea }: { idea: PlanningIdeaDetail }) {
 					</DropdownMenuContent>
 				</DropdownMenu>
 				<div className="ml-auto flex flex-wrap items-center gap-2">
-					<Segmented aria-label={t("planning.chat.viewMode")} display="full" className="w-auto" value={mode} onValueChange={(value) => { setMode(value as typeof mode); setPreviewed(undefined); }}>
+					<Segmented aria-label={t("planning.chat.viewMode")} display="full" className="w-52 shrink-0" value={mode} onValueChange={(value) => { setMode(value as typeof mode); setPreviewed(undefined); }}>
 						<SegmentedItem value="reading">{t("planning.chat.reading")}</SegmentedItem>
 						<SegmentedItem value="markdown">{t("planning.chat.markdown")}</SegmentedItem>
 					</Segmented>
@@ -162,7 +167,9 @@ function IdeaDocument({ idea }: { idea: PlanningIdeaDetail }) {
 			) : null}
 			<div className="board-scrollbar min-h-0 flex-1 select-text overflow-y-auto">
 				{preview ? (
-					<Markdown idea={idea} content={preview.body} />
+					<div className={DOCUMENT_LOOK}>
+						<Markdown idea={idea} content={preview.body} />
+					</div>
 				) : mode === "markdown" ? (
 					<MarkdownEditor key={editorKey} filePath={`${idea.title}.md`} value={draft?.text ?? idea.body} onChange={edit} />
 				) : (
