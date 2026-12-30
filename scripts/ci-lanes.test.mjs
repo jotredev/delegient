@@ -33,6 +33,7 @@ test('CI retarget re-runs a PR that moves to any tested base', () => {
   const workflow = readFileSync(new URL('../.github/workflows/ci-retarget.yml', import.meta.url), 'utf8');
   assert.deepEqual(TESTED_BASES, ['main', 'stable']);
   assert.ok(workflow.includes(`contains(fromJSON('${JSON.stringify(TESTED_BASES)}'), github.base_ref)`));
+  assert.match(workflow, /for workflow in ci\.yml macos\.yml;/);
 });
 
 test('a docs-only PR runs no lanes', () => {
@@ -103,6 +104,62 @@ test('native helper paths start the macOS jobs without a label', () => {
   assert.ok(pickLanes(pr(['frontend/assets/dmg/background.png'])).lanes.includes('mac-native'));
 });
 
+const read = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+
+function job(workflow, id) {
+  const block = workflow.split(`\n  ${id}:\n`)[1];
+  assert.ok(block, `missing job ${id}`);
+  return block.split(/\n  [\w-]+:\n/)[0];
+}
+
+// The cli-e2e matrix for one caller's inputs; JavaScript's && and || match the expression's.
+function e2eOs(inputs) {
+  const expression = job(read('cli-e2e.yml'), 'native').match(/os: \$\{\{ fromJSON\((.*)\) \}\}/)[1];
+  return JSON.parse(new Function('inputs', `return ${expression}`)(inputs));
+}
+
+test('nothing ci-ok waits for runs on macOS', () => {
+  const ci = read('ci.yml');
+  for (const name of ['ci.yml', 'go.yml', 'frontend.yml', 'mobile.yml']) {
+    assert.doesNotMatch(read(name), /runs-on: .*macos|"macos-/, name);
+  }
+  assert.deepEqual(e2eOs({ native: true }), ['ubuntu-latest', 'windows-latest']);
+  assert.deepEqual(e2eOs({ native: false }), ['ubuntu-latest']);
+  assert.doesNotMatch(job(ci, 'cli-e2e'), /macos/);
+  assert.match(job(ci, 'ci-ok'), /needs: \[changes, go, cli-e2e, frontend, mobile, config\]/);
+  assert.match(job(ci, 'config'), /scripts\/macos-retry\.test\.mjs/);
+});
+
+test('the three macOS tests run in the macOS workflow, under the same conditions', () => {
+  const macos = read('macos.yml');
+  assert.match(macos, /^name: macOS$/m);
+  assert.match(macos, /branches: \[main\]/);
+  assert.match(macos, /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/);
+  assert.match(job(macos, 'changes'), /node scripts\/ci-lanes\.mjs/);
+  for (const id of ['mac-update-helper', 'mac-dmg-layout']) {
+    assert.match(job(macos, id), /if: contains\(fromJSON\(needs\.changes\.outputs\.lanes\), 'mac-native'\)/);
+    assert.match(job(macos, id), /runs-on: macos-/);
+  }
+  const e2e = job(macos, 'cli-e2e');
+  assert.match(e2e, /if: contains\(fromJSON\(needs\.changes\.outputs\.lanes\), 'cli-e2e'\) && needs\.changes\.outputs\.full == 'true'/);
+  assert.match(e2e, /uses: \.\/\.github\/workflows\/cli-e2e\.yml/);
+  assert.match(e2e, /macos: true/);
+  assert.deepEqual(e2eOs({ native: false, macos: true }), ['macos-latest']);
+  assert.match(job(read('cli-e2e.yml'), 'container'), /if: \$\{\{ !inputs\.macos \}\}/);
+});
+
+test('the retry workflow watches the macOS workflow with only the permissions it needs', () => {
+  const workflow = read('macos-retry.yml');
+  assert.match(workflow, /workflow_run:\n    workflows: \[macOS\]\n    types: \[completed\]/);
+  assert.match(workflow, /\npermissions:\n  actions: write\n  checks: read\n  contents: read\n\n/);
+  assert.match(workflow, /node scripts\/macos-retry\.mjs/);
+});
+
+test('a native macOS change does not start the frontend workflow', () => {
+  const text = outputs(pickLanes(pr(['frontend/native/wake-helper/WakePolicy.swift'])));
+  assert.match(text, /^frontend=false$/m);
+});
+
 test('a rename counts its old path', () => {
   assert.deepEqual(pickLanes(pr([{ status: 'renamed', filename: 'docs/a.go', previous_filename: 'backend/a.go' }])).lanes, ['go', 'cli-e2e']);
 });
@@ -125,7 +182,7 @@ test('outputs are one GitHub output line each', () => {
 });
 
 test('every lane is used by a workflow', () => {
-  const workflows = ['ci.yml', 'frontend.yml'].map(name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8')).join('\n');
+  const workflows = ['ci.yml', 'frontend.yml', 'macos.yml'].map(name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8')).join('\n');
   for (const lane of Object.keys(LANES)) {
     assert.ok(workflows.includes(`'${lane}')`), `no workflow job runs lane ${lane}`);
   }

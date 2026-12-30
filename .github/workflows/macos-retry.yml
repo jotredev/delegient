@@ -1,0 +1,33 @@
+name: macOS retry
+
+# GitHub cancels a macOS job when it finds no runner for it in about 15 minutes.
+# This re-runs those jobs. It never re-runs a test that failed, or a
+# cancellation by a person. GitHub only starts it once it is on main.
+
+on:
+  workflow_run:
+    workflows: [macOS]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+concurrency:
+  group: macos-retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: contains(fromJSON('["cancelled","failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    # Covers two re-runs, each waiting for a runner and then testing.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Re-run the jobs that got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/macos-retry.mjs
