@@ -305,3 +305,32 @@ func TestStatusAndChatListFollowTheFacts(t *testing.T) {
 		t.Fatalf("chats = %+v", chats)
 	}
 }
+
+// A planning chat's project and origin chat come from its session, whatever
+// its agent sends, and it cannot write another project's ideas.
+func TestPlanningChatOnlyWritesItsOwnProject(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if err := f.store.UpsertProject(ctx, domain.ProjectRecord{ID: "q", Path: t.TempDir(), RegisteredAt: f.now}); err != nil {
+		t.Fatal(err)
+	}
+	agent := planning.Actor{Session: f.chat}
+	own, err := f.svc.CreateIdea(ctx, "p", planning.IdeaInput{Title: "Mine", ChatSessionID: "made-up"}, agent)
+	if err != nil || own.ChatSessionID == nil || *own.ChatSessionID != string(f.chat) {
+		t.Fatalf("own idea = %+v, %v", own, err)
+	}
+	other, err := f.svc.CreateIdea(ctx, "q", planning.IdeaInput{Title: "Theirs"}, planning.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Changed"
+	_, create := f.svc.CreateIdea(ctx, "q", planning.IdeaInput{Title: "x"}, agent)
+	_, update := f.svc.UpdateIdea(ctx, other.ID, planning.IdeaPatch{Version: 1, Title: &title}, agent)
+	_, ask := f.svc.AddQuestion(ctx, other.ID, "x?", nil, agent)
+	for name, err := range map[string]error{"create": create, "update": update, "ask": ask} {
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "PLANNING_OTHER_PROJECT" {
+			t.Errorf("%s in another project = %v", name, err)
+		}
+	}
+}

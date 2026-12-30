@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -19,7 +20,16 @@ func (s *Service) ProjectIssue(ctx context.Context, projectID domain.ProjectID, 
 	if !ok {
 		return domain.Issue{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
 	}
-	id, ok := s.trackerIDForIssue(ports.SpawnConfig{IssueID: domain.IssueID(strconv.Itoa(number))}, project)
+	// The project's configured tracker, else the one its origin points at.
+	intake := project.Config.TrackerIntake
+	provider := intake.Provider
+	if provider == "" {
+		provider = domain.InferTrackerProvider(project.RepoOriginURL)
+	}
+	id, ok := s.trackerIDForIssue(ports.SpawnConfig{IssueID: domain.IssueID(strconv.Itoa(number)), TrackerProvider: provider}, project)
+	if repo := strings.TrimSpace(intake.Repo); repo != "" && ok {
+		id.Provider, id.Native = provider, fmt.Sprintf("%s#%d", repo, number)
+	}
 	if !ok || s.tracker == nil {
 		return domain.Issue{}, apierr.Invalid("PLANNING_NO_TRACKER", "This project has no issue tracker", nil)
 	}
