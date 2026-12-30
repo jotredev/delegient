@@ -6882,5 +6882,12 @@
 	"createProject.cloneSummarySameFolder": "Another selected repository uses the same folder name",
 	"createProject.cloneSummaryCancelled": "Cancelled before it started",
 	"createProject.cloneSummaryFolder": "Folder: {{path}}",
-	"createProject.cloneSummaryClose": "Close"
+	"createProject.cloneSummaryClose": "Close",
+	"planning.common.title": "Planning",
+	"planning.panel.title": "Ideas",
+	"planning.panel.newChat": "New chat",
+	"planning.chat.title": "Planning chat",
+	"planning.chat.document": "Idea",
+	"planning.launch.createIssues": "Create issue",
+	"planning.launch.start": "Send to orchestrator"
 }

@@ -6882,5 +6882,12 @@
 	"createProject.cloneSummarySameFolder": "Seçili başka bir depo aynı klasör adını kullanıyor",
 	"createProject.cloneSummaryCancelled": "Başlamadan iptal edildi",
 	"createProject.cloneSummaryFolder": "Klasör: {{path}}",
-	"createProject.cloneSummaryClose": "Kapat"
+	"createProject.cloneSummaryClose": "Kapat",
+	"planning.common.title": "Planlama",
+	"planning.panel.title": "Fikirler",
+	"planning.panel.newChat": "Yeni sohbet",
+	"planning.chat.title": "Planlama sohbeti",
+	"planning.chat.document": "Fikir",
+	"planning.launch.createIssues": "Issue oluştur",
+	"planning.launch.start": "Orkestratöre gönder"
 }

@@ -6902,5 +6902,12 @@
 	"createProject.cloneSummarySameFolder": "Ein anderes ausgewähltes Repository verwendet denselben Ordnernamen",
 	"createProject.cloneSummaryCancelled": "Abgebrochen, bevor es begann",
 	"createProject.cloneSummaryFolder": "Ordner: {{path}}",
-	"createProject.cloneSummaryClose": "Schließen"
+	"createProject.cloneSummaryClose": "Schließen",
+	"planning.common.title": "Planung",
+	"planning.panel.title": "Ideen",
+	"planning.panel.newChat": "Neuer Chat",
+	"planning.chat.title": "Planungs-Chat",
+	"planning.chat.document": "Idee",
+	"planning.launch.createIssues": "Issue erstellen",
+	"planning.launch.start": "An den Orchestrator übergeben"
 }

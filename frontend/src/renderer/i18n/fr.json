@@ -7112,5 +7112,12 @@
 	"createProject.cloneSummarySameFolder": "Un autre dépôt sélectionné utilise le même nom de dossier",
 	"createProject.cloneSummaryCancelled": "Annulé avant de commencer",
 	"createProject.cloneSummaryFolder": "Dossier : {{path}}",
-	"createProject.cloneSummaryClose": "Fermer"
+	"createProject.cloneSummaryClose": "Fermer",
+	"planning.common.title": "Planification",
+	"planning.panel.title": "Idées",
+	"planning.panel.newChat": "Nouvelle discussion",
+	"planning.chat.title": "Discussion de planification",
+	"planning.chat.document": "Idée",
+	"planning.launch.createIssues": "Créer une issue",
+	"planning.launch.start": "Envoyer à l’orchestrateur"
 }

@@ -6884,5 +6884,12 @@
 	"createProject.cloneSummarySameFolder": "另一个所选仓库使用相同的文件夹名称",
 	"createProject.cloneSummaryCancelled": "开始前已取消",
 	"createProject.cloneSummaryFolder": "文件夹：{{path}}",
-	"createProject.cloneSummaryClose": "关闭"
+	"createProject.cloneSummaryClose": "关闭",
+	"planning.common.title": "规划",
+	"planning.panel.title": "想法",
+	"planning.panel.newChat": "新建对话",
+	"planning.chat.title": "规划对话",
+	"planning.chat.document": "想法",
+	"planning.launch.createIssues": "创建 Issue",
+	"planning.launch.start": "交给编排器"
 }

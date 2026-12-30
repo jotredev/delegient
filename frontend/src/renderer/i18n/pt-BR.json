@@ -7112,5 +7112,12 @@
 	"createProject.cloneSummarySameFolder": "Outro repositório selecionado usa o mesmo nome de pasta",
 	"createProject.cloneSummaryCancelled": "Cancelado antes de começar",
 	"createProject.cloneSummaryFolder": "Pasta: {{path}}",
-	"createProject.cloneSummaryClose": "Fechar"
+	"createProject.cloneSummaryClose": "Fechar",
+	"planning.common.title": "Planejamento",
+	"planning.panel.title": "Ideias",
+	"planning.panel.newChat": "Novo chat",
+	"planning.chat.title": "Chat de planejamento",
+	"planning.chat.document": "Ideia",
+	"planning.launch.createIssues": "Criar issue",
+	"planning.launch.start": "Enviar ao orquestrador"
 }

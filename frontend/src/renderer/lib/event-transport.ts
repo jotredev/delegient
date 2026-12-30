@@ -17,6 +17,7 @@ import { sessionUsageQueryRoot } from "../hooks/useSessionUsageSummaries";
 import { backgroundTasksQueryRoot } from "../hooks/useBackgroundTasks";
 import { editorHandoffQueryKey, editorHandoffQueryRoot } from "../hooks/useEditorHandoff";
 import { workflowPlanQueryRoot } from "./workflow-plan";
+import { planningChatsQueryRoot, planningQueryRoot } from "./planning-query";
 import { shellTerminalsQueryKey, shellTerminalsQueryKeyForHost } from "../hooks/useShellTerminals";
 import { baseUrlForHost, connectedHosts, subscribeConnectedHosts } from "./host-clients";
 import { probeRemoteSse } from "./remote-sse-probe";
@@ -99,6 +100,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			// A workflow plan changed (daemon CDC kind "workflow_plan"); one refetch of
 			// the plan and time queries covers a whole burst.
 			let workflowPlanInvalidationPending = false;
+			// An idea, question or launch changed (daemon CDC kind "planning").
+			let planningInvalidationPending = false;
 			let workspaceInvalidationPending = false;
 			// Each board card has its own PR summary query, so an event refreshes only
 			// the summaries of the sessions it names.
@@ -463,6 +466,12 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						invalidate(["agent-models", scope.agentId]);
 					}
 					pendingModelCatalogScopes.clear();
+					// An idea's status and progress follow its orchestrator's plan.
+					if (planningInvalidationPending || workflowPlanInvalidationPending) {
+						invalidate(planningQueryRoot);
+						invalidate(planningChatsQueryRoot);
+						planningInvalidationPending = false;
+					}
 					if (workflowPlanInvalidationPending) {
 						invalidate(workflowPlanQueryRoot);
 						workflowPlanInvalidationPending = false;
@@ -512,6 +521,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				let conversationOnly = false;
 				let modelCatalogOnly = false;
 				let workflowPlanOnly = false;
+				let planningOnly = false;
 				let idOnlySessionUpdate = false;
 				// The sessions whose PR summaries this event can change; none means all.
 				const prSummarySessions: string[] = [];
@@ -588,6 +598,10 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 							workflowPlanInvalidationPending = true;
 							workflowPlanOnly = true;
 						}
+						if (payload?.kind === "planning") {
+							planningInvalidationPending = true;
+							planningOnly = true;
+						}
 						if (payload?.kind === "model_catalog" && typeof payload.agentId === "string" && typeof payload.projectId === "string") {
 							pendingModelCatalogScopes.set(`${payload.agentId}\0${payload.projectId}`, {
 								agentId: payload.agentId,
@@ -654,7 +668,9 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						// cannot target a conversation cache precisely.
 					}
 				}
-				if (!conversationOnly && !modelCatalogOnly && !workflowPlanOnly) {
+				if (!conversationOnly && !modelCatalogOnly && !workflowPlanOnly && !planningOnly) {
+					// A planning chat's status is its session's activity.
+					planningInvalidationPending = true;
 					// An id-only update (usage bookkeeping, or an older daemon's PR report)
 					// waits for the workspace schedule; its named summary rides along.
 					if (idOnlySessionUpdate) queueIdOnlyWorkspaceRefresh();
@@ -839,6 +855,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				pendingPRSummarySessions.clear();
 				removeWorkspaceWatch();
 				workflowPlanInvalidationPending = false;
+				planningInvalidationPending = false;
 				refreshes.clear();
 				if (retryTimer) clearTimeout(retryTimer);
 				clearInterval(stallWatch);
