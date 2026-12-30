@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
 	appProcesses,
+	claimInstall,
+	destination,
 	launchEnvironment,
 	needsInstall,
 	packagedAppPath,
@@ -13,6 +17,7 @@ import {
 	RESTART_FILE,
 	RESTART_FLAG,
 	swapApp,
+	systemIo,
 } from "./install-local-app.mjs";
 
 function packageDir(t) {
@@ -244,3 +249,100 @@ for (const [name, fails] of [
 		assert.equal(existsSync(join(root, ".Delegient.app.installing")), false);
 	});
 }
+
+test("the swap takes no paths and removes nothing it was given", (t) => {
+	const root = packageDir(t);
+	const unrelated = join(root, "unrelated");
+	mkdirSync(unrelated);
+	const script = fileURLToPath(new URL("./install-local-app.mjs", import.meta.url));
+	const result = spawnSync(process.execPath, [script, "--swap", unrelated], {
+		env: { HOME: root, PATH: process.env.PATH, DELEGIENT_APP_DEST: join(root, "Delegient.app") },
+		encoding: "utf8",
+	});
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /Unexpected arguments/);
+	assert.equal(existsSync(unrelated), true);
+});
+
+test("reads the app's state directory, not the one a session inherited", (t) => {
+	const home = packageDir(t);
+	mkdirSync(join(home, ".delegient"));
+	writeFileSync(join(home, ".delegient", "running.json"), JSON.stringify({ pid: 42 }));
+	const io = systemIo({ HOME: home, DELEGIENT_SESSION_ID: "s", DELEGIENT_RUN_FILE: "/dev-daemon/running.json" });
+	assert.equal(io.stateDir, join(home, ".delegient"));
+	assert.equal(io.daemonReady([42]), true);
+});
+
+test("refuses before asking when the open app uses another state directory", async (t) => {
+	const m = machine(t);
+	m.io.daemonReady = () => false;
+	await assert.rejects(swapApp(m, m.io), /no running daemon in/);
+	assert.deepEqual(m.events, []);
+	assert.equal(m.version(), "old");
+});
+
+test("stays to reopen the app however long its draft dialog takes", async (t) => {
+	const m = machine(t);
+	const request = m.io.request;
+	m.io.request = (bundle, argument) => {
+		request(bundle, argument);
+		m.state.app = m.state.daemon = true;
+	};
+	m.io.sleep = async (ms) => {
+		m.state.time += ms;
+		if (m.version() === "old" && m.state.time > 30 * 60_000) m.state.app = m.state.daemon = false;
+	};
+	await swapApp(m, m.io);
+	assert.equal(m.version(), "new");
+	assert.deepEqual(m.events, ["request old", "open new"]);
+});
+
+test("reopens the app when watching it quit fails", async (t) => {
+	const m = machine(t);
+	const ps = m.io.ps;
+	m.io.ps = () => {
+		if (m.events.length > 0) throw new Error("Could not list running processes.");
+		return ps();
+	};
+	await assert.rejects(swapApp(m, m.io), /Could not list.*Reopened/);
+	assert.deepEqual(m.events, ["request old", "open old"]);
+});
+
+test("reopens what is installed when moving the old version back fails", async (t) => {
+	const m = machine(t, { starts: "gone" });
+	m.io.fs.rename = (from, to) => {
+		if (to === m.staging) throw new Error("busy");
+		renameSync(from, to);
+	};
+	await assert.rejects(swapApp(m, m.io), /busy/);
+	assert.deepEqual(m.events, ["request old", "open new", "open new"]);
+});
+
+test("keeps a previous version an earlier run left behind", async (t) => {
+	const m = machine(t);
+	const previous = join(m.root, ".Delegient.app.previous");
+	mkdirSync(previous);
+	await assert.rejects(swapApp(m, m.io), /previous version is still at/);
+	assert.equal(existsSync(previous), true);
+	assert.deepEqual(m.events, []);
+});
+
+test("only replaces an app bundle", (t) => {
+	const root = packageDir(t);
+	assert.throws(() => destination({ DELEGIENT_APP_DEST: root }), /ending in \.app/);
+});
+
+test("lets one install run at a time", (t) => {
+	const dest = join(packageDir(t), "Delegient.app");
+	const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
+	t.after(() => other.kill());
+	claimInstall(dest, other.pid);
+	assert.throws(() => claimInstall(dest), /Another npm run app/);
+	other.kill();
+});
+
+test("takes over the lock of an install that ended", (t) => {
+	const dest = join(packageDir(t), "Delegient.app");
+	claimInstall(dest, spawnSync(process.execPath, ["-e", ""]).pid);
+	claimInstall(dest)();
+});
