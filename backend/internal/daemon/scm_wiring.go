@@ -59,6 +59,9 @@ func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.M
 // and how often a cleanup that could not finish is tried again.
 const branchCleanupInterval = 2 * time.Minute
 
+// The session manager owns the build caches the cleanup frees.
+var _ prsvc.BuildCaches = (*sessionmanager.Manager)(nil)
+
 // startBranchCleanup deletes the branches of work that reached the default
 // branch. It is GitHub only: without a GitHub provider nothing is deleted.
 func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store, sessions any, messenger *modeAwareMessenger, logger *slog.Logger) <-chan struct{} {
@@ -87,6 +90,7 @@ func startBranchCleanup(ctx context.Context, dataDir string, store *sqlite.Store
 			return sessionmanager.DefaultSpawnBranch(id, domain.KindWorker, "", domain.ProjectKindSingleRepo, dataDir)
 		},
 	}
+	cleanup.BuildCaches, _ = sessions.(prsvc.BuildCaches)
 	return cleanup.Start(ctx, branchCleanupInterval)
 }
 

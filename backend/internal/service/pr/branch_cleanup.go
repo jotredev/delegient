@@ -35,6 +35,14 @@ type BranchCleanupSessions interface {
 	CleanupSession(ctx context.Context, id domain.SessionID) (string, error)
 }
 
+// BuildCaches frees the build cache of an orchestrator whose work was merged.
+// It waits by itself for whoever of it is still working, and a failure to
+// remove never holds back the branches.
+type BuildCaches interface {
+	ReclaimBuildCache(ctx context.Context, orchestrator domain.SessionID)
+	SweepBuildCaches(ctx context.Context)
+}
+
 // BranchCleanup deletes, once a pull request reached the default branch, the
 // branches of that work: the issue branch and its plan's workers for a final
 // PR, or the one worker's branches for a direct PR. Anything it cannot prove
@@ -50,6 +58,11 @@ type BranchCleanup struct {
 	// Another installation sharing a clone generates a different one.
 	SessionBranch func(domain.SessionID) string
 	Logger        *slog.Logger
+	// BuildCaches is optional.
+	BuildCaches BuildCaches
+	// reclaimed holds the pull requests whose cache was already asked for, so a
+	// job that keeps waiting does not clear it again on every pass.
+	reclaimed map[string]bool
 }
 
 // Start runs the cleanup every interval until ctx ends. Each pass reads what is
@@ -81,6 +94,7 @@ type cleanupJob struct {
 	direct        bool
 	workers       []domain.SessionRecord
 	orchestrator  domain.SessionID // the one to tell, "" when none is live
+	cacheOwner    domain.SessionID // the one whose work this is, "" when none
 	notice        string           // the text already composed for it, if any
 }
 
@@ -96,6 +110,9 @@ type cleanupState struct {
 func (c *BranchCleanup) Run(ctx context.Context) {
 	if err := c.run(ctx); err != nil && ctx.Err() == nil {
 		c.Logger.Warn("branch cleanup: read failed", "err", err)
+	}
+	if c.BuildCaches != nil {
+		c.BuildCaches.SweepBuildCaches(ctx)
 	}
 }
 
@@ -165,6 +182,8 @@ func (c *BranchCleanup) runProject(ctx context.Context, state cleanupState) erro
 			done, notified, err = c.clean(ctx, state, job, notified)
 			if err != nil {
 				c.Logger.Warn("branch cleanup: will retry", "pr", pr.URL, "err", err)
+			} else {
+				c.reclaimBuildCache(ctx, job)
 			}
 			// A notice already sent is remembered even when the pass failed.
 			if err := c.Store.SaveBranchCleanup(ctx, pr.URL, done, notified, time.Now()); err != nil {
@@ -173,6 +192,17 @@ func (c *BranchCleanup) runProject(ctx context.Context, state cleanupState) erro
 		}
 	}
 	return nil
+}
+
+func (c *BranchCleanup) reclaimBuildCache(ctx context.Context, job cleanupJob) {
+	if c.BuildCaches == nil || job.cacheOwner == "" || c.reclaimed[job.pr.URL] {
+		return
+	}
+	if c.reclaimed == nil {
+		c.reclaimed = map[string]bool{}
+	}
+	c.reclaimed[job.pr.URL] = true
+	c.BuildCaches.ReclaimBuildCache(ctx, job.cacheOwner)
 }
 
 // job says what a merged pull request made redundant. ok is false when it is
@@ -197,6 +227,7 @@ func (s cleanupState) job(owner domain.SessionID, pr domain.PullRequest) (cleanu
 			isFinal = true
 			job.issueBranch = plan.IssueBranch
 			job.orchestrator = s.liveOrchestrator(plan.OrchestratorSessionID)
+			job.cacheOwner = plan.OrchestratorSessionID
 		}
 	}
 	if isFinal {
@@ -210,6 +241,7 @@ func (s cleanupState) job(owner domain.SessionID, pr domain.PullRequest) (cleanu
 	job.direct = true
 	job.workers = []domain.SessionRecord{rec}
 	job.orchestrator = s.liveOrchestrator(rec.OrchestratorSessionID)
+	job.cacheOwner = rec.OrchestratorSessionID
 	return job, true
 }
 

@@ -84,6 +84,24 @@ type sessionWorkInspector interface {
 	InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (sessionmanager.SessionWork, error)
 }
 
+// buildCacheReclaimer frees an orchestrator's build cache.
+type buildCacheReclaimer interface {
+	ReclaimBuildCache(ctx context.Context, orchestrator domain.SessionID)
+}
+
+// reclaimBuildCache frees the cache of an orchestrator that stopped. Anything
+// else has none of its own.
+func (s *Service) reclaimBuildCache(ctx context.Context, id domain.SessionID) {
+	reclaimer, ok := s.manager.(buildCacheReclaimer)
+	if !ok || s.store == nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	if rec, found, err := s.store.GetSession(ctx, id); err == nil && found && rec.Kind == domain.KindOrchestrator {
+		reclaimer.ReclaimBuildCache(ctx, id)
+	}
+}
+
 type sessionReleaser interface {
 	ReleaseSessionForDelete(ctx context.Context, id domain.SessionID, force bool) error
 }
@@ -297,7 +315,7 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 		return err
 	}
 	if !orchestrator.IsTerminated {
-		if _, err := s.Kill(ctx, id); err != nil {
+		if _, err := s.kill(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -338,6 +356,8 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	} else if len(left) > 0 {
 		return errOrchestratorWorkChanged
 	}
+	// Nothing of it runs now, and its record still names its cache.
+	s.reclaimBuildCache(ctx, id)
 	if err := s.purgeSession(ctx, id, opts); err != nil {
 		return incompleteDeletion(orchestrator, err)
 	}
