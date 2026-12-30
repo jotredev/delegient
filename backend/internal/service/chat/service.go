@@ -100,6 +100,8 @@ type Service struct {
 	// moving to, until its wake succeeds or fails.
 	versionSwitchMu sync.Mutex
 	versionSwitches map[domain.SessionID]string
+	// controllerStarted hears of every session whose controller just went live.
+	controllerStarted func(domain.SessionID)
 	// versionSwitchObserver hears how each such move ended.
 	versionSwitchObserver func(id domain.SessionID, version, result string)
 	viewMu                sync.Mutex
@@ -1493,7 +1495,11 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	s.startConfigs[owner] = cloneStartConfig(cfg)
 	delete(s.awakeInterrupted, owner)
 	controller.start()
+	announce := s.controllerStarted
 	s.mu.Unlock()
+	if announce != nil && owner.Kind == domain.ConversationOwnerSession {
+		announce(cfg.SessionID)
+	}
 
 	// Drop the registry entry when the provider stream ends, so a later command
 	// reports ErrNoController instead of writing into a dead controller.
@@ -3356,10 +3362,16 @@ func (s *Service) relayChatTurn(
 	text, clientMessageID string,
 	options ports.MessageDeliveryOptions,
 ) (string, error) {
+	// Words the person wrote are still AO's delivery, except their answer to a
+	// planning question, which the chat shows as their message.
+	origin := domain.MessageOriginAutomation
+	if options.AuthoredByUser && strings.HasPrefix(clientMessageID, ports.PlanningAnswerMessagePrefix) {
+		origin = domain.MessageOriginHuman
+	}
 	msg := s.resolveSteerSender(ctx, ports.ChatUserMessage{
 		Text: text, ClientMessageID: clientMessageID,
 		SenderSessionID: options.SenderSessionID, InteractionAt: options.InteractionAt,
-		Origin: domain.MessageOriginAutomation, AuthoredByUser: options.AuthoredByUser,
+		Origin: origin, AuthoredByUser: options.AuthoredByUser,
 	})
 	// A relay never wakes a sleeping session inline: it queues and wakes in the
 	// background, as a user's send does. Waking here would hold the caller
