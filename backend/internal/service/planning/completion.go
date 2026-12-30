@@ -226,9 +226,7 @@ func (w *launchWork) final() *workPR {
 // stored is the work in the order the store reads it back.
 func (w *launchWork) stored() domain.PlanningLaunchWork {
 	out := domain.PlanningLaunchWork{PlanID: w.planID}
-	for _, id := range slices.Sorted(maps.Keys(w.pending)) {
-		out.PendingWorkers = append(out.PendingWorkers, id)
-	}
+	out.PendingWorkers = append(out.PendingWorkers, slices.Sorted(maps.Keys(w.pending))...)
 	for _, address := range slices.Sorted(maps.Keys(w.prs)) {
 		out.PRs = append(out.PRs, w.prs[address].PlanningLaunchPR)
 	}
