@@ -57,6 +57,13 @@ describe("IssuePanel", () => {
 		expect(screen.getByTestId("issue-tally")).toHaveTextContent(/running for \d+h \d+m \d+s/);
 	});
 
+	it("says it needs you, like its card, while the orchestrator waits for an answer", () => {
+		show({ ...basePlan, orchestratorWaiting: true });
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(panel).toHaveTextContent("Needs you");
+		expect(panel).not.toHaveTextContent("In progress");
+	});
+
 	it("has four tabs, each named, in a group named after the issue detail", () => {
 		show();
 		expect(screen.getByRole("group", { name: "Issue detail" })).toBeInTheDocument();

@@ -6,7 +6,7 @@ import { useSessionView } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { issueTally } from "../../../lib/workflow-panel-model";
-import { planStatusView } from "../../../lib/workflow-presentation";
+import { issuePillView } from "../../../lib/workflow-presentation";
 import { formatEffortLabel } from "../../settings/EffortPicker";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
@@ -57,7 +57,7 @@ export function IssuePanel({ plan, section, nonce, layout = "beside", onClose, o
 
 	const defaults = useWorkflowAgentDefaults(plan.projectId);
 	const session = useSessionView(plan.orchestratorSessionId);
-	const view = planStatusView(plan.status);
+	const view = issuePillView(plan);
 	const orchestrator = resolveAgentLine({ agent: session.data?.harness ?? "", model: session.data?.model ?? "", effort: session.data?.effort ?? "" }, defaults.orchestrator);
 	const effort = orchestrator.effort ? t("workflow.footer.reasoning", { level: formatEffortLabel(orchestrator.effort, t).toLowerCase() }) : "";
 	const tally = issueTally(plan);

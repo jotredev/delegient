@@ -590,19 +590,14 @@ describe("card times", () => {
 		["minutes", 59 * MINUTE, "59m"],
 		["hours", 23 * 60 * MINUTE, "23h"],
 		["days", 28 * 24 * 60 * MINUTE, "28d"],
-	])("the issue card shows the short time for %s", (_, elapsed, expected) => {
-		const { container } = renderNode(IssueNode, { ...mid(), startedAt: ago(elapsed) }, mapId.issue);
-		expect(time(container)?.textContent).toBe(expected);
-	});
-
-	it.each([
-		[0, "just now"],
-		[14 * 60 * MINUTE, "14h ago"],
-	])("the worker card keeps the long time after %d ms", (elapsed, expected) => {
+	])("the issue and worker cards show the same short time for %s", (_, elapsed, expected) => {
 		const plan = mid();
+		const issue = renderNode(IssueNode, { ...plan, startedAt: ago(elapsed) }, mapId.issue);
+		expect(time(issue.container)?.textContent).toBe(expected);
+		issue.unmount();
 		const nodes = plan.nodes.map((node) => (node.id === "node-43" ? { ...node, stateSince: ago(elapsed) } : node));
-		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-43"));
-		expect(time(container)?.textContent).toBe(expected);
+		const worker = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-43"));
+		expect(time(worker.container)?.textContent).toBe(expected);
 	});
 });
 
