@@ -9,12 +9,10 @@ import type { PlanningIdea } from "./usePlanning";
 export function IdeaLaunchIssues({
 	projectId,
 	ideas,
-	size,
 	className,
 }: {
 	projectId: string;
 	ideas: PlanningIdea[];
-	size: "sm" | "default";
 	className?: string;
 }) {
 	const { t } = useTranslation();
@@ -36,7 +34,7 @@ export function IdeaLaunchIssues({
 
 	return (
 		<>
-			<Button type="button" variant="outline" size={size} className={className} disabled={issues.isPending} onClick={() => ask(true)}>
+			<Button type="button" variant="outline" size="sm" className={className} disabled={issues.isPending} onClick={() => ask(true)}>
 				{label}
 			</Button>
 			{issues.error && !outcome ? (

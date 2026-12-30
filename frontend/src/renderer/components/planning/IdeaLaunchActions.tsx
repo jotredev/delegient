@@ -44,24 +44,23 @@ export function IdeaLaunchActions({ ideas, layout }: { ideas: PlanningIdea[]; la
 			},
 		);
 	};
-	const size = layout === "card" ? "sm" : "default";
 
 	return (
 		<div className="flex min-w-0 flex-col gap-2" data-layout={layout}>
 			{/* One row in both layouts; the buttons stack only where they do not fit. */}
 			<div className="flex flex-wrap gap-2">
 				{shared ? (
-					<Button type="button" size={size} className={layout === "panel" ? "flex-1" : undefined} onClick={() => open(shared)}>
+					<Button type="button" size="sm" className={layout === "panel" ? "flex-1" : undefined} onClick={() => open(shared)}>
 						{t("planning.launch.view")}
 					</Button>
 				) : (
 					<>
 						{!running.length && ideas.some((idea) => !idea.issue) ? (
-							<IdeaLaunchIssues projectId={projectId} ideas={ideas} size={size} className="flex-1" />
+							<IdeaLaunchIssues projectId={projectId} ideas={ideas} className="flex-1" />
 						) : null}
 						<Button
 							type="button"
-							size={size}
+							size="sm"
 							className="flex-1"
 							disabled={Boolean(blocked) || launch.isPending}
 							onClick={() => (pending.length ? setAsking(true) : start())}
