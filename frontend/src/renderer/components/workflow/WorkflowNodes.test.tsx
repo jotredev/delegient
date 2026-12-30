@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
+import en from "../../i18n/en.json";
+import es from "../../i18n/es.json";
 import { buildWorkflowGraph, mapId } from "../../lib/workflow-graph";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 import { TooltipProvider } from "../ui/tooltip";
@@ -152,12 +154,12 @@ describe("worker and reviewer cards", () => {
 	it("issue node says it waits for your answer while the orchestrator asks, and its plan status otherwise", () => {
 		const plan = mid();
 		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
-		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(screen.getByText("Needs you")).toBeInTheDocument();
 		expect(document.querySelector(".wf-tone-needs-you")).not.toBeNull();
 		unmount();
 		renderNode(IssueNode, plan, mapId.issue);
-		expect(screen.queryByText("Waiting for your answer")).toBeNull();
-		expect(screen.getByText("Issue in progress")).toBeInTheDocument();
+		expect(screen.queryByText("Needs you")).toBeNull();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
 	});
 
 	it("a card whose pill needs the person carries data-needs-you; others do not", () => {
@@ -416,7 +418,7 @@ describe("issue, final PR, sync and end nodes", () => {
 		renderNode(IssueNode, mid(), "issue");
 		expect(screen.getByText("#40")).toBeInTheDocument();
 		expect(screen.getByText("Inicio de sesión con Google y GitHub")).toBeInTheDocument();
-		expect(screen.getByText("Issue in progress")).toBeInTheDocument();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
 		expect(screen.getByText(/^Orchestrator/)).toBeInTheDocument();
 		expect(screen.getByText("feat/40-login-social")).toBeInTheDocument();
 	});
@@ -439,7 +441,7 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("sync ghost is marked ghost and idle", () => {
 		const { container } = renderNode(SyncNode, mid(), "sync");
 		expect(container.querySelector("[data-ghost='true']")).not.toBeNull();
-		expect(screen.getByText("Not needed yet")).toBeInTheDocument();
+		expect(screen.getByText("Not needed")).toBeInTheDocument();
 		expect(screen.getByText("merge, never rebase")).toBeInTheDocument();
 	});
 
@@ -574,5 +576,49 @@ describe("reviewer card after a failed pass", () => {
 		const { container } = renderNode(ReviewerNode, mid(), id);
 		expect(screen.queryByRole("button", { name: "See what happened" })).toBeNull();
 		expect(container.querySelector("[data-workflow-next]")).toBeNull();
+	});
+});
+
+describe("card times", () => {
+	const MINUTE = 60_000;
+	const time = (container: HTMLElement) => container.querySelector("[data-workflow-status]")?.nextElementSibling;
+	const ago = (ms: number) => new Date(base.now - ms).toISOString();
+
+	it.each([
+		["the first minute", 0, "1m"],
+		["the end of the first minute", MINUTE - 1, "1m"],
+		["minutes", 59 * MINUTE, "59m"],
+		["hours", 23 * 60 * MINUTE, "23h"],
+		["days", 28 * 24 * 60 * MINUTE, "28d"],
+	])("the issue card shows the short time for %s", (_, elapsed, expected) => {
+		const { container } = renderNode(IssueNode, { ...mid(), startedAt: ago(elapsed) }, mapId.issue);
+		expect(time(container)?.textContent).toBe(expected);
+	});
+
+	it.each([
+		[0, "just now"],
+		[14 * 60 * MINUTE, "14h ago"],
+	])("the worker card keeps the long time after %d ms", (elapsed, expected) => {
+		const plan = mid();
+		const nodes = plan.nodes.map((node) => (node.id === "node-43" ? { ...node, stateSince: ago(elapsed) } : node));
+		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-43"));
+		expect(time(container)?.textContent).toBe(expected);
+	});
+});
+
+describe("short map labels", () => {
+	// The exact table of issue #166: a longer text pushes the card's time to a second line.
+	it.each([
+		["workflow.plan.planning", "Planeando", "Planning"],
+		["workflow.plan.running", "En curso", "In progress"],
+		["workflow.plan.syncing", "Sincronizando", "Syncing"],
+		["workflow.plan.waitingForYou", "Te necesita", "Needs you"],
+		["workflow.plan.ready", "Listo para ti", "Ready for you"],
+		["workflow.plan.integrated", "Integrado", "Merged"],
+		["workflow.plan.abandoned", "Abandonado", "Abandoned"],
+		["workflow.sync.idle", "No hace falta", "Not needed"],
+	] as const)("%s is «%s» in Spanish and «%s» in English", (key, spanish, english) => {
+		expect(es[key]).toBe(spanish);
+		expect(en[key]).toBe(english);
 	});
 });

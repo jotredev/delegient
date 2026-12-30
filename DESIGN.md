@@ -406,7 +406,7 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Línea «Siguiente» del worker**: una sola línea dice qué falta o qué va a pasar, con fondo suave del color del estado (neutro si solo se espera). Si la pastilla y la barra de progreso ya lo dicen todo, no hay línea. Sustituye a las notas sueltas (cambios pedidos, informe pendiente, cola); la pregunta al orquestador va en su tooltip.
 - **El worker dice solo lo suyo**: nunca repite el fallo, reintento o cancelación de una revisión; muestra «Esperando revisión» y el problema queda en la tarjeta de revisión o en el panel.
 - **Terminada sin PR**: una parte que informó que acabó, no abrió PR y ya no está trabajando dice «Terminada» en verde y cuenta como lista, aunque su sesión se cierre después.
-- **El estado de la tarjeta del issue es del issue**: «Issue en curso», «Issue integrado»; el pie con el orquestador no lo describe a él.
+- **El estado de la tarjeta del issue es del issue**: «En curso», «Integrado»; el pie con el orquestador no lo describe a él.
 - **Integrado dice dónde**: la pastilla lleva la rama en su tooltip. Si el worker sigue activo después, la tarjeta sigue «Integrado» y añade un aviso ámbar.
 - **Agente en una línea**: logo y «agente · modelo» al pie de la tarjeta del worker, abajo aunque la fila la estire; la de revisión muestra solo el agente. Rol, modelo y razonamiento van al tooltip; la tarjeta del issue conserva el rol.
 - **«Espera a» compacto**: una fila de chips numerados que baja de línea. Verde con marca: lista o integrada; azul: en curso; ámbar con alerta: problema o te necesita; atenuado: sin empezar. Con todo integrado se lee «Empezó después de #N», sin marcas.
