@@ -33,6 +33,7 @@ import {
 	LogIn,
 	LogOut,
 	MoreVertical,
+	Lightbulb,
 	PanelLeft,
 	Pin,
 	PinOff,
@@ -168,6 +169,7 @@ import { useSidebarOrderStore } from "../stores/sidebar-order-store";
 import { useSessionImportStore } from "../stores/session-import-store";
 import { isSessionUnread, sessionReadKey, useSessionReadStore, useSessionUnread } from "../stores/session-read-store";
 import { useOrchestratorReplyState } from "../stores/orchestrator-reply-store";
+import { usePlanningChats } from "./planning/usePlanning";
 import { applyOrder, EMPTY_GROUP_ORDER, type GroupOrder, isPinnedWorker, listsOrchestratorRows, type OrchestratorGroup, orchestratorGroups, orchestratorOrderKey, orderGroupSessions, pinnedFirst, pruneGroupOrder, splitGroupOrder } from "../lib/sidebar-order";
 import { useSessionWorkflowPlanQuery } from "../hooks/useWorkflowPlanQuery";
 import { useKeybindingsStore } from "../stores/keybindings-store";
@@ -1854,6 +1856,10 @@ const ProjectItem = memo(function ProjectItem({
 	const isAgent = workspace.standaloneAgent === true;
 	// A local project lists its orchestrators, each with its workers.
 	const orchestratorRows = listsOrchestratorRows(workspace);
+	// Planning exists for local projects only; its "?" shows as soon as a menu opens.
+	const planningChats = usePlanningChats(workspace.id, { enabled: orchestratorRows });
+	const planningNeedsYou = planningChats.data?.some((chat) => chat.awaitingAnswer) ?? false;
+	const navigate = useNavigate();
 	const activeProjectMatches = selection.activeProjectId === workspace.id;
 	const projectHeaderRef = useRef<HTMLDivElement>(null);
 	const projectSessionsRef = useRef<HTMLDivElement>(null);
@@ -2248,6 +2254,19 @@ const ProjectItem = memo(function ProjectItem({
 				label: t("sidebar.openBoard"),
 				onSelect: () => selection.goProject(workspace.id),
 				accelerator: "d",
+			},
+			{
+				kind: "item",
+				id: "planning",
+				icon: <Lightbulb aria-hidden="true" />,
+				label: t("planning.common.title"),
+				...(planningNeedsYou
+					? {
+						trailing: <QuestionMark className="text-status-in-review" />,
+						ariaLabel: t("planning.panel.menuNeedsYou"),
+					}
+					: {}),
+				onSelect: () => void navigate({ to: "/projects/$projectId/planning", params: { projectId: workspace.id } }),
 			},
 			...addEntries(),
 			{ kind: "separator", id: "add-sep" },

@@ -1004,6 +1004,15 @@ describe("CommandPalette actions", () => {
 		expect(postMock).not.toHaveBeenCalled();
 	});
 
+	it("opens Planning for the selected project", async () => {
+		ctx.params = { projectId: "proj-1" };
+		renderPalette();
+		act(() => useUiStore.getState().setCommandPaletteOpen(true));
+		await screen.findByPlaceholderText(/search sessions/i);
+		fireEvent.click(screen.getByText(rowTitle("Planning")));
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId/planning", params: { projectId: "proj-1" } });
+	});
+
 	it("runs New task off a project the way ⌘N does", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const newSession = vi.fn();
