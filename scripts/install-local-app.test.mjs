@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { needsInstall, packagedAppPath, runningFrom } from "./install-local-app.mjs";
+import {
+	appProcesses,
+	launchEnvironment,
+	needsInstall,
+	packagedAppPath,
+	prepareApp,
+	RESTART_FILE,
+	RESTART_FLAG,
+	swapApp,
+} from "./install-local-app.mjs";
 
 function packageDir(t) {
 	const dir = mkdtempSync(join(tmpdir(), "delegient-app-install-"));
@@ -43,18 +52,195 @@ test("points at the packaged app for the machine's architecture", () => {
 	assert.equal(packagedAppPath("/repo/frontend", "x64"), "/repo/frontend/out/Delegient-darwin-x64/Delegient.app");
 });
 
-test("finds the app, its helpers and its daemon running from the installed bundle", () => {
+test("finds the app, its helpers and its daemon but not the agents' processes", () => {
+	const app = "/Applications/Delegient.app";
 	const ps = [
-		"  101 /Applications/Delegient.app/Contents/MacOS/Delegient",
-		"  102 /Applications/Delegient.app/Contents/Frameworks/Delegient Helper.app/Contents/MacOS/Delegient Helper --type=gpu",
-		"  103 /Applications/Delegient.app/Contents/Resources/daemon/delegient serve",
-		"  104 /Applications/Delegient.app.old/Contents/MacOS/Delegient",
-		"  105 /Users/me/repo/frontend/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .",
-		"  106 grep /Applications/Delegient.app/",
+		`  101 501 ${app}/Contents/MacOS/Delegient`,
+		`  102 501 ${app}/Contents/Frameworks/Delegient Helper.app/Contents/MacOS/Delegient Helper --type=gpu`,
+		`  103 501 ${app}/Contents/Resources/daemon/delegient daemon`,
+		`  104 501 ${app}/Contents/Resources/daemon/delegient-chat-host s1 /data /work`,
+		`  105 501 ${app}/Contents/Resources/daemon/delegient-mcp`,
+		`  106 501 ${app}/Contents/Resources/acp-runtime/node/bin/node ${app}/Contents/Resources/acp-runtime/index.js`,
+		`  107 501 ${app}/Contents/Resources/daemon/delegient agent-process supervise`,
+		`  108 501 ${app}/Contents/Resources/daemon/delegient hooks claude`,
+		`  109 501 ${app}.old/Contents/MacOS/Delegient`,
+		`  112     1 ${app}/Contents/Resources/agent-browser/agent-browser`,
+		`  110 501 grep ${app}/Contents/MacOS/`,
+		`  111 501 ${app}/Contents/MacOS/Delegient ${RESTART_FLAG}x`,
 	].join("\n");
-	assert.deepEqual(
-		runningFrom("/Applications/Delegient.app", ps).map((line) => line.split(" ")[0]),
-		["101", "102", "103"],
-	);
-	assert.deepEqual(runningFrom("/Applications/Delegient.app", "  105 /usr/bin/true\n"), []);
+	const found = appProcesses(app, ps);
+	assert.deepEqual(found.app, [{ pid: 101, uid: 501 }]);
+	assert.deepEqual(found.helpers, [{ pid: 102, uid: 501 }]);
+	assert.deepEqual(found.daemon, [{ pid: 103, uid: 501 }]);
 });
+
+test("does not open the app with a session's environment", () => {
+	const env = { HOME: "/h", PATH: "/agent/bin", DELEGIENT_DATA_DIR: "/d", ELECTRON_RUN_AS_NODE: "1" };
+	assert.deepEqual(launchEnvironment({ ...env, DELEGIENT_SESSION_ID: "s" }), {
+		HOME: "/h",
+		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+	});
+	assert.equal(launchEnvironment(env).DELEGIENT_DATA_DIR, "/d");
+});
+
+// An installed "Old" app, a staged "New" one and a fake machine around them.
+function machine(t, { open = true, answer = "accepted", starts = "ready", agents = true } = {}) {
+	const root = packageDir(t);
+	const dest = join(root, "Delegient.app");
+	const staging = join(root, ".Delegient.app.installing");
+	for (const [bundle, version] of [
+		[dest, "old"],
+		[staging, "new"],
+	]) {
+		mkdirSync(bundle, { recursive: true });
+		writeFileSync(join(bundle, "version"), version);
+	}
+
+	const version = () => readFileSync(join(dest, "version"), "utf8");
+	const state = { app: open, daemon: open, version: open ? "old" : undefined, time: 0 };
+	const events = [];
+	const logs = [];
+	const io = {
+		uid: 501,
+		stateDir: root,
+		ps() {
+			const lines = [];
+			if (state.app) lines.push(`1 501 ${dest}/Contents/MacOS/Delegient`);
+			if (state.daemon) lines.push(`2 501 ${dest}/Contents/Resources/daemon/delegient daemon`);
+			if (agents) lines.push(`3 501 ${dest}/Contents/Resources/daemon/delegient-chat-host s1`);
+			return lines.join("\n");
+		},
+		request(bundle, argument) {
+			events.push(`request ${version()}`);
+			assert.ok(argument.startsWith(RESTART_FLAG));
+			const [id] = argument.slice(RESTART_FLAG.length).split(":");
+			if (answer === "none") return;
+			writeFileSync(join(root, RESTART_FILE), JSON.stringify({ id, status: answer }));
+			if (answer === "accepted") state.app = state.daemon = false;
+		},
+		open() {
+			events.push(`open ${version()}`);
+			state.version = version();
+			const outcome = state.version === "new" ? starts : "ready";
+			state.app = outcome !== "gone";
+			state.daemon = outcome === "ready";
+		},
+		daemonReady: (pids) => pids.length > 0,
+		now: () => state.time,
+		sleep: async (ms) => {
+			state.time += ms;
+		},
+		log: (message) => logs.push(message),
+		fs: { rename: renameSync, remove: (path) => rmSync(path, { recursive: true, force: true }) },
+	};
+	return { root, dest, staging, io, events, logs, version, state };
+}
+
+test("restarts an open app around the swap, with agents still running", async (t) => {
+	const m = machine(t);
+	await swapApp(m, m.io);
+	assert.equal(m.version(), "new");
+	assert.deepEqual(m.events, ["request old", "open new"]);
+	assert.equal(existsSync(join(m.root, ".Delegient.app.previous")), false);
+});
+
+test("installs a closed app without asking or opening anything", async (t) => {
+	const m = machine(t, { open: false });
+	await swapApp(m, m.io);
+	assert.equal(m.version(), "new");
+	assert.deepEqual(m.events, []);
+	assert.match(m.logs.at(-1), /Open Delegient from Applications/);
+});
+
+// A quit can leave agent-browser's own daemon behind, reparented to launchd.
+test("installs a closed app when only a loose agent-browser is left from it", async (t) => {
+	const m = machine(t, { open: false, agents: false });
+	const loose = `91 501 ${m.dest}/Contents/Resources/agent-browser/agent-browser`;
+	m.io.ps = () => loose;
+	await swapApp(m, m.io);
+	assert.equal(m.version(), "new");
+	assert.deepEqual(m.events, []);
+});
+
+for (const [name, path] of [
+	["daemon", "Resources/daemon/delegient daemon"],
+	["Electron helper", "Frameworks/Delegient Helper.app/Contents/MacOS/Delegient Helper --type=gpu"],
+]) {
+	test(`refuses to replace a closed app whose ${name} is still running`, async (t) => {
+		const m = machine(t, { open: false });
+		m.io.ps = () => `7 501 ${m.dest}/Contents/${path}`;
+		await assert.rejects(swapApp(m, m.io), /still running without the app/);
+		assert.equal(m.version(), "old");
+	});
+}
+
+test("asks to close a version that does not understand the request", async (t) => {
+	const m = machine(t, { answer: "none" });
+	await assert.rejects(swapApp(m, m.io), /did not understand.*Quit it/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old"]);
+	assert.equal(m.state.app, true);
+});
+
+test("keeps the old version when the restart is cancelled", async (t) => {
+	const m = machine(t, { answer: "cancelled" });
+	await assert.rejects(swapApp(m, m.io), /cancelled/);
+	assert.equal(m.version(), "old");
+	assert.equal(m.state.app, true);
+});
+
+test("restores and reopens the old version when moving the new one fails", async (t) => {
+	const m = machine(t);
+	m.io.fs.rename = (from, to) => {
+		if (from === m.staging) throw new Error("disk full");
+		renameSync(from, to);
+	};
+	await assert.rejects(swapApp(m, m.io), /disk full/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old", "open old"]);
+});
+
+test("restores the old version when the new one exits at start", async (t) => {
+	const m = machine(t, { starts: "gone" });
+	await assert.rejects(swapApp(m, m.io), /did not start/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old", "open new", "open old"]);
+});
+
+test("asks a new version without a daemon to quit before restoring", async (t) => {
+	const m = machine(t, { starts: "stuck" });
+	await assert.rejects(swapApp(m, m.io), /did not start/);
+	assert.equal(m.version(), "old");
+	assert.deepEqual(m.events, ["request old", "open new", "request new", "open old"]);
+});
+
+test("refuses an app opened by another user", async (t) => {
+	const m = machine(t);
+	m.io.uid = 502;
+	await assert.rejects(swapApp(m, m.io), /another user/);
+	assert.deepEqual(m.events, []);
+	assert.equal(m.version(), "old");
+});
+
+for (const [name, fails] of [
+	["build", (command, args) => command === "npm" && args.includes("package")],
+	["signing", (command) => command === "codesign"],
+	["copy", (command) => command === "ditto"],
+]) {
+	test(`leaves the installed app alone when the ${name} fails`, (t) => {
+		const root = packageDir(t);
+		const dest = join(root, "Delegient.app");
+		mkdirSync(dest);
+		writeFileSync(join(dest, "version"), "old");
+		const exec = (command, args) => {
+			if (command === "npm" && args.includes("package")) {
+				mkdirSync(packagedAppPath(join(root, "frontend"), "arm64"), { recursive: true });
+			}
+			if (command === "ditto") mkdirSync(args[1]);
+			if (fails(command, args)) throw new Error(`${name} failed`);
+		};
+		assert.throws(() => prepareApp({ root, dest, arch: "arm64", exec }), new RegExp(`${name} failed`));
+		assert.equal(readFileSync(join(dest, "version"), "utf8"), "old");
+		assert.equal(existsSync(join(root, ".Delegient.app.installing")), false);
+	});
+}

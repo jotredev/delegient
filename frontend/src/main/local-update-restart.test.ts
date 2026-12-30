@@ -1,0 +1,93 @@
+// @vitest-environment node
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { requestDesktopShutdown } from "./desktop-shutdown";
+import {
+	createLocalUpdateRestart,
+	LOCAL_UPDATE_RESTART_FILE,
+	LOCAL_UPDATE_RESTART_FLAG,
+	parseLocalUpdateRestart,
+} from "./local-update-restart";
+
+const id = "0f8b6f0e-3c58-4a1d-9a5c-1d2e3f405162";
+const argv = (value: string) => ["/Applications/Delegient.app/Contents/MacOS/Delegient", `${LOCAL_UPDATE_RESTART_FLAG}${value}`];
+
+let stateDir: string;
+beforeEach(() => {
+	stateDir = mkdtempSync(path.join(tmpdir(), "delegient-restart-"));
+});
+afterEach(() => rmSync(stateDir, { recursive: true, force: true }));
+
+const status = () => JSON.parse(readFileSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE), "utf8"));
+
+function setup() {
+	const quitKeepingAgents = vi.fn();
+	const restart = createLocalUpdateRestart({ stateDir: () => stateDir, now: () => 1000, quitKeepingAgents, log: vi.fn() });
+	return { restart, quitKeepingAgents };
+}
+
+describe("parseLocalUpdateRestart", () => {
+	it("accepts a current request only", () => {
+		expect(parseLocalUpdateRestart(argv(`${id}:2000`), 1000)).toBe(id);
+		expect(parseLocalUpdateRestart(argv(`${id}:999`), 1000)).toBeUndefined();
+		expect(parseLocalUpdateRestart(argv("../../x:2000"), 1000)).toBeUndefined();
+		expect(parseLocalUpdateRestart(argv(id), 1000)).toBeUndefined();
+		expect(parseLocalUpdateRestart(["ao-app://callback"], 1000)).toBeUndefined();
+	});
+});
+
+describe("createLocalUpdateRestart", () => {
+	it("answers and quits keeping agents", () => {
+		const { restart, quitKeepingAgents } = setup();
+		expect(restart.handleSecondInstance(argv(`${id}:2000`))).toBe(true);
+		expect(status()).toEqual({ id, status: "accepted" });
+		expect(statSync(path.join(stateDir, LOCAL_UPDATE_RESTART_FILE)).mode & 0o077).toBe(0);
+		expect(quitKeepingAgents).toHaveBeenCalledOnce();
+	});
+
+	it("ignores other second instances and stale requests", () => {
+		const { restart, quitKeepingAgents } = setup();
+		expect(restart.handleSecondInstance(["/Users/me/project"])).toBe(false);
+		expect(restart.handleSecondInstance(argv(`${id}:1`))).toBe(true);
+		expect(quitKeepingAgents).not.toHaveBeenCalled();
+	});
+
+	it("reports a cancelled quit once", () => {
+		const { restart } = setup();
+		expect(restart.cancel()).toBe(false);
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		expect(restart.cancel()).toBe(true);
+		expect(status()).toEqual({ id, status: "cancelled" });
+		expect(restart.cancel()).toBe(false);
+	});
+
+	it("shuts the daemon down with stopAgents false, while a manual quit still stops agents", async () => {
+		let preserve = false;
+		const restart = createLocalUpdateRestart({
+			stateDir: () => stateDir,
+			now: () => 1000,
+			quitKeepingAgents: () => {
+				preserve = true;
+			},
+			log: vi.fn(),
+		});
+		const requestShutdown = vi.fn(async () => ({ ok: true, status: 202 }));
+		const shutdown = () =>
+			requestDesktopShutdown({
+				keepAlive: false,
+				appRunId: "run",
+				status: { state: "ready", port: 3001 },
+				preserveAgents: () => preserve,
+				readRunInfo: async () => ({ pid: 1, port: 3001, startedAtMs: 0, owner: "app" as const, appRunId: "run" }),
+				requestShutdown,
+			});
+
+		await shutdown();
+		expect(requestShutdown).toHaveBeenLastCalledWith(3001, { stopAgents: true, appRunId: "run" });
+		restart.handleSecondInstance(argv(`${id}:2000`));
+		await shutdown();
+		expect(requestShutdown).toHaveBeenLastCalledWith(3001, { stopAgents: false, appRunId: "run" });
+	});
+});

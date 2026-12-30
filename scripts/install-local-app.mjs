@@ -5,13 +5,47 @@
 // macOS only. The build has no Apple certificate, so the app is sealed with an
 // ad-hoc signature after packaging: Electron's own ad-hoc signature breaks once
 // the packager rewrites Info.plist. DELEGIENT_APP_DEST overrides the install path.
-import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+//
+// An open Delegient is asked to restart the way an update does, which leaves
+// agents running. Their processes (chat hosts, delegient-mcp, the ACP runtime)
+// stay alive across the replacement, so only the app and its daemon are waited for.
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import {
+	closeSync,
+	existsSync,
+	mkdirSync,
+	openSync,
+	readFileSync,
+	readSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	statSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const installRoots = [".", "frontend", "packages/product-ui"];
+
+// Shared with frontend/src/main/local-update-restart.ts.
+export const RESTART_FLAG = "--delegient-update-restart=";
+export const RESTART_FILE = "local-update-restart.json";
+
+export const TIMEOUTS = {
+	// The app ignores a request older than requestTtl, so it can never quit after
+	// this script has stopped waiting for its answer.
+	requestTtl: 15_000,
+	answer: 20_000,
+	// Long enough to decide about an unsent chat draft.
+	quit: 10 * 60_000,
+	daemonExit: 60_000,
+	ready: 180_000,
+	appStart: 30_000,
+};
 
 // npm writes node_modules/.package-lock.json on every install. A lockfile newer
 // than that marker (or a missing marker) means the dependencies are stale.
@@ -27,16 +61,218 @@ export function packagedAppPath(frontendDir, arch) {
 	return join(frontendDir, "out", `Delegient-darwin-${arch}`, "Delegient.app");
 }
 
-// Processes started from the installed bundle: the app, its helpers and its daemon.
-export function runningFrom(bundlePath, psOutput) {
-	const prefix = `${bundlePath}/`;
-	return psOutput
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => {
-			const command = line.replace(/^\d+\s+/, "");
-			return command.startsWith(prefix);
-		});
+// The app, its helpers and its daemon running from the installed bundle, out of
+// `ps -axo pid=,uid=,command=`. Agent processes started from it are left out.
+export function appProcesses(bundlePath, psOutput) {
+	const contents = `${bundlePath}/Contents/`;
+	const daemon = `${contents}Resources/daemon/delegient`;
+	const found = { app: [], helpers: [], daemon: [] };
+	for (const line of psOutput.split("\n")) {
+		const match = line.match(/^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/);
+		if (!match) continue;
+		const [, pid, uid, command] = match;
+		const entry = { pid: Number(pid), uid: Number(uid) };
+		if (command.startsWith(`${contents}MacOS/`)) {
+			// The request itself is a short-lived second instance, not the app.
+			if (!command.includes(RESTART_FLAG)) found.app.push(entry);
+		} else if (command.startsWith(`${contents}Frameworks/`)) {
+			found.helpers.push(entry);
+		} else if (["daemon", "serve", "start"].some((verb) => `${command} `.startsWith(`${daemon} ${verb} `))) {
+			found.daemon.push(entry);
+		}
+	}
+	return found;
+}
+
+const count = (found) => found.app.length + found.helpers.length + found.daemon.length;
+
+export function stateDirectory(env, home) {
+	return env.DELEGIENT_RUN_FILE ? dirname(env.DELEGIENT_RUN_FILE) : join(home, ".delegient");
+}
+
+// The app is opened with what a Finder launch would give it, not with the
+// calling terminal's environment: inside a Delegient session that environment
+// belongs to one agent.
+export function launchEnvironment(env) {
+	const names = ["HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "SSH_AUTH_SOCK"];
+	if (!env.DELEGIENT_SESSION_ID) names.push("DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_PORT");
+	const clean = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
+	for (const name of names) if (env[name]) clean[name] = env[name];
+	return clean;
+}
+
+export function systemIo(env = process.env) {
+	const childEnv = launchEnvironment(env);
+	return {
+		uid: process.getuid?.(),
+		stateDir: stateDirectory(env, env.HOME || homedir()),
+		ps() {
+			const result = spawnSync("ps", ["-axwwo", "pid=,uid=,command="], { encoding: "utf8", maxBuffer: 64 << 20 });
+			// An unreadable process list must never look like a closed app.
+			if (result.status !== 0 || !result.stdout) throw new Error("Could not list running processes.");
+			return result.stdout;
+		},
+		// A second instance hands its arguments to the open app and exits. Only a
+		// process of the same user on this machine can reach that socket.
+		request(bundle, argument) {
+			const child = spawn(join(bundle, "Contents", "MacOS", "Delegient"), [argument], {
+				env: childEnv,
+				stdio: "ignore",
+				detached: true,
+			});
+			child.on("error", (error) => console.error(error.message));
+			child.unref();
+		},
+		open(bundle) {
+			const result = spawnSync("/usr/bin/open", ["-n", bundle], { env: childEnv, stdio: "inherit" });
+			if (result.status !== 0) throw new Error(`Could not open ${bundle}.`);
+		},
+		// running.json names a daemon that is alive.
+		daemonReady(daemonPids) {
+			try {
+				const runFile = env.DELEGIENT_RUN_FILE || join(env.HOME || homedir(), ".delegient", "running.json");
+				return daemonPids.includes(JSON.parse(readFileSync(runFile, "utf8")).pid);
+			} catch {
+				return false;
+			}
+		},
+		now: () => Date.now(),
+		sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+		log: (message) => console.log(message),
+		fs: { rename: renameSync, remove: (path) => rmSync(path, { recursive: true, force: true }) },
+	};
+}
+
+async function waitFor(io, timeout, check) {
+	const deadline = io.now() + timeout;
+	for (;;) {
+		const result = check();
+		if (result) return result;
+		if (io.now() >= deadline) return undefined;
+		await io.sleep(250);
+	}
+}
+
+function readAnswer(io, id) {
+	try {
+		const answer = JSON.parse(readFileSync(join(io.stateDir, RESTART_FILE), "utf8"));
+		return answer.id === id ? answer.status : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function assertOwnApp(io, found) {
+	if (found.app.some((entry) => entry.uid !== io.uid)) {
+		throw new Error("Delegient is open under another user. Only that user can restart it.");
+	}
+	if (found.app.length === 0 && count(found) > 0) {
+		throw new Error(
+			"Delegient's daemon or helpers are still running without the app. Stop them and run npm run app again.",
+		);
+	}
+}
+
+// Asks the open app to quit for an update and waits for it and its daemon to
+// end. Throws, with the app still usable, when that does not happen.
+export async function quitForUpdate(bundle, io) {
+	const id = randomUUID();
+	io.fs.remove(join(io.stateDir, RESTART_FILE));
+	io.request(bundle, `${RESTART_FLAG}${id}:${io.now() + TIMEOUTS.requestTtl}`);
+	if (!(await waitFor(io, TIMEOUTS.answer, () => readAnswer(io, id)))) {
+		throw new Error(
+			"The installed Delegient did not understand the restart request. Quit it and run npm run app again.",
+		);
+	}
+
+	const running = () => appProcesses(bundle, io.ps());
+	const state = await waitFor(io, TIMEOUTS.quit, () => {
+		if (readAnswer(io, id) === "cancelled") return "cancelled";
+		return running().app.length === 0 ? "quit" : undefined;
+	});
+	if (state !== "quit") {
+		throw new Error(
+			state === "cancelled" ? "The restart was cancelled in Delegient." : "Delegient did not quit in time.",
+		);
+	}
+	if (!(await waitFor(io, TIMEOUTS.daemonExit, () => count(running()) === 0))) {
+		io.open(bundle);
+		throw new Error("Delegient quit but its daemon or helpers are still running. Reopened the old version.");
+	}
+}
+
+// Whether the freshly opened app is up with its daemon: "ready", "gone" when
+// the app never started or exited, or "stuck" when it runs without a daemon.
+async function startState(bundle, io) {
+	const startedBy = io.now() + TIMEOUTS.appStart;
+	let seen = false;
+	const state = await waitFor(io, TIMEOUTS.ready, () => {
+		const found = appProcesses(bundle, io.ps());
+		if (found.app.length === 0) return seen || io.now() >= startedBy ? "gone" : undefined;
+		seen = true;
+		return io.daemonReady(found.daemon.map((entry) => entry.pid)) ? "ready" : undefined;
+	});
+	return state ?? "stuck";
+}
+
+// Replaces dest with the verified copy in staging. An open app is restarted
+// around the swap; any failure leaves the previous version installed and, when
+// it was open, open again.
+export async function swapApp({ dest, staging }, io) {
+	const previous = join(dirname(dest), ".Delegient.app.previous");
+	const found = appProcesses(dest, io.ps());
+	assertOwnApp(io, found);
+	const wasOpen = found.app.length > 0;
+	if (wasOpen) {
+		io.log("Asking Delegient to restart for the update; agents keep running");
+		await quitForUpdate(dest, io);
+	}
+
+	const hadPrevious = existsSync(dest);
+	let movedAside = false;
+	let installed = false;
+	const restore = () => {
+		if (installed) io.fs.rename(dest, staging);
+		if (movedAside) io.fs.rename(previous, dest);
+		if (wasOpen) io.open(dest);
+	};
+	try {
+		if (hadPrevious) {
+			io.fs.remove(previous);
+			io.fs.rename(dest, previous);
+			movedAside = true;
+		}
+		io.fs.rename(staging, dest);
+		installed = true;
+		if (wasOpen) io.open(dest);
+	} catch (error) {
+		restore();
+		throw error;
+	}
+
+	if (!wasOpen) {
+		io.fs.remove(previous);
+		io.log(`Installed ${dest}. Open Delegient from Applications.`);
+		return;
+	}
+
+	const state = await startState(dest, io);
+	if (state === "stuck") {
+		// Still running: it has to agree to quit before the old version returns.
+		try {
+			await quitForUpdate(dest, io);
+		} catch (error) {
+			throw new Error(
+				`The new version opened but its daemon did not start. ${error.message} The previous version is at ${previous}.`,
+			);
+		}
+	}
+	if (state !== "ready") {
+		restore();
+		throw new Error("The new version did not start. Restored and reopened the previous version.");
+	}
+	io.fs.remove(previous);
+	io.log(`Installed ${dest} and reopened Delegient.`);
 }
 
 function run(command, args, cwd) {
@@ -46,48 +282,103 @@ function run(command, args, cwd) {
 	}
 }
 
-function main() {
-	if (process.platform !== "darwin") {
-		throw new Error("npm run app installs the macOS app and only runs on macOS.");
-	}
-	const dest = process.env.DELEGIENT_APP_DEST || "/Applications/Delegient.app";
-
-	const ps = spawnSync("ps", ["-axo", "pid=,command="], { encoding: "utf8" });
-	if (runningFrom(dest, ps.stdout ?? "").length > 0) {
-		throw new Error("Delegient is open. Quit it and run npm run app again.");
-	}
-
+// Builds, signs and copies the new version next to the destination while the
+// app stays open. Returns the verified copy; the destination is not touched.
+export function prepareApp({ root, dest, arch, exec }) {
 	for (const dir of installRoots) {
-		const packageDir = join(repoRoot, dir);
+		const packageDir = join(root, dir);
 		if (needsInstall(packageDir)) {
 			console.log(`Installing dependencies in ${dir}`);
-			run("npm", ["ci", "--no-audit", "--no-fund"], packageDir);
+			exec("npm", ["ci", "--no-audit", "--no-fund"], packageDir);
 		}
 	}
 
-	const frontendDir = join(repoRoot, "frontend");
+	const frontendDir = join(root, "frontend");
 	console.log("Building the app");
-	run("npm", ["run", "package"], frontendDir);
+	exec("npm", ["run", "package"], frontendDir);
 
-	const built = packagedAppPath(frontendDir, process.arch);
+	const built = packagedAppPath(frontendDir, arch);
 	if (!existsSync(built)) {
 		throw new Error(`The build finished but ${built} is missing.`);
 	}
-	run("codesign", ["--force", "--deep", "--sign", "-", built], repoRoot);
-	run("codesign", ["--verify", "--deep", "--strict", built], repoRoot);
+	exec("codesign", ["--force", "--deep", "--sign", "-", built], root);
+	exec("codesign", ["--verify", "--deep", "--strict", built], root);
 
 	// Copy next to the destination first so a failed copy never leaves it half-written.
 	const staging = join(dirname(dest), ".Delegient.app.installing");
 	rmSync(staging, { recursive: true, force: true });
-	run("ditto", [built, staging], repoRoot);
-	rmSync(dest, { recursive: true, force: true });
-	renameSync(staging, dest);
-	console.log(`Installed ${dest}. Open Delegient from Applications.`);
+	try {
+		exec("ditto", [built, staging], root);
+		exec("codesign", ["--verify", "--deep", "--strict", staging], root);
+	} catch (error) {
+		rmSync(staging, { recursive: true, force: true });
+		throw error;
+	}
+	return staging;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Restarting the app can close the terminal this runs in, so the swap continues
+// in its own session and this process only relays its output.
+async function swapDetached(dest, staging, logDir) {
+	mkdirSync(logDir, { recursive: true });
+	const logPath = join(logDir, "local-install.log");
+	const log = openSync(logPath, "w");
+	const child = spawn(process.execPath, [scriptPath, "--swap", staging, dest], {
+		detached: true,
+		stdio: ["ignore", log, log],
+	});
+	closeSync(log);
+	const reader = openSync(logPath, "r");
+	const buffer = Buffer.alloc(64 * 1024);
+	const relay = () => {
+		for (let read = readSync(reader, buffer); read > 0; read = readSync(reader, buffer)) {
+			process.stdout.write(buffer.subarray(0, read));
+		}
+	};
+	const timer = setInterval(relay, 200);
+	const code = await new Promise((resolve, reject) => {
+		child.on("error", reject);
+		child.on("exit", resolve);
+	});
+	clearInterval(timer);
+	relay();
+	closeSync(reader);
+	process.exitCode = code ?? 1;
+}
+
+async function swapAndClean(dest, staging, io) {
 	try {
-		main();
+		await swapApp({ dest, staging }, io);
+	} finally {
+		io.fs.remove(staging);
+	}
+}
+
+async function main(argv) {
+	if (process.platform !== "darwin") {
+		throw new Error("npm run app installs the macOS app and only runs on macOS.");
+	}
+	const io = systemIo();
+	if (argv[0] === "--swap") {
+		await swapAndClean(argv[2], argv[1], io);
+		return;
+	}
+	const requested = resolve(process.env.DELEGIENT_APP_DEST || "/Applications/Delegient.app");
+	// The process list shows real paths, so a destination behind a link has to match.
+	const dest = join(realpathSync(dirname(requested)), basename(requested));
+	// Fail before a long build when the swap could not happen anyway.
+	assertOwnApp(io, appProcesses(dest, io.ps()));
+	const staging = prepareApp({ root: repoRoot, dest, arch: process.arch, exec: run });
+	if (appProcesses(dest, io.ps()).app.length > 0) {
+		await swapDetached(dest, staging, join(io.stateDir, "logs"));
+	} else {
+		await swapAndClean(dest, staging, io);
+	}
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === scriptPath) {
+	try {
+		await main(process.argv.slice(2));
 	} catch (error) {
 		console.error(error.message);
 		process.exitCode = 1;

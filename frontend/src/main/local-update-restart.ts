@@ -1,0 +1,76 @@
+// `npm run app` (scripts/install-local-app.mjs) asks the open app to restart so it
+// can replace the bundle. The request arrives only as the arguments of a second
+// instance, which Electron's single-instance socket forwards between processes of
+// the same user on this machine. The answer goes in a file beside running.json.
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+export const LOCAL_UPDATE_RESTART_FLAG = "--delegient-update-restart=";
+export const LOCAL_UPDATE_RESTART_FILE = "local-update-restart.json";
+
+export type LocalUpdateRestartStatus = "accepted" | "cancelled";
+
+const REQUEST = /^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}):(\d{1,15})$/;
+
+/** Whether these arguments belong to an `npm run app` restart request. */
+export function isLocalUpdateRestartLaunch(argv: readonly string[]): boolean {
+	return argv.some((value) => value.startsWith(LOCAL_UPDATE_RESTART_FLAG));
+}
+
+/**
+ * The request id, unless it is malformed or past its deadline. A late request is
+ * dropped: the script has stopped waiting, so nobody would reopen the app.
+ */
+export function parseLocalUpdateRestart(argv: readonly string[], now: number): string | undefined {
+	const value = argv.find((entry) => entry.startsWith(LOCAL_UPDATE_RESTART_FLAG));
+	const match = value?.slice(LOCAL_UPDATE_RESTART_FLAG.length).match(REQUEST);
+	if (!match || Number(match[2]) < now) return undefined;
+	return match[1];
+}
+
+export function writeLocalUpdateRestartStatus(stateDir: string, id: string, status: LocalUpdateRestartStatus): void {
+	mkdirSync(stateDir, { recursive: true, mode: 0o750 });
+	const target = path.join(stateDir, LOCAL_UPDATE_RESTART_FILE);
+	const temporary = `${target}.tmp-${process.pid}`;
+	writeFileSync(temporary, JSON.stringify({ id, status }), { mode: 0o600 });
+	renameSync(temporary, target);
+}
+
+export function createLocalUpdateRestart(options: {
+	stateDir(): string;
+	now(): number;
+	/** Quit the way a planned relaunch does, keeping agents alive. */
+	quitKeepingAgents(): void;
+	log(error: unknown): void;
+}) {
+	let pending: string | undefined;
+	const write = (id: string, status: LocalUpdateRestartStatus) => {
+		try {
+			writeLocalUpdateRestartStatus(options.stateDir(), id, status);
+			return true;
+		} catch (error) {
+			options.log(error);
+			return false;
+		}
+	};
+	return {
+		/** Handles a second instance's arguments; true when they were a restart request. */
+		handleSecondInstance(argv: readonly string[]): boolean {
+			if (!isLocalUpdateRestartLaunch(argv)) return false;
+			const id = parseLocalUpdateRestart(argv, options.now());
+			// Without an answer the script keeps the old app, so never quit unannounced.
+			if (id && write(id, "accepted")) {
+				pending = id;
+				options.quitKeepingAgents();
+			}
+			return true;
+		},
+		/** The quit was cancelled. Returns true when it had come from a restart request. */
+		cancel(): boolean {
+			if (!pending) return false;
+			write(pending, "cancelled");
+			pending = undefined;
+			return true;
+		},
+	};
+}

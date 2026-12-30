@@ -168,6 +168,7 @@ import {
 	confirmUnsafeChatDraftLeave,
 	shouldPreventUnsafeChatDraftClose,
 } from "./main/chat-draft-unload";
+import { createLocalUpdateRestart, isLocalUpdateRestartLaunch } from "./main/local-update-restart";
 import {
 	type DaemonProbe,
 	type DaemonProber,
@@ -567,6 +568,19 @@ const desktopQuit = createDesktopQuitController({
 	hideDock: () => app.dock?.hide(),
 	quit: () => app.quit(),
 });
+// `npm run app` asks for this restart before it replaces the bundle.
+const localUpdateRestart = createLocalUpdateRestart({
+	stateDir: editorStateDir,
+	now: () => Date.now(),
+	quitKeepingAgents: () => {
+		exitFeedbackGate.bypass();
+		preserveAgentsOnQuit = true;
+		// The unsent-draft warning must not open behind other apps.
+		if (chatDraftRisks.length > 0) focusMainWindow();
+		desktopQuit.quitCompletely();
+	},
+	log: (error) => console.error("local update restart:", error),
+});
 // macOS app menu Quit. ⌘Q asks the shell to confirm; with no visible window
 // there is nowhere to show the dialog, so the shortcut quits directly.
 const quitConfirm = createQuitConfirmController({
@@ -809,6 +823,9 @@ protocol.registerSchemesAsPrivileged([
 // billing returns: a second launch that is about to exit must not change it.
 // See registerCloudProtocol. Must run before app.whenReady().
 if (!app.requestSingleInstanceLock()) {
+	app.exit(0);
+} else if (isLocalUpdateRestartLaunch(process.argv)) {
+	// `npm run app` asked a running app to restart, but none holds the lock.
 	app.exit(0);
 } else {
 	// Without Delegient Cloud nothing in the app needs the ao-app:// scheme
@@ -1445,6 +1462,10 @@ async function createWindowInternal(): Promise<void> {
 		// Doing nothing honors the renderer's request to stay, so a quit's close
 		// did not happen and AO keeps its Dock icon.
 		desktopQuit.windowCloseCanceled();
+		if (localUpdateRestart.cancel()) {
+			preserveAgentsOnQuit = false;
+			desktopQuit.cancelQuit();
+		}
 	});
 
 	mainWindow.on("close", (event) => {
@@ -4987,6 +5008,7 @@ app.on("open-url", (event, url) => {
 });
 
 app.on("second-instance", (_event, argv) => {
+	if (localUpdateRestart.handleSecondInstance(argv)) return;
 	const deepLink = argv.find((value) => value.startsWith("ao-app://"));
 	if (deepLink) {
 		void handleCloudDeepLinkAndFocus(deepLink);
@@ -5420,6 +5442,7 @@ app.on("before-quit", (event) => {
 			app.quit();
 		} else {
 			preserveAgentsOnQuit = false;
+			localUpdateRestart.cancel();
 			clearUpdateRestartRequest();
 			desktopQuit.cancelQuit();
 			exitFeedbackGate.reset();
