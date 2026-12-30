@@ -29,6 +29,7 @@ type cleanupWorld struct {
 	worktree string
 	ws       *gitworktree.Workspace
 	head     string
+	heads    map[int]string // last commit of a pull request other than head
 
 	sessions []domain.SessionRecord
 	prs      map[domain.SessionID][]domain.PullRequest
@@ -39,6 +40,7 @@ type cleanupWorld struct {
 	githubErr error
 	killed    []domain.SessionID
 	notices   []string
+	onList    func() // what happens right after the pass read the sessions
 }
 
 func (w *cleanupWorld) git(dir string, args ...string) string {
@@ -73,26 +75,31 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 	w.git(w.repo, "init", "-b", "main")
 	w.git(w.repo, "commit", "--allow-empty", "-m", "seed")
 	w.git(w.repo, "branch", issueBranchName)
-	// The worker pushed one branch, and kept a second local one that only
-	// follows the issue branch.
+	// The worker pushed two branches, and its session records a local copy
+	// that follows one of them.
 	w.git(w.repo, "worktree", "add", "-b", "fix/part", w.worktree, issueBranchName)
 	w.git(w.worktree, "commit", "--allow-empty", "-m", "part")
 	w.git(w.repo, "branch", "fix/second", "fix/part")
 	w.git(w.repo, "remote", "add", "origin", w.repo)
 	w.git(w.repo, "config", "branch.fix/second.remote", "origin")
-	w.git(w.repo, "config", "branch.fix/second.merge", "refs/heads/"+issueBranchName)
+	w.git(w.repo, "branch", "orchestrator/mer-2/flaky", "fix/part")
+	w.git(w.repo, "config", "branch.fix/second.merge", "refs/heads/orchestrator/mer-2/flaky")
 	w.git(w.repo, "branch", "orchestrator/mer-2/root", "main")
 	w.git(w.repo, "branch", "-f", issueBranchName, "fix/part")
 	w.head = w.git(w.repo, "rev-parse", issueBranchName)
 	// Branches that are nobody's to delete.
 	w.git(w.repo, "branch", "mine", "main")
+	// The person's own copy of the issue branch.
+	w.git(w.repo, "branch", "theirs", "fix/part")
+	w.git(w.repo, "config", "branch.theirs.remote", "origin")
+	w.git(w.repo, "config", "branch.theirs.merge", "refs/heads/"+issueBranchName)
 	w.git(w.repo, "branch", "orchestrator/mer-1/root", "main")
 
 	w.sessions = []domain.SessionRecord{
 		{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, Metadata: domain.SessionMetadata{Branch: "orchestrator/mer-1/root"}},
 		{ID: "mer-2", ProjectID: "mer", Kind: domain.KindWorker, TerminateOnPRMerge: true, AutoInjectCI: true, AutoInjectReview: true,
 			Activity: domain.Activity{State: domain.ActivityIdle},
-			Metadata: domain.SessionMetadata{Branch: "fix/part", WorkspacePath: w.worktree}},
+			Metadata: domain.SessionMetadata{Branch: "fix/second", WorkspacePath: w.worktree}},
 	}
 	w.prs["mer-1"] = []domain.PullRequest{w.pr(10, issueBranchName, "main")}
 	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", issueBranchName)}
@@ -121,7 +128,14 @@ func (w *cleanupWorld) ListProjects(context.Context) ([]domain.ProjectRecord, er
 	return []domain.ProjectRecord{{ID: "mer", Path: w.repo}}, nil
 }
 func (w *cleanupWorld) ListAllSessions(context.Context) ([]domain.SessionRecord, error) {
-	return slices.Clone(w.sessions), nil
+	read := slices.Clone(w.sessions)
+	if w.onList != nil {
+		w.onList()
+	}
+	return read, nil
+}
+func (w *cleanupWorld) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
+	return *w.session(id), true, nil
 }
 func (w *cleanupWorld) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
 	return w.prs[id], nil
@@ -141,7 +155,11 @@ func (w *cleanupWorld) MergedPR(_ context.Context, ref ports.SCMPRRef) (ports.SC
 	for _, prs := range w.prs {
 		for _, pr := range prs {
 			if pr.Number == ref.Number {
-				return ports.SCMMergedPR{Merged: pr.Merged, HeadSHA: w.head, BaseBranch: pr.TargetBranch}, w.githubErr
+				head := w.head
+				if other := w.heads[pr.Number]; other != "" {
+					head = other
+				}
+				return ports.SCMMergedPR{Merged: pr.Merged, HeadSHA: head, BaseBranch: pr.TargetBranch}, w.githubErr
 			}
 		}
 	}
@@ -200,8 +218,9 @@ func (w *cleanupWorld) wantBranches(local []string, remote []string) {
 }
 
 var (
-	everyLocal  = []string{"main", "mine", "orchestrator/mer-1/root", "orchestrator/mer-2/root", "fix/part", "fix/second", issueBranchName}
-	keptLocal   = []string{"main", "mine", "orchestrator/mer-1/root"}
+	everyLocal = []string{"main", "mine", "theirs", "orchestrator/mer-1/root", "orchestrator/mer-2/root",
+		"orchestrator/mer-2/flaky", "fix/part", "fix/second", issueBranchName}
+	keptLocal   = []string{"main", "mine", "theirs", "orchestrator/mer-1/root"}
 	everyRemote = []string{"fix/part", issueBranchName}
 )
 
@@ -228,8 +247,8 @@ func TestBranchCleanup_DirectWorkerPR(t *testing.T) {
 	w.remote = map[string]string{"fix/part": ""}
 	w.run()
 
-	// The issue branch is not this worker's; fix/second follows it, not the PR.
-	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "fix/second", issueBranchName}, []string{})
+	// The issue branch is not this worker's.
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", issueBranchName}, []string{})
 }
 
 func TestBranchCleanup_DeletesNothingWithoutAMergeIntoTheDefaultBranch(t *testing.T) {
@@ -282,7 +301,8 @@ func TestBranchCleanup_LeavesAWorkerThatIsNotDone(t *testing.T) {
 			w.run()
 			w.run()
 
-			w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "orchestrator/mer-2/root", "fix/part", "fix/second"}, []string{"fix/part"})
+			w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", "orchestrator/mer-2/root",
+				"orchestrator/mer-2/flaky", "fix/part", "fix/second"}, []string{"fix/part"})
 			if _, err := os.Stat(w.worktree); err != nil || len(w.killed) != 0 {
 				t.Errorf("worker touched: folder err = %v, closed = %v", err, w.killed)
 			}
@@ -313,7 +333,8 @@ func TestBranchCleanup_KeptBranchesAreReportedInOneNotice(t *testing.T) {
 	w.run()
 	w.run()
 
-	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", "fix/part", issueBranchName}, []string{"fix/part", issueBranchName})
+	// fix/second follows a branch that was deleted, and has nothing of its own.
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", "fix/part", issueBranchName}, []string{"fix/part", issueBranchName})
 	if len(w.notices) != 1 {
 		t.Fatalf("notices = %q", w.notices)
 	}
@@ -330,7 +351,47 @@ func TestBranchCleanup_KeepsABranchTheWorkerOnlyCheckedOut(t *testing.T) {
 	w.session("mer-2").Metadata.Branch = "mine"
 	w.run()
 
-	w.wantBranches(keptLocal, []string{})
+	// Without being recorded, fix/second is not known to be the worker's.
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", "fix/second"}, []string{})
+}
+
+// The recorded branch that follows one of the worker's branches is its copy;
+// the person's branch that follows the issue branch is not.
+func TestBranchCleanup_LocalCopiesNeedProofOfOwnership(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.run()
+
+	got := w.localBranches()
+	if slices.Contains(got, "fix/second") || !slices.Contains(got, "theirs") {
+		t.Errorf("local branches = %v, want fix/second gone and theirs kept", got)
+	}
+}
+
+func TestBranchCleanup_ComparesEachBranchWithThePRThatMergedIt(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.repo, "switch", "-c", "fix/other", "main")
+	w.git(w.repo, "commit", "--allow-empty", "-m", "other")
+	w.heads = map[int]string{12: w.git(w.repo, "rev-parse", "HEAD")}
+	w.git(w.repo, "switch", "main")
+	w.plans, w.prs["mer-1"] = nil, nil
+	w.prs["mer-2"] = []domain.PullRequest{w.pr(11, "fix/part", "main"), w.pr(12, "fix/other", "main")}
+	w.remote = map[string]string{"fix/part": "", "fix/other": ""}
+	w.run()
+
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", issueBranchName}, []string{})
+	if len(w.notices) != 0 {
+		t.Errorf("notices = %q", w.notices)
+	}
+}
+
+func TestBranchCleanup_DoesNotCloseAWorkerThatStartedWorking(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.onList = func() { w.session("mer-2").Activity.State = domain.ActivityActive }
+	w.run()
+
+	if len(w.killed) != 0 || !slices.Contains(w.localBranches(), "fix/part") {
+		t.Errorf("closed = %v, branches = %v", w.killed, w.localBranches())
+	}
 }
 
 // A new daemon keeps only what was stored, here w.progress.
@@ -347,7 +408,7 @@ func TestBranchCleanup_RetriesAfterAGitHubFailure(t *testing.T) {
 	w.githubErr = nil
 	w.run()
 	w.run()
-	w.wantBranches([]string{"main", "mine", "orchestrator/mer-1/root", issueBranchName}, []string{issueBranchName})
+	w.wantBranches([]string{"main", "mine", "theirs", "orchestrator/mer-1/root", issueBranchName}, []string{issueBranchName})
 	if len(w.notices) != 1 {
 		t.Errorf("notices = %q", w.notices)
 	}

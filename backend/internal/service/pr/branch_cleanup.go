@@ -17,6 +17,7 @@ import (
 type BranchCleanupStore interface {
 	ListProjects(ctx context.Context) ([]domain.ProjectRecord, error)
 	ListAllSessions(ctx context.Context) ([]domain.SessionRecord, error)
+	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
 	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
 	GetBranchCleanup(ctx context.Context, prURL string) (done, notified bool, err error)
@@ -242,7 +243,12 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 	}
 
 	var waiting, kept []string
-	owned, held := map[string]bool{}, map[string]bool{}
+	heads, err := c.branchHeads(ctx, state, job, repo)
+	if err != nil {
+		return false, notified, err
+	}
+	// copies are local branches only; the provider is not asked to delete them.
+	owned, held, copies := map[string]bool{}, map[string]bool{}, map[string]string{}
 	if job.issueBranch != "" {
 		owned[job.issueBranch] = true
 	}
@@ -252,24 +258,32 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		if err != nil {
 			return false, notified, err
 		}
-		into := owned
 		if reason != "" {
 			waiting = append(waiting, fmt.Sprintf("session %s: %s", worker.ID, reason))
-			into = held
+			// Its folder's branch is only held back, never deleted on that alone.
+			held[worker.Metadata.Branch] = true
+			for _, branch := range branches {
+				held[branch] = true
+			}
+			continue
 		}
 		for _, branch := range branches {
-			into[branch] = true
+			owned[branch] = true
 		}
-		// Its folder's branch is only held back, never deleted on that alone.
-		if reason != "" {
-			held[worker.Metadata.Branch] = true
+		// A local branch under another name is the worker's copy only when its
+		// session records it and it follows a branch of that same worker.
+		if copied := worker.Metadata.Branch; slices.Contains(branches, local[copied]) && !slices.Contains(branches, copied) {
+			copies[copied] = local[copied]
 		}
 	}
-	// A local branch that follows one of these is a copy of the same work.
-	// While a worker waits, a copy of the issue branch may be that worker's.
-	for branch, upstream := range local {
-		if owned[upstream] && !held[branch] && (upstream != job.issueBranch || len(waiting) == 0) {
+	for branch, upstream := range copies {
+		if !owned[branch] {
 			owned[branch] = true
+			if head, ok := heads[upstream]; ok {
+				heads[branch] = head
+			}
+		} else {
+			delete(copies, branch)
 		}
 	}
 	protected := state.protectedBranches(job)
@@ -278,7 +292,16 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		if held[branch] || protected[branch] {
 			continue
 		}
-		reason, err := c.deleteBranch(ctx, repo, path, branch, merged.HeadSHA, local)
+		head, ok := heads[branch]
+		if !ok {
+			head = merged.HeadSHA
+		}
+		var reason string
+		if _, localOnly := copies[branch]; localOnly {
+			reason, err = c.Git.DeleteMergedBranch(ctx, path, branch, head)
+		} else {
+			reason, err = c.deleteBranch(ctx, repo, path, branch, head, local)
+		}
 		if err != nil {
 			return false, notified, err
 		}
@@ -297,6 +320,39 @@ func (c *BranchCleanup) clean(ctx context.Context, state cleanupState, job clean
 		notified = true
 	}
 	return len(waiting) == 0 && (len(notes) == 0 || notified), notified, nil
+}
+
+// branchHeads maps a branch a worker merged into the default branch through
+// another pull request to the last commit of that one, the latest if several.
+// Every other branch is compared with the job's own pull request.
+func (c *BranchCleanup) branchHeads(ctx context.Context, state cleanupState, job cleanupJob, repo ports.SCMRepo) (map[string]string, error) {
+	latest := map[string]domain.PullRequest{}
+	for _, worker := range job.workers {
+		for _, pr := range state.prs[worker.ID] {
+			if pr.Merged && pr.TargetBranch == job.defaultBranch && pr.Repo == job.pr.Repo && !pr.HeadFromFork &&
+				pr.Number > latest[pr.SourceBranch].Number {
+				latest[pr.SourceBranch] = pr
+			}
+		}
+	}
+	heads := map[string]string{}
+	for branch, pr := range latest {
+		if pr.Number == job.pr.Number {
+			continue
+		}
+		merged, err := c.SCM.MergedPR(ctx, ports.SCMPRRef{Repo: repo, Number: pr.Number, URL: pr.URL})
+		if err != nil {
+			return nil, err
+		}
+		if !merged.Merged || merged.BaseBranch != job.defaultBranch {
+			continue
+		}
+		if err := c.Git.FetchMergedHead(ctx, job.project.Path, pr.Number, merged.HeadSHA); err != nil {
+			return nil, err
+		}
+		heads[branch] = merged.HeadSHA
+	}
+	return heads, nil
 }
 
 // deleteBranch removes one branch from the provider and the repository. A
@@ -318,14 +374,8 @@ func (c *BranchCleanup) deleteBranch(ctx context.Context, repo ports.SCMRepo, pa
 // the worker must be left as it is.
 func (c *BranchCleanup) closeWorker(ctx context.Context, state cleanupState, worker domain.SessionRecord, head string) (string, error) {
 	if !worker.IsTerminated {
-		switch {
-		case worker.Activity.State != domain.ActivityIdle && worker.Activity.State != domain.ActivityExited,
-			worker.WaitingOnBackgroundTask(time.Now()):
-			return "it is still working or waiting for an answer", nil
-		case slices.ContainsFunc(state.prs[worker.ID], func(pr domain.PullRequest) bool { return !pr.Merged && !pr.Closed }):
-			return "it still has an open pull request", nil
-		case !worker.TerminateOnPRMerge:
-			return "it is set to stay open after a merge", nil
+		if reason := stayReason(worker, state.prs[worker.ID]); reason != "" {
+			return reason, nil
 		}
 	}
 	if path := worker.Metadata.WorkspacePath; path != "" {
@@ -334,11 +384,40 @@ func (c *BranchCleanup) closeWorker(ctx context.Context, state cleanupState, wor
 		}
 	}
 	if !worker.IsTerminated {
-		if _, err := c.Sessions.Kill(ctx, worker.ID); err != nil {
+		// The pass read the session before its calls to the provider, and the
+		// worker may have started again since.
+		current, ok, err := c.Store.GetSession(ctx, worker.ID)
+		if err != nil {
 			return "", err
+		}
+		if ok && !current.IsTerminated {
+			prs, err := c.Store.ListPRsBySession(ctx, worker.ID)
+			if err != nil {
+				return "", err
+			}
+			if reason := stayReason(current, prs); reason != "" {
+				return reason, nil
+			}
+			if _, err := c.Sessions.Kill(ctx, worker.ID); err != nil {
+				return "", err
+			}
 		}
 	}
 	return c.Sessions.CleanupSession(ctx, worker.ID)
+}
+
+// stayReason says why an open worker must not be closed.
+func stayReason(worker domain.SessionRecord, prs []domain.PullRequest) string {
+	switch {
+	case worker.Activity.State != domain.ActivityIdle && worker.Activity.State != domain.ActivityExited,
+		worker.WaitingOnBackgroundTask(time.Now()):
+		return "it is still working or waiting for an answer"
+	case slices.ContainsFunc(prs, func(pr domain.PullRequest) bool { return !pr.Merged && !pr.Closed }):
+		return "it still has an open pull request"
+	case !worker.TerminateOnPRMerge:
+		return "it is set to stay open after a merge"
+	}
+	return ""
 }
 
 // workerBranches are the branches that are provably the worker's: the sources
