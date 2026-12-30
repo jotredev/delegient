@@ -3180,7 +3180,7 @@
 	"deleteSession.published_other": "게시된 링크 {{count}}개가 더 이상 작동하지 않습니다.",
 	"deleteOrchestrator.menu": "오케스트레이터 삭제",
 	"deleteOrchestrator.title": "“{{name}}”을(를) 삭제할까요?",
-	"deleteOrchestrator.body": "대화는 영구적으로 삭제됩니다. 워커와 진행 중인 작업, 브랜치, 풀 리퀘스트, 이슈, 아이디어, 아티팩트, 사용량 합계는 유지됩니다.",
+	"deleteOrchestrator.body": "대화는 영구적으로 삭제됩니다. 워커와 진행 중인 작업, 브랜치, 풀 리퀘스트, 이슈, 아이디어, 사용량 합계는 유지됩니다.",
 	"deleteOrchestrator.working": "작업 중이며 중지됩니다.",
 	"deleteOrchestrator.workers_one": "활성 워커 {{count}}개는 계속 작업하며 보드에 남습니다.",
 	"deleteOrchestrator.workers_other": "활성 워커 {{count}}개는 계속 작업하며 보드에 남습니다.",

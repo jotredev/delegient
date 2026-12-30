@@ -3180,7 +3180,7 @@
 	"deleteSession.published_other": "{{count}} veröffentlichte Links funktionieren dann nicht mehr.",
 	"deleteOrchestrator.menu": "Orchestrator löschen",
 	"deleteOrchestrator.title": "„{{name}}“ löschen?",
-	"deleteOrchestrator.body": "Seine Unterhaltung wird endgültig gelöscht. Seine Worker und deren Arbeit bleiben erhalten, ebenso Branches, Pull Requests, Issues, Ideen, Artefakte und Nutzungssummen.",
+	"deleteOrchestrator.body": "Seine Unterhaltung wird endgültig gelöscht. Seine Worker und deren Arbeit bleiben erhalten, ebenso Branches, Pull Requests, Issues, Ideen und Nutzungssummen.",
 	"deleteOrchestrator.working": "Er arbeitet gerade und wird angehalten.",
 	"deleteOrchestrator.workers_one": "{{count}} aktiver Worker arbeitet weiter und bleibt auf dem Board.",
 	"deleteOrchestrator.workers_other": "{{count}} aktive Worker arbeiten weiter und bleiben auf dem Board.",

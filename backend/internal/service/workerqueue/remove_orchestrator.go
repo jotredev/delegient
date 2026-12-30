@@ -6,21 +6,21 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// RemoveOrchestrator runs remove, which deletes an orchestrator, without
-// letting any of its queued tasks start meanwhile. Once it succeeds those
-// tasks are cancelled: they would start with nobody to coordinate them and
-// their notices would reach another orchestrator. When it fails they stay.
-func (s *Service) RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func() error) error {
+// RemoveOrchestrator runs remove, which stops and deletes an orchestrator,
+// without letting any of its queued tasks start meanwhile. remove calls
+// cancelQueued once the orchestrator is stopped: from then on those tasks would
+// start with nobody to coordinate them, even if the deletion fails. Until then
+// they stay.
+func (s *Service) RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func(cancelQueued func() error) error) error {
 	s.setRemoving(projectID, id, true)
 	defer func() {
 		s.setRemoving(projectID, id, false)
 		s.Nudge(projectID)
 	}()
-	if err := remove(); err != nil {
-		return err
-	}
-	// The orchestrator is gone, so a cancelled request must not leave its queue.
-	return s.cancelQueuedBy(context.WithoutCancel(ctx), projectID, id)
+	return remove(func() error {
+		// A cancelled request must not leave a stopped orchestrator's queue.
+		return s.cancelQueuedBy(context.WithoutCancel(ctx), projectID, id)
+	})
 }
 
 func (s *Service) cancelQueuedBy(ctx context.Context, projectID domain.ProjectID, id domain.SessionID) error {

@@ -52,3 +52,25 @@ func TestCheckWorkspaceClean(t *testing.T) {
 		})
 	}
 }
+
+// Several orchestrators may be live: restoring an archived one leaves them be.
+func TestRestoringAnOrchestratorLeavesLiveOnesRunning(t *testing.T) {
+	m, st, rt, ws := newManager()
+	seedTerminal(st, "mer-1", domain.SessionMetadata{WorkspacePath: "/ws/mer-1", Branch: "b"})
+	rec := st.sessions["mer-1"]
+	rec.Kind = domain.KindOrchestrator
+	st.sessions["mer-1"] = rec
+	live := mkLive("mer-2")
+	live.Kind = domain.KindOrchestrator
+	st.sessions["mer-2"] = live
+
+	if _, err := m.RestoreWithMode(context.Background(), "mer-1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.sessions["mer-2"]; got.IsTerminated || got.Activity != live.Activity || got.Metadata.RuntimeHandleID != "h1" {
+		t.Fatalf("live orchestrator changed: %+v", got)
+	}
+	if rt.destroyed != 0 || ws.destroyed != 0 {
+		t.Fatalf("destroyed runtimes=%d worktrees=%d", rt.destroyed, ws.destroyed)
+	}
+}

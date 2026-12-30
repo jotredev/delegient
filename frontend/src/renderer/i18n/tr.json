@@ -3684,7 +3684,7 @@
 	"deleteSession.published_other": "Yayımlanmış {{count}} bağlantı artık çalışmayacak.",
 	"deleteOrchestrator.menu": "Orkestratörü sil",
 	"deleteOrchestrator.title": "“{{name}}” silinsin mi?",
-	"deleteOrchestrator.body": "Konuşması kalıcı olarak silinir. Worker’ları ve yaptıkları işler, dalları, pull request’leri, issue’ları, fikirleri, artefaktları ve kullanım toplamları korunur.",
+	"deleteOrchestrator.body": "Konuşması kalıcı olarak silinir. Worker’ları ve yaptıkları işler, dalları, pull request’leri, issue’ları, fikirleri ve kullanım toplamları korunur.",
 	"deleteOrchestrator.working": "Şu anda çalışıyor ve durdurulacak.",
 	"deleteOrchestrator.workers_one": "{{count}} etkin worker çalışmaya devam eder ve Pano’da kalır.",
 	"deleteOrchestrator.workers_other": "{{count}} etkin worker çalışmaya devam eder ve Pano’da kalır.",

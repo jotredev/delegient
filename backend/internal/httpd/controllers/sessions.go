@@ -2508,13 +2508,13 @@ type sessionKeepingDeleteService interface {
 
 // orchestratorDeleteService stops and deletes an orchestrator in one step.
 type orchestratorDeleteService interface {
-	DeleteOrchestrator(ctx context.Context, id domain.SessionID) error
+	DeleteOrchestrator(ctx context.Context, id domain.SessionID, opts sessionsvc.DeleteOrchestratorOptions) error
 }
 
 // orchestratorQueue holds and then cancels a deleted orchestrator's queued
 // worker tasks. *workerqueue.Service implements it.
 type orchestratorQueue interface {
-	RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func() error) error
+	RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func(cancelQueued func() error) error) error
 }
 
 func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.Request) {
@@ -2524,7 +2524,11 @@ func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.R
 		return
 	}
 	id := sessionID(r)
-	remove := func() error { return svc.DeleteOrchestrator(r.Context(), id) }
+	opts := sessionsvc.DeleteOrchestratorOptions{KeepArtifacts: r.URL.Query().Get("keepArtifacts") == "true"}
+	remove := func(stopped func() error) error {
+		opts.Stopped = stopped
+		return svc.DeleteOrchestrator(r.Context(), id, opts)
+	}
 	var err error
 	if queue, ok := c.Queue.(orchestratorQueue); ok {
 		var sess domain.Session
@@ -2532,7 +2536,7 @@ func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.R
 			err = queue.RemoveOrchestrator(r.Context(), sess.ProjectID, id, remove)
 		}
 	} else {
-		err = remove()
+		err = remove(nil)
 	}
 	if err != nil {
 		envelope.WriteError(w, r, err)

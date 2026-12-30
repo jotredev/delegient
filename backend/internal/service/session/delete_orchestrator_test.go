@@ -3,12 +3,15 @@ package session
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
+	"github.com/aoagents/agent-orchestrator/backend/internal/sessionartifacts"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
 
@@ -19,7 +22,9 @@ type orchestratorCommander struct {
 	dirtyErr  error
 	killErr   error
 	deleteErr error
-	killed    []domain.SessionID
+	// dirtyAfterStop: the agent wrote while it was being stopped.
+	dirtyAfterStop bool
+	killed         []domain.SessionID
 }
 
 func (c *orchestratorCommander) CheckWorkspaceClean(context.Context, domain.SessionID) error {
@@ -31,6 +36,9 @@ func (c *orchestratorCommander) Kill(ctx context.Context, id domain.SessionID) (
 		return false, c.killErr
 	}
 	c.killed = append(c.killed, id)
+	if c.dirtyAfterStop {
+		c.dirtyErr = ports.ErrWorkspaceDirty
+	}
 	rec, _, err := c.store.GetSession(ctx, id)
 	if err != nil {
 		return false, err
@@ -90,7 +98,7 @@ func TestDeleteOrchestrator(t *testing.T) {
 			workerID := f.session(t, domain.SessionRecord{Kind: domain.KindWorker, OrchestratorSessionID: id,
 				Activity: domain.Activity{State: domain.ActivityActive, LastActivityAt: f.now}})
 
-			if err := f.svc.DeleteOrchestrator(ctx, id); err != nil {
+			if err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true}); err != nil {
 				t.Fatalf("DeleteOrchestrator: %v", err)
 			}
 			if killed := len(commander.killed) == 1; killed != tc.wantKill {
@@ -122,7 +130,7 @@ func TestDeleteOrchestratorWithUncommittedChangesTouchesNothing(t *testing.T) {
 	commander.dirtyErr = ports.ErrWorkspaceDirty
 	id := f.session(t, domain.SessionRecord{Kind: domain.KindOrchestrator, Activity: domain.Activity{State: domain.ActivityActive, LastActivityAt: f.now}})
 
-	err := f.svc.DeleteOrchestrator(ctx, id)
+	err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true})
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "ORCHESTRATOR_WORKSPACE_DIRTY" {
 		t.Fatalf("err = %v, want ORCHESTRATOR_WORKSPACE_DIRTY", err)
@@ -155,7 +163,7 @@ func TestDeleteOrchestratorCanBeRetriedAfterAnyStepFails(t *testing.T) {
 			id := f.session(t, domain.SessionRecord{Kind: domain.KindOrchestrator, Activity: domain.Activity{State: domain.ActivityActive, LastActivityAt: f.now}})
 			tc.fail(commander, boom)
 
-			if err := f.svc.DeleteOrchestrator(ctx, id); err == nil {
+			if err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true}); err == nil {
 				t.Fatal("DeleteOrchestrator succeeded")
 			}
 			rec, found, _ := f.store.GetSession(ctx, id)
@@ -164,11 +172,73 @@ func TestDeleteOrchestratorCanBeRetriedAfterAnyStepFails(t *testing.T) {
 			}
 
 			tc.fail(commander, nil)
-			if err := f.svc.DeleteOrchestrator(ctx, id); err != nil {
+			if err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true}); err != nil {
 				t.Fatalf("retry: %v", err)
 			}
 			if _, found, _ := f.store.GetSession(ctx, id); found {
 				t.Fatal("orchestrator survived the retry")
+			}
+		})
+	}
+}
+
+func TestDeleteOrchestratorRechecksTheFolderOnceStopped(t *testing.T) {
+	ctx := context.Background()
+	f, commander := newOrchestratorFixture(t)
+	commander.dirtyAfterStop = true
+	id := f.session(t, domain.SessionRecord{Kind: domain.KindOrchestrator, Activity: domain.Activity{State: domain.ActivityActive, LastActivityAt: f.now}})
+	stopped := 0
+
+	err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true, Stopped: func() error { stopped++; return nil }})
+	var apiErr *apierr.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "ORCHESTRATOR_WORKSPACE_DIRTY" {
+		t.Fatalf("err = %v, want ORCHESTRATOR_WORKSPACE_DIRTY", err)
+	}
+	rec, found, _ := f.store.GetSession(ctx, id)
+	if !found || !rec.IsTerminated || stopped != 1 {
+		t.Fatalf("found=%v terminated=%v stopped=%d; want it kept, stopped and reported", found, rec.IsTerminated, stopped)
+	}
+}
+
+func TestDeleteOrchestratorReportsTheStopBeforeDeleting(t *testing.T) {
+	for name, terminated := range map[string]bool{"live": false, "already archived": true} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f, _ := newOrchestratorFixture(t)
+			id := f.session(t, domain.SessionRecord{Kind: domain.KindOrchestrator, IsTerminated: terminated, Activity: domain.Activity{State: domain.ActivityExited, LastActivityAt: f.now}})
+			boom := errors.New("boom")
+
+			err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true, Stopped: func() error { return boom }})
+			if !errors.Is(err, boom) {
+				t.Fatalf("err = %v, want boom", err)
+			}
+			if _, found, _ := f.store.GetSession(ctx, id); !found {
+				t.Fatal("deleted although the stop could not be handled")
+			}
+		})
+	}
+}
+
+func TestDeleteOrchestratorArtifacts(t *testing.T) {
+	for name, keep := range map[string]bool{"kept": true, "deleted": false} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f, _ := newOrchestratorFixture(t)
+			id := f.session(t, domain.SessionRecord{Kind: domain.KindOrchestrator, IsTerminated: true, Activity: domain.Activity{State: domain.ActivityExited, LastActivityAt: f.now}})
+			file := filepath.Join(sessionartifacts.Dir(f.dataDir, id), "report.md")
+			if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: keep}); err != nil {
+				t.Fatalf("DeleteOrchestrator: %v", err)
+			}
+			_, err := os.Stat(file)
+			if kept := err == nil; kept != keep {
+				t.Fatalf("artifact kept = %v (%v), want %v", kept, err, keep)
 			}
 		})
 	}
@@ -179,7 +249,7 @@ func TestDeleteOrchestratorRefusesAWorker(t *testing.T) {
 	f, commander := newOrchestratorFixture(t)
 	id := f.session(t, domain.SessionRecord{Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityActive, LastActivityAt: f.now}})
 
-	err := f.svc.DeleteOrchestrator(ctx, id)
+	err := f.svc.DeleteOrchestrator(ctx, id, DeleteOrchestratorOptions{KeepArtifacts: true})
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "SESSION_NOT_ORCHESTRATOR" {
 		t.Fatalf("err = %v, want SESSION_NOT_ORCHESTRATOR", err)

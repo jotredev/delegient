@@ -40,7 +40,7 @@ func twoOrchestratorsQueued(t *testing.T) (*harness, domain.SessionID, domain.Se
 func TestRemoveOrchestratorCancelsOnlyItsQueuedTasks(t *testing.T) {
 	h, mine, other := twoOrchestratorsQueued(t)
 
-	err := h.svc.RemoveOrchestrator(context.Background(), "p", mine, func() error {
+	err := h.svc.RemoveOrchestrator(context.Background(), "p", mine, func(cancelQueued func() error) error {
 		// A place frees while the orchestrator is being deleted: its task must
 		// not start.
 		h.sessions.setStatus("p-a1", domain.StatusTerminated)
@@ -52,7 +52,7 @@ func TestRemoveOrchestratorCancelsOnlyItsQueuedTasks(t *testing.T) {
 				t.Fatalf("a task of the orchestrator being deleted started: %+v", cfg)
 			}
 		}
-		return nil
+		return cancelQueued()
 	})
 	if err != nil {
 		t.Fatalf("RemoveOrchestrator: %v", err)
@@ -70,15 +70,37 @@ func TestRemoveOrchestratorCancelsOnlyItsQueuedTasks(t *testing.T) {
 	}
 }
 
-func TestRemoveOrchestratorKeepsItsTasksWhenTheDeleteFails(t *testing.T) {
+func TestRemoveOrchestratorKeepsItsTasksWhenItIsNotStopped(t *testing.T) {
 	h, mine, other := twoOrchestratorsQueued(t)
 	boom := errors.New("boom")
 
-	if err := h.svc.RemoveOrchestrator(context.Background(), "p", mine, func() error { return boom }); !errors.Is(err, boom) {
+	if err := h.svc.RemoveOrchestrator(context.Background(), "p", mine, func(func() error) error { return boom }); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want boom", err)
 	}
 	got := queuedParents(t, h)
 	if len(got) != 2 || got[0] != mine || got[1] != other {
 		t.Fatalf("queue = %v, want both tasks", got)
+	}
+}
+
+// Once stopped, its tasks must not start even if the deletion then fails, and
+// deleting again finds nothing left to cancel.
+func TestRemoveOrchestratorCancelsItsTasksOnceStopped(t *testing.T) {
+	h, mine, other := twoOrchestratorsQueued(t)
+	boom := errors.New("boom")
+	stopThenFail := func(cancelQueued func() error) error {
+		if err := cancelQueued(); err != nil {
+			return err
+		}
+		return boom
+	}
+
+	for range 2 {
+		if err := h.svc.RemoveOrchestrator(context.Background(), "p", mine, stopThenFail); !errors.Is(err, boom) {
+			t.Fatalf("err = %v, want boom", err)
+		}
+		if got := queuedParents(t, h); len(got) != 1 || got[0] != other {
+			t.Fatalf("queue = %v, want only the other orchestrator's task", got)
+		}
 	}
 }

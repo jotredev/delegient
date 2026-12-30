@@ -3180,7 +3180,7 @@
 	"deleteSession.published_other": "公開済みリンク {{count}} 件が使えなくなります。",
 	"deleteOrchestrator.menu": "オーケストレーターを削除",
 	"deleteOrchestrator.title": "「{{name}}」を削除しますか？",
-	"deleteOrchestrator.body": "会話は完全に削除されます。ワーカーとその作業、ブランチ、プルリクエスト、Issue、アイデア、アーティファクト、使用量の合計は保持されます。",
+	"deleteOrchestrator.body": "会話は完全に削除されます。ワーカーとその作業、ブランチ、プルリクエスト、Issue、アイデア、使用量の合計は保持されます。",
 	"deleteOrchestrator.working": "作業中のため停止されます。",
 	"deleteOrchestrator.workers_one": "アクティブなワーカー{{count}}件は作業を続け、ボードに残ります。",
 	"deleteOrchestrator.workers_other": "アクティブなワーカー{{count}}件は作業を続け、ボードに残ります。",

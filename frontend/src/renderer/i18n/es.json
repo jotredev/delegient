@@ -3237,7 +3237,7 @@
 	"deleteSession.published_other": "{{count}} enlaces publicados dejarán de funcionar.",
 	"deleteOrchestrator.menu": "Eliminar orquestador",
 	"deleteOrchestrator.title": "¿Eliminar «{{name}}»?",
-	"deleteOrchestrator.body": "Su conversación se borra para siempre. Se conservan sus workers y lo que estén haciendo, y también sus ramas, pull requests, issues, ideas, artefactos y totales de uso.",
+	"deleteOrchestrator.body": "Su conversación se borra para siempre. Se conservan sus workers y lo que estén haciendo, y también sus ramas, pull requests, issues, ideas y totales de uso.",
 	"deleteOrchestrator.working": "Está trabajando y se detendrá.",
 	"deleteOrchestrator.workers_one": "{{count}} worker activo sigue trabajando y queda en el Tablero.",
 	"deleteOrchestrator.workers_many": "{{count}} workers activos siguen trabajando y quedan en el Tablero.",

@@ -3239,7 +3239,7 @@
 	"deleteSession.published_other": "{{count}} 个已发布的链接将失效。",
 	"deleteOrchestrator.menu": "删除编排器",
 	"deleteOrchestrator.title": "删除“{{name}}”？",
-	"deleteOrchestrator.body": "其对话将被永久删除。其工作者及正在进行的工作、分支、拉取请求、议题、想法、产物和用量统计都会保留。",
+	"deleteOrchestrator.body": "其对话将被永久删除。其工作者及正在进行的工作、分支、拉取请求、议题、想法和用量统计都会保留。",
 	"deleteOrchestrator.working": "它正在工作，将被停止。",
 	"deleteOrchestrator.workers_one": "{{count}} 个活动工作者会继续工作并保留在看板上。",
 	"deleteOrchestrator.workers_other": "{{count}} 个活动工作者会继续工作并保留在看板上。",

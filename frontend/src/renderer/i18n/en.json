@@ -3684,7 +3684,7 @@
 	"deleteSession.published_other": "{{count}} published links will stop working.",
 	"deleteOrchestrator.menu": "Delete orchestrator",
 	"deleteOrchestrator.title": "Delete “{{name}}”?",
-	"deleteOrchestrator.body": "Its conversation is deleted for good. Its workers and what they are doing are kept, as are its branches, pull requests, issues, ideas, artifacts and usage totals.",
+	"deleteOrchestrator.body": "Its conversation is deleted for good. Its workers and what they are doing are kept, as are its branches, pull requests, issues, ideas and usage totals.",
 	"deleteOrchestrator.working": "It is working and will be stopped.",
 	"deleteOrchestrator.workers_one": "{{count}} active worker keeps working and stays on the Board.",
 	"deleteOrchestrator.workers_other": "{{count}} active workers keep working and stay on the Board.",

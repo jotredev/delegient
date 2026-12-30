@@ -159,3 +159,31 @@ test("lists an archived orchestrator in Archived sessions, to restore or delete"
 		params: { path: { sessionId: "p1-1" }, query: { stop: true, cleanup: true, keepArtifacts: true } },
 	});
 });
+
+const withReport = () => session({ outputType: "artifact", artifactFiles: [{ path: "report.html", updatedAt: "2026-12-01T00:00:00Z" }] as never });
+
+test("keeps the artifacts unless its box is checked, like deleting a worker", async () => {
+	renderHost();
+	act(() => requestDeleteOrchestrator(withReport()));
+	const dialog = await screen.findByRole("dialog");
+	expect(screen.getByRole("checkbox")).not.toBeChecked();
+	expect(dialog).toHaveTextContent("stays on the Artifacts page");
+	await userEvent.click(screen.getByRole("checkbox"));
+	await userEvent.click(confirmButton());
+	await waitFor(() => expect(h.DELETE).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", {
+		params: { path: { sessionId: "p1-1" }, query: { stop: true, cleanup: true } },
+	}));
+});
+
+test("tells an archived orchestrator apart from an archived worker", async () => {
+	h.workspaces = project([
+		session({ isTerminated: true, status: "terminated" }),
+		session({ id: "p1-2", kind: "worker", title: "Fix bug", isTerminated: true, status: "terminated" }),
+	]);
+	renderHost();
+	act(() => useUiStore.getState().openArchive({ projectId: "p1" }));
+	const cards = await screen.findAllByTestId("session-archive-card");
+	const card = (title: string) => cards.find((candidate) => candidate.getAttribute("aria-label") === title)!;
+	expect(card("Planner")).toHaveTextContent("Orchestrator");
+	expect(card("Fix bug")).not.toHaveTextContent("Orchestrator");
+});

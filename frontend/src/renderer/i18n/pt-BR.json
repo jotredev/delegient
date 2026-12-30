@@ -3237,7 +3237,7 @@
 	"deleteSession.published_other": "{{count}} links publicados vão parar de funcionar.",
 	"deleteOrchestrator.menu": "Excluir orquestrador",
 	"deleteOrchestrator.title": "Excluir “{{name}}”?",
-	"deleteOrchestrator.body": "A conversa dele é excluída para sempre. Os workers e o que estão fazendo são mantidos, assim como branches, pull requests, issues, ideias, artefatos e totais de uso.",
+	"deleteOrchestrator.body": "A conversa dele é excluída para sempre. Os workers e o que estão fazendo são mantidos, assim como branches, pull requests, issues, ideias e totais de uso.",
 	"deleteOrchestrator.working": "Ele está trabalhando e será interrompido.",
 	"deleteOrchestrator.workers_one": "{{count}} worker ativo continua trabalhando e permanece no Quadro.",
 	"deleteOrchestrator.workers_many": "{{count}} workers ativos continuam trabalhando e permanecem no Quadro.",
