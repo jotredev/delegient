@@ -4190,6 +4190,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List what deleting an orchestrator with its workers would lose */
+        get: operations["checkOrchestratorDeletion"];
+        put?: never;
+        /** Stop and permanently delete an orchestrator, its workers and everything they occupy */
+        post: operations["deleteOrchestrator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/delivered-prompts": {
         parameters: {
             query?: never;
@@ -7506,6 +7524,11 @@ export interface components {
         ControllersConversationTurnArtifactsResponse: {
             files: components["schemas"]["ControllersConversationTurnArtifactResponse"][];
         };
+        ControllersDeleteOrchestratorRequest: {
+            /** @description Keys of the pending work the person accepted losing. */
+            acknowledged?: string[];
+            keepArtifacts?: boolean;
+        };
         ControllersForkSessionRequest: {
             clientRequestId: string;
             turnId?: string;
@@ -7610,6 +7633,23 @@ export interface components {
              * @description The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders Delegient Cloud's worker fills in.
              */
             transcriptGzip: string;
+        };
+        ControllersOrchestratorDeletionItem: {
+            /** @enum {string} */
+            cause: "working" | "waiting" | "unmerged" | "open_pr" | "dirty" | "queued" | "unchecked";
+            /** @description The branch or the pull request number. */
+            detail?: string;
+            /** @description Sent back in acknowledged once the person has seen the item. */
+            key: string;
+            name: string;
+            /** @description Absent for a queued task. */
+            sessionId?: string;
+        };
+        ControllersOrchestratorDeletionResponse: {
+            /** @description Claude Code histories that stay because they may not belong to these worktrees. */
+            keptHistories: string[];
+            pending: components["schemas"]["ControllersOrchestratorDeletionItem"][];
+            workers: number;
         };
         ControllersPairDeviceRequest: {
             /** @description Name shown in the host's device list. */
@@ -22989,8 +23029,6 @@ export interface operations {
                 cleanup?: boolean;
                 /** @description When true, the session's artifact files are kept, view only, and listed by GET /api/v1/kept-artifacts until they are deleted one by one. Otherwise they are deleted with the session. */
                 keepArtifacts?: boolean;
-                /** @description Orchestrators only. When true, it is stopped if running, its worktree is released and it is deleted, keeping its artifact files; its queued worker tasks are cancelled. A worktree with uncommitted changes is never forced: the orchestrator is left untouched. cleanup and keepArtifacts are ignored. */
-                stop?: boolean;
             };
             header?: never;
             path: {
@@ -26864,6 +26902,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromoteQueuedTurnResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    checkOrchestratorDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersOrchestratorDeletionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteOrchestrator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllersDeleteOrchestratorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteSessionResponse"];
                 };
             };
             /** @description Bad Request */

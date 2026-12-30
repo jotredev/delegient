@@ -40,6 +40,8 @@ type DeletionItem struct {
 type DeletionCheck struct {
 	Workers int
 	Pending []DeletionItem
+	// KeptHistories are Claude Code histories left because they may not be theirs.
+	KeptHistories []string
 }
 
 // QueuedTask is one of the orchestrator's tasks that has not started.
@@ -65,11 +67,16 @@ type DeleteOrchestratorOptions struct {
 // Both are optional so focused fakes keep implementing the stable commander
 // surface.
 type sessionWorkInspector interface {
-	InspectSessionWork(ctx context.Context, id domain.SessionID) (sessionmanager.SessionWork, error)
+	InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (sessionmanager.SessionWork, error)
 }
 
 type sessionReleaser interface {
 	ReleaseSessionForDelete(ctx context.Context, id domain.SessionID, force bool) error
+}
+
+// sessionHistorian reports the agent histories a deletion would leave behind.
+type sessionHistorian interface {
+	SessionHistories(ctx context.Context, id domain.SessionID) ([]string, error)
 }
 
 // CheckOrchestratorDeletion lists the work that deleting an orchestrator would
@@ -90,8 +97,28 @@ func (s *Service) CheckOrchestratorDeletion(ctx context.Context, id domain.Sessi
 	defaultBranch := strings.TrimPrefix(project.Config.WorktreeBaseBranch(), "origin/")
 
 	check := DeletionCheck{Workers: len(workers), Pending: []DeletionItem{}}
-	for _, rec := range append([]domain.SessionRecord{orchestrator}, workers...) {
-		check.Pending = append(check.Pending, s.pendingWork(ctx, rec, defaultBranch)...)
+	family := append([]domain.SessionRecord{orchestrator}, workers...)
+	// A worker's commits can reach the default branch inside another's pull
+	// request, so every one's merged pull requests count for all of them.
+	prs := make([][]domain.PullRequest, len(family))
+	unread := make([]bool, len(family))
+	var merged []string
+	for i, rec := range family {
+		list, err := s.store.ListPRsBySession(ctx, rec.ID)
+		prs[i], unread[i] = list, err != nil
+		for _, pr := range list {
+			if mergedIntoDefault(pr, defaultBranch) {
+				merged = append(merged, pr.HeadSHA)
+			}
+		}
+	}
+	for i, rec := range family {
+		if historian, ok := s.manager.(sessionHistorian); ok {
+			kept, err := historian.SessionHistories(ctx, rec.ID)
+			unread[i] = unread[i] || err != nil
+			check.KeptHistories = append(check.KeptHistories, kept...)
+		}
+		check.Pending = append(check.Pending, s.pendingWork(ctx, rec, prs[i], unread[i], merged)...)
 	}
 	for _, task := range queued {
 		check.Pending = append(check.Pending, DeletionItem{
@@ -101,7 +128,7 @@ func (s *Service) CheckOrchestratorDeletion(ctx context.Context, id domain.Sessi
 	return check, nil
 }
 
-func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, defaultBranch string) []DeletionItem {
+func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, prs []domain.PullRequest, unchecked bool, merged []string) []DeletionItem {
 	var items []DeletionItem
 	add := func(cause, detail, version string) {
 		name := rec.DisplayName
@@ -113,7 +140,6 @@ func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, def
 			Cause: cause, SessionID: rec.ID, Name: name, Detail: detail,
 		})
 	}
-	unchecked := false
 	if !rec.IsTerminated {
 		switch current, err := s.toSession(ctx, rec); {
 		case err != nil:
@@ -124,17 +150,13 @@ func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, def
 			add(PendingWaiting, "", "")
 		}
 	}
-	prs, err := s.store.ListPRsBySession(ctx, rec.ID)
-	if err != nil {
-		unchecked = true
-	}
 	for _, pr := range prs {
 		if !pr.Merged && !pr.Closed {
 			add(PendingOpenPR, fmt.Sprintf("#%d", pr.Number), pr.HeadSHA)
 		}
 	}
 	if inspector, ok := s.manager.(sessionWorkInspector); ok {
-		work, err := inspector.InspectSessionWork(ctx, rec.ID)
+		work, err := inspector.InspectSessionWork(ctx, rec.ID, merged)
 		if err != nil {
 			unchecked = true
 		}
@@ -142,9 +164,6 @@ func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, def
 			add(PendingDirty, "", "")
 		}
 		for _, branch := range work.Branches {
-			if mergedIntoDefault(prs, branch.HeadSHA, defaultBranch) {
-				continue
-			}
 			detail := branch.Branch
 			if branch.Repo != "" {
 				detail = branch.Repo + "/" + detail
@@ -158,16 +177,13 @@ func (s *Service) pendingWork(ctx context.Context, rec domain.SessionRecord, def
 	return items
 }
 
-// mergedIntoDefault reports a branch whose tip a pull request already took into
-// the default branch, which a squash merge leaves no other trace of.
-func mergedIntoDefault(prs []domain.PullRequest, head, defaultBranch string) bool {
-	return slices.ContainsFunc(prs, func(pr domain.PullRequest) bool {
-		intoDefault := pr.TargetBranch == defaultBranch
-		if defaultBranch == "" {
-			intoDefault = pr.TargetBranch == "main" || pr.TargetBranch == "master"
-		}
-		return pr.Merged && pr.HeadSHA == head && intoDefault
-	})
+// mergedIntoDefault reports a pull request the default branch already took.
+func mergedIntoDefault(pr domain.PullRequest, defaultBranch string) bool {
+	intoDefault := pr.TargetBranch == defaultBranch
+	if defaultBranch == "" {
+		intoDefault = pr.TargetBranch == "main" || pr.TargetBranch == "master"
+	}
+	return pr.Merged && pr.HeadSHA != "" && intoDefault
 }
 
 // uncovered reports pending work the person was not told about. Telling them a

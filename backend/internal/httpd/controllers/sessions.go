@@ -286,6 +286,8 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Post("/sessions/{sessionId}/pr/claim", c.claimPR)
 	r.Patch("/sessions/{sessionId}", c.rename)
 	r.Delete("/sessions/{sessionId}", c.deleteSession)
+	r.Get("/sessions/{sessionId}/deletion", c.checkDeletion)
+	r.Post("/sessions/{sessionId}/deletion", c.deleteOrchestrator)
 	r.Patch("/sessions/{sessionId}/task-type", c.changeTaskType)
 	r.Patch("/sessions/{sessionId}/merge-policy", c.setMergePolicy)
 	r.Patch("/sessions/{sessionId}/auto-inject-review", c.setAutoInjectReviewPolicy)
@@ -2506,53 +2508,10 @@ type sessionKeepingDeleteService interface {
 	DeleteKeepingArtifacts(ctx context.Context, id domain.SessionID, cleanup bool) error
 }
 
-// orchestratorDeleteService stops and deletes an orchestrator in one step.
-type orchestratorDeleteService interface {
-	DeleteOrchestrator(ctx context.Context, id domain.SessionID, opts sessionsvc.DeleteOrchestratorOptions) error
-}
-
-// orchestratorQueue holds and then cancels a deleted orchestrator's queued
-// worker tasks. *workerqueue.Service implements it.
-type orchestratorQueue interface {
-	RemoveOrchestrator(ctx context.Context, projectID domain.ProjectID, id domain.SessionID, remove func(cancelQueued func() error) error) error
-}
-
-func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.Request) {
-	svc, ok := c.Svc.(orchestratorDeleteService)
-	if !ok {
-		apispec.NotImplemented(w, r, http.MethodDelete, "/api/v1/sessions/{sessionId}")
-		return
-	}
-	id := sessionID(r)
-	opts := sessionsvc.DeleteOrchestratorOptions{KeepArtifacts: r.URL.Query().Get("keepArtifacts") == "true"}
-	remove := func(stopped func() error) error {
-		opts.Stopped = stopped
-		return svc.DeleteOrchestrator(r.Context(), id, opts)
-	}
-	var err error
-	if queue, ok := c.Queue.(orchestratorQueue); ok {
-		var sess domain.Session
-		if sess, err = c.Svc.Get(r.Context(), id); err == nil {
-			err = queue.RemoveOrchestrator(r.Context(), sess.ProjectID, id, remove)
-		}
-	} else {
-		err = remove(nil)
-	}
-	if err != nil {
-		envelope.WriteError(w, r, err)
-		return
-	}
-	envelope.WriteJSON(w, http.StatusOK, DeleteSessionResponse{OK: true, SessionID: id})
-}
-
 // deleteSession permanently removes a terminated session's record. The service
 // refuses a live session, and one whose worktree is not cleaned up yet unless
 // the caller asks it to clean it up first.
 func (c *SessionsController) deleteSession(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("stop") == "true" {
-		c.deleteOrchestrator(w, r)
-		return
-	}
 	svc, ok := c.Svc.(sessionDeleteService)
 	if !ok {
 		apispec.NotImplemented(w, r, http.MethodDelete, "/api/v1/sessions/{sessionId}")

@@ -2,6 +2,7 @@ package workerqueue
 
 import (
 	"context"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -21,6 +22,15 @@ func (s *Service) RemoveOrchestrator(ctx context.Context, projectID domain.Proje
 		// A cancelled request must not leave a stopped orchestrator's queue.
 		return s.cancelQueuedBy(context.WithoutCancel(ctx), projectID, id)
 	})
+}
+
+// QueuedBy lists the worker tasks an orchestrator has waiting.
+func (s *Service) QueuedBy(ctx context.Context, projectID domain.ProjectID, id domain.SessionID) ([]domain.QueuedSpawn, error) {
+	entries, err := s.d.Store.ListQueuedSpawns(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(entries, func(e domain.QueuedSpawn) bool { return e.Request.ParentSessionID != id }), nil
 }
 
 func (s *Service) cancelQueuedBy(ctx context.Context, projectID domain.ProjectID, id domain.SessionID) error {

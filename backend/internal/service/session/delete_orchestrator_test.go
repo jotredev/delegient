@@ -25,12 +25,19 @@ type orchestratorCommander struct {
 	delete   error
 	killed   []domain.SessionID
 	released map[domain.SessionID]bool // session id -> forced
+	merged   []string                  // pull request commits the last inspection was given
 	// onKill plays what an agent does while it is being stopped.
 	onKill func(domain.SessionID)
 }
 
-func (c *orchestratorCommander) InspectSessionWork(_ context.Context, id domain.SessionID) (sessionmanager.SessionWork, error) {
-	return c.work[id], c.workErr[id]
+func (c *orchestratorCommander) InspectSessionWork(_ context.Context, id domain.SessionID, merged []string) (sessionmanager.SessionWork, error) {
+	c.merged = merged
+	// Like the real reading, a commit a merged pull request holds is not ahead.
+	work := c.work[id]
+	work.Branches = slices.DeleteFunc(slices.Clone(work.Branches), func(b sessionmanager.RepoBranch) bool {
+		return slices.Contains(merged, b.HeadSHA)
+	})
+	return work, c.workErr[id]
 }
 
 func (c *orchestratorCommander) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
@@ -395,5 +402,20 @@ func TestDeleteOrchestratorRefusesAWorker(t *testing.T) {
 	}
 	if len(f.commander.killed) != 0 {
 		t.Fatalf("killed a worker: %v", f.commander.killed)
+	}
+}
+
+func TestCheckOrchestratorDeletionGivesTheInspectionEveryMergedHead(t *testing.T) {
+	f := newOrchestratorFixture(t)
+	o := f.orchestrator(t)
+	f.pr(t, f.worker(t, "w", o, domain.ActivityIdle), 1, true, "main", "squashed")
+	f.pr(t, f.worker(t, "x", o, domain.ActivityIdle), 2, true, "feat/issue", "not-in-main")
+
+	if _, err := f.svc.CheckOrchestratorDeletion(context.Background(), o, nil); err != nil {
+		t.Fatal(err)
+	}
+	// The last inspected session is not the one that owns the merged pull request.
+	if !slices.Equal(f.commander.merged, []string{"squashed"}) {
+		t.Fatalf("merged heads = %v, want the one taken into main", f.commander.merged)
 	}
 }

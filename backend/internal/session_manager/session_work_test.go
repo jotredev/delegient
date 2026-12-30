@@ -25,7 +25,7 @@ func (w inspectedWorkspace) ObserveWorkspace(context.Context, ports.WorkspaceInf
 	return w.observation, w.observeErr
 }
 
-func (w inspectedWorkspace) BranchWork(_ context.Context, info ports.WorkspaceInfo, _ string) (ports.BranchWork, error) {
+func (w inspectedWorkspace) BranchWork(_ context.Context, info ports.WorkspaceInfo, _ string, _ []string) (ports.BranchWork, error) {
 	got := w.branches[info.Branch]
 	got.Branch = info.Branch
 	return got, w.branchErr
@@ -66,7 +66,7 @@ func TestInspectSessionWork(t *testing.T) {
 			m := New(Deps{Workspace: workspace, Store: st, Lifecycle: &fakeLCM{store: st}})
 			st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Metadata: domain.SessionMetadata{WorkspacePath: tc.path, Branch: tc.branch, DiffBaseSHA: tc.base}}
 
-			got, err := m.InspectSessionWork(context.Background(), "mer-1")
+			got, err := m.InspectSessionWork(context.Background(), "mer-1", nil)
 			branches := []string{}
 			for _, b := range got.Branches {
 				branches = append(branches, b.Branch)

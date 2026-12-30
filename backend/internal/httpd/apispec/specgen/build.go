@@ -4855,6 +4855,34 @@ func sessionOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/deletion", id: "checkOrchestratorDeletion", tag: "sessions",
+			summary:    "List what deleting an orchestrator with its workers would lose",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.OrchestratorDeletionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/deletion", id: "deleteOrchestrator", tag: "sessions",
+			summary:    "Stop and permanently delete an orchestrator, its workers and everything they occupy",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.DeleteOrchestratorRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.DeleteSessionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				// Conflict: there is pending work not acknowledged, or the
+				// deletion stopped halfway and can be repeated.
+				{http.StatusConflict, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/rollback", id: "rollbackSession", tag: "sessions",
 			summary:    "Undo a partially-completed spawn (delete seed row, or kill if spawn output exists)",
 			pathParams: []any{controllers.SessionIDParam{}},

@@ -28,10 +28,11 @@ type RepoBranch struct {
 }
 
 // InspectSessionWork reads a session's uncommitted changes and unintegrated
-// branches without changing anything. An error means something could not be
+// branches without changing anything. merged are the last commits of pull
+// requests already in the default branch. An error means something could not be
 // checked; the work found up to then is still returned, so the caller never
 // reads it as "nothing pending".
-func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID) (SessionWork, error) {
+func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (SessionWork, error) {
 	var work SessionWork
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil || !ok || rec.Metadata.WorkspacePath == "" {
@@ -86,7 +87,7 @@ func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID) (
 		}
 		for _, branch := range branches {
 			info.Branch = branch
-			got, err := inspector.BranchWork(ctx, info, base)
+			got, err := inspector.BranchWork(ctx, info, base, merged)
 			if err != nil {
 				failures = append(failures, err)
 				continue
@@ -135,6 +136,10 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	}
 	if !rec.IsTerminated {
 		return fmt.Errorf("release %s: %w", id, ErrSessionNotTerminated)
+	}
+	// Before the worktree records that name its folders are gone.
+	if _, err := m.sessionHistories(ctx, rec, true); err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
 	}
 	if force && rec.Metadata.WorkspacePath != "" && !m.workspaceCleanupSettled(ctx, rec) {
 		if err := m.forceReleaseWorkspace(ctx, rec); err != nil {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
@@ -18,49 +19,69 @@ import (
 
 type orchestratorDeletingService struct {
 	*fakeSessionService
-	orchestratorsDeleted []domain.SessionID
-	keptArtifacts        []bool
+	queued []sessionsvc.QueuedTask
+	opts   []sessionsvc.DeleteOrchestratorOptions
 }
 
-func (s *orchestratorDeletingService) DeleteOrchestrator(_ context.Context, id domain.SessionID, opts sessionsvc.DeleteOrchestratorOptions) error {
-	s.keptArtifacts = append(s.keptArtifacts, opts.KeepArtifacts)
-	if err := opts.Stopped(); err != nil {
+func (s *orchestratorDeletingService) CheckOrchestratorDeletion(_ context.Context, _ domain.SessionID, queued []sessionsvc.QueuedTask) (sessionsvc.DeletionCheck, error) {
+	s.queued = queued
+	return sessionsvc.DeletionCheck{Workers: 2, Pending: []sessionsvc.DeletionItem{
+		{Key: "queued:4", Cause: sessionsvc.PendingQueued, Name: "Fix it"},
+	}}, nil
+}
+
+func (s *orchestratorDeletingService) DeleteOrchestrator(ctx context.Context, _ domain.SessionID, opts sessionsvc.DeleteOrchestratorOptions) error {
+	queued, err := opts.Queued(ctx)
+	if err != nil {
 		return err
 	}
-	s.orchestratorsDeleted = append(s.orchestratorsDeleted, id)
-	return nil
+	s.queued = queued
+	s.opts = append(s.opts, opts)
+	return opts.Stopped()
 }
 
 type recordingQueue struct {
 	controllers.WorkerQueue
-	removed []string
+	removed   []string
+	cancelled int
+}
+
+func (q *recordingQueue) QueuedBy(context.Context, domain.ProjectID, domain.SessionID) ([]domain.QueuedSpawn, error) {
+	return []domain.QueuedSpawn{{ID: 4, IssueNumber: 7, Request: domain.QueuedSpawnRequest{Prompt: "Fix it\nmore"}}}, nil
 }
 
 func (q *recordingQueue) RemoveOrchestrator(_ context.Context, projectID domain.ProjectID, id domain.SessionID, remove func(func() error) error) error {
 	q.removed = append(q.removed, string(projectID)+"/"+string(id))
-	return remove(func() error { return nil })
+	return remove(func() error { q.cancelled++; return nil })
 }
 
-// stop=true stops and deletes an orchestrator in one step, and nothing else.
 func TestSessionsAPI_DeleteOrchestrator(t *testing.T) {
 	svc := &orchestratorDeletingService{fakeSessionService: newFakeSessionService()}
 	queue := &recordingQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	srv := httptest.NewServer(httpd.NewRouterWithControl(config.Config{}, log, nil, httpd.APIDeps{Sessions: svc, SpawnQueue: queue}, httpd.ControlDeps{}))
 	t.Cleanup(srv.Close)
-	if body, status, _ := doRequest(t, srv, http.MethodDelete, "/api/v1/sessions/ao-1?stop=true", ""); status != http.StatusOK {
+
+	body, status, _ := doRequest(t, srv, http.MethodGet, "/api/v1/sessions/ao-1/deletion", "")
+	want := `{"workers":2,"pending":[{"key":"queued:4","cause":"queued","name":"Fix it"}],"keptHistories":[]}`
+	if status != http.StatusOK || strings.TrimSpace(string(body)) != want {
+		t.Fatalf("check = %d %s", status, body)
+	}
+	if !slices.Equal(svc.queued, []sessionsvc.QueuedTask{{ID: 4, Label: "#7"}}) {
+		t.Fatalf("queued = %v", svc.queued)
+	}
+	if len(queue.removed) != 0 {
+		t.Fatal("a check held the queue")
+	}
+
+	body, status, _ = doRequest(t, srv, http.MethodPost, "/api/v1/sessions/ao-1/deletion", `{"acknowledged":["queued:4"],"keepArtifacts":true}`)
+	if status != http.StatusOK {
 		t.Fatalf("delete = %d %s", status, body)
 	}
-	if body, status, _ := doRequest(t, srv, http.MethodDelete, "/api/v1/sessions/ao-1?stop=true&keepArtifacts=true", ""); status != http.StatusOK {
-		t.Fatalf("delete keeping = %d %s", status, body)
+	if len(svc.opts) != 1 || !svc.opts[0].KeepArtifacts || !slices.Equal(svc.opts[0].Acknowledged, []string{"queued:4"}) {
+		t.Fatalf("options = %+v", svc.opts)
 	}
-	if !slices.Equal(svc.keptArtifacts, []bool{false, true}) {
-		t.Fatalf("keptArtifacts = %v", svc.keptArtifacts)
-	}
-	if !slices.Equal(svc.orchestratorsDeleted, []domain.SessionID{"ao-1", "ao-1"}) || len(svc.deleted) != 0 || len(svc.keepingDeleted) != 0 {
-		t.Fatalf("orchestrators = %v, deleted = %v, keeping = %v", svc.orchestratorsDeleted, svc.deleted, svc.keepingDeleted)
-	}
-	if !slices.Equal(queue.removed, []string{"ao/ao-1", "ao/ao-1"}) {
-		t.Fatalf("queue removals = %v, want the orchestrator's", queue.removed)
+	if queue.cancelled != 1 || !slices.Equal(queue.removed, []string{"ao/ao-1"}) || len(svc.deleted) != 0 {
+		t.Fatalf("cancelled = %d, removals = %v, deleted = %v", queue.cancelled, queue.removed, svc.deleted)
 	}
 }

@@ -1548,7 +1548,28 @@ type RollbackSessionResponse struct {
 type DeleteSessionQuery struct {
 	Cleanup       bool `query:"cleanup,omitempty" description:"When true, a worktree that is still on disk is cleaned up first, the way session cleanup does it; a dirty or locked worktree is never forced and refuses the delete."`
 	KeepArtifacts bool `query:"keepArtifacts,omitempty" description:"When true, the session's artifact files are kept, view only, and listed by GET /api/v1/kept-artifacts until they are deleted one by one. Otherwise they are deleted with the session."`
-	Stop          bool `query:"stop,omitempty" description:"Orchestrators only. When true, it is stopped if running, its worktree is released and it is deleted, keeping its artifact files; its queued worker tasks are cancelled. A worktree with uncommitted changes is never forced: the orchestrator is left untouched. cleanup and keepArtifacts are ignored."`
+}
+
+// OrchestratorDeletionItem is one piece of work deleting an orchestrator would lose.
+type OrchestratorDeletionItem struct {
+	Key       string           `json:"key" description:"Sent back in acknowledged once the person has seen the item."`
+	Cause     string           `json:"cause" enum:"working,waiting,unmerged,open_pr,dirty,queued,unchecked"`
+	SessionID domain.SessionID `json:"sessionId,omitempty" description:"Absent for a queued task."`
+	Name      string           `json:"name"`
+	Detail    string           `json:"detail,omitempty" description:"The branch or the pull request number."`
+}
+
+// OrchestratorDeletionResponse is the body of GET /api/v1/sessions/{sessionId}/deletion.
+type OrchestratorDeletionResponse struct {
+	Workers       int                        `json:"workers"`
+	Pending       []OrchestratorDeletionItem `json:"pending"`
+	KeptHistories []string                   `json:"keptHistories" description:"Claude Code histories that stay because they may not belong to these worktrees."`
+}
+
+// DeleteOrchestratorRequest is the body of POST /api/v1/sessions/{sessionId}/deletion.
+type DeleteOrchestratorRequest struct {
+	Acknowledged  []string `json:"acknowledged,omitempty" description:"Keys of the pending work the person accepted losing."`
+	KeepArtifacts bool     `json:"keepArtifacts,omitempty"`
 }
 
 // ListKeptArtifactsResponse is the body of GET /api/v1/kept-artifacts.

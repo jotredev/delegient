@@ -514,13 +514,21 @@ type BranchWork struct {
 	Unintegrated int
 }
 
+// AgentHistoryRemover is an agent that keeps conversations of its own, outside
+// AO, per working directory. RemoveHistories removes those started in exactly
+// one of workDirs, under each of its config folders, and returns what it left
+// because it may not be theirs. With remove false it only reports that.
+type AgentHistoryRemover interface {
+	RemoveHistories(configDirs, workDirs []string, remove bool) (kept []string, err error)
+}
+
 // WorkspaceBranchInspector reads, without changing anything, whether a
 // session's branch is integrated. It works from the repository, so it also
 // answers for a session whose worktree was released. An empty defaultBranch
 // means the repository's own. A repository or default branch that cannot be
 // read is an error.
 type WorkspaceBranchInspector interface {
-	BranchWork(ctx context.Context, info WorkspaceInfo, defaultBranch string) (BranchWork, error)
+	BranchWork(ctx context.Context, info WorkspaceInfo, defaultBranch string, merged []string) (BranchWork, error)
 }
 
 // WorkspaceObservation is a bounded, provider-neutral snapshot of one

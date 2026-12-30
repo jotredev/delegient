@@ -13,8 +13,9 @@ var _ ports.WorkspaceBranchInspector = (*Workspace)(nil)
 
 // BranchWork implements ports.WorkspaceBranchInspector from local refs only, so
 // it answers offline. A default branch this clone is behind on can only make a
-// branch look unintegrated, never the reverse.
-func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, defaultBranch string) (ports.BranchWork, error) {
+// branch look unintegrated, never the reverse. merged holds the last commit of
+// each pull request already taken into it, which covers squash merges.
+func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, defaultBranch string, merged []string) (ports.BranchWork, error) {
 	branch := strings.TrimSpace(info.Branch)
 	out := ports.BranchWork{Branch: branch}
 	if branch == "" {
@@ -50,6 +51,12 @@ func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, de
 	}
 	if len(args) == 5 {
 		return out, fmt.Errorf("gitworktree: default branch of %q not found", repo)
+	}
+	for _, sha := range merged {
+		// rev-list rejects a commit this clone does not have: leave it out.
+		if _, err := w.run(ctx, w.binary, "-C", repo, "cat-file", "-e", sha+"^{commit}"); err == nil {
+			args = append(args, "^"+sha)
+		}
 	}
 	count, err := w.run(ctx, w.binary, args...)
 	if err != nil {
