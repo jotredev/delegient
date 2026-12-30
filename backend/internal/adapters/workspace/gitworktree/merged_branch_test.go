@@ -180,3 +180,21 @@ func TestCreateDoesNotClaimABranchMadeByAnotherProcess(t *testing.T) {
 		t.Fatalf("created = %v, lists = %d, err = %v", info.CreatedBranch, lists, err)
 	}
 }
+
+// The person may be between their own fetch and a merge of FETCH_HEAD.
+func TestFetchMergedHeadLeavesFetchHeadAlone(t *testing.T) {
+	ws, git, origin, head := mergedRepo(t)
+	runGit(t, git, origin, "update-ref", "refs/pull/1/head", head)
+	runGit(t, git, origin, "branch", "-D", "work")
+	clone := filepath.Join(t.TempDir(), "clone")
+	runGit(t, git, origin, "clone", "--no-local", "--single-branch", "--branch", "main", origin, clone)
+	runGit(t, git, clone, "fetch", "origin", "main")
+	before := gitOutput(t, git, clone, "rev-parse", "FETCH_HEAD")
+
+	if err := ws.FetchMergedHead(context.Background(), clone, 1, head); err != nil {
+		t.Fatal(err)
+	}
+	if after := gitOutput(t, git, clone, "rev-parse", "FETCH_HEAD"); after != before {
+		t.Errorf("FETCH_HEAD = %s, want %s", after, before)
+	}
+}

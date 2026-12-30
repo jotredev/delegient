@@ -8,8 +8,10 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
 var _ ports.MergedBranchWorkspace = (*Workspace)(nil)
@@ -22,7 +24,15 @@ func (w *Workspace) FetchMergedHead(ctx context.Context, repo string, number int
 		return err
 	}
 	// GitHub keeps refs/pull/N/head after the head branch is deleted.
-	if _, err := w.run(ctx, w.binary, "-C", repo, "fetch", "--no-tags", "origin", "refs/pull/"+strconv.Itoa(number)+"/head"); err != nil {
+	// The cleanup runs on the daemon's lifetime, so a remote that stops
+	// answering needs its own end, for git and for the transport it starts.
+	fetchCtx, cancel := context.WithTimeout(ctx, defaultBranchResolutionBudget)
+	defer cancel()
+	args := []string{"-C", repo, "fetch", "--no-tags", "--no-write-fetch-head", "origin", "refs/pull/" + strconv.Itoa(number) + "/head"}
+	cmd := gitCommand(fetchCtx, w.binary, args...)
+	aoprocess.ConfigureTreeCancellation(cmd)
+	cmd.WaitDelay = time.Second
+	if _, err := runPrepared(cmd, w.binary, args); err != nil {
 		return fmt.Errorf("gitworktree: fetch head of pull request %d: %w", number, err)
 	}
 	if ok, err := w.refExists(ctx, repo, commit); err != nil || !ok {

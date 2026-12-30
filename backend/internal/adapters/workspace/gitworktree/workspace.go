@@ -2569,12 +2569,21 @@ func movePathAside(path, suffix string) (string, error) {
 }
 
 func runCommand(ctx context.Context, binary string, args ...string) ([]byte, error) {
+	return runPrepared(gitCommand(ctx, binary, args...), binary, args)
+}
+
+// gitCommand builds one non-interactive command of this adapter.
+func gitCommand(ctx context.Context, binary string, args ...string) *exec.Cmd {
 	cmd := aoprocess.CommandContext(ctx, binary, args...)
 	cmd.Env = os.Environ()
 	if readsGitMessages(args) {
 		cmd.Env = untranslatedGitEnv(cmd.Env)
 	}
 	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=Never")
+	return cmd
+}
+
+func runPrepared(cmd *exec.Cmd, binary string, args []string) ([]byte, error) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return out, commandError{args: append([]string{binary}, args...), output: string(out), err: err}
