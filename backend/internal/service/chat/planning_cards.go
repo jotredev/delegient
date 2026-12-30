@@ -43,6 +43,15 @@ func (s *Service) CloseQuestion(ctx context.Context, id domain.SessionID, reques
 	return controller.closeQuestion(ctx, requestID, answer)
 }
 
+// SetControllerStartedObserver late-binds a callback told of each session whose
+// agent can take messages again: spawned, resumed, restored, woken or
+// reconnected. It must not block.
+func (s *Service) SetControllerStartedObserver(observer func(domain.SessionID)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.controllerStarted = observer
+}
+
 // QuestionLive reports whether an open question card's turn is still running.
 func (s *Service) QuestionLive(id domain.SessionID, requestID string) bool {
 	controller, err := s.Controller(id)
