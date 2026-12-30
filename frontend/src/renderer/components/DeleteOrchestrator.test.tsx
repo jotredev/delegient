@@ -95,6 +95,7 @@ test("with nothing pending, asks once with the name, the workers and the histori
 	const dialog = await openDialog();
 	expect(dialog).toHaveAccessibleName("Delete “Planner”?");
 	expect(dialog).toHaveTextContent("2 workers");
+	expect(dialog).toHaveTextContent("copies of the code and branches");
 	expect(dialog).toHaveTextContent("Claude Code histories");
 	expect(dialog).not.toHaveTextContent("Work will be lost");
 	expect(confirmButton()).toHaveTextContent("Delete");
@@ -232,4 +233,31 @@ test("tells an archived orchestrator apart from an archived worker", async () =>
 	const card = (title: string) => cards.find((candidate) => candidate.getAttribute("aria-label") === title)!;
 	expect(card("Planner")).toHaveTextContent("Orchestrator");
 	expect(card("Fix bug")).not.toHaveTextContent("Orchestrator");
+});
+
+test("says which branches were kept, where and why, until dismissed", async () => {
+	useUiStore.getState().clearGlobalToast();
+	h.POST.mockResolvedValue({ data: { ok: true, keptBranches: [
+		{ branch: "feat/form", remote: true, reason: "unreachable", detail: "no network" },
+		{ repo: "api", branch: "feat/form", reason: "in_use", detail: "p1-9" },
+	] } });
+	await openDialog();
+	await userEvent.click(confirmButton());
+	await waitFor(() => expect(useUiStore.getState().globalToast).not.toBeNull());
+	const toast = useUiStore.getState().globalToast!;
+	expect(toast.title).toBe("2 branches were not deleted");
+	expect(toast.body).toBe([
+		"feat/form (at the provider): the provider could not be reached (no network)",
+		"api/feat/form: session p1-9 is using it",
+	].join("\n"));
+	expect(toast).toMatchObject({ durationMs: 0, dismissible: true });
+});
+
+test("says nothing about branches when all of them were deleted", async () => {
+	useUiStore.getState().clearGlobalToast();
+	h.POST.mockResolvedValue({ data: { ok: true, keptBranches: [] } });
+	await openDialog();
+	await userEvent.click(confirmButton());
+	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+	expect(useUiStore.getState().globalToast).toBeNull();
 });

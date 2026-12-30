@@ -597,6 +597,8 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersRollbackSessionResponse":                  "RollbackSessionResponse",
 	"ControllersDeleteSessionResponse":                    "DeleteSessionResponse",
 	"ControllersDeleteOrchestratorRequest":                "DeleteOrchestratorRequest",
+	"ControllersDeleteOrchestratorResponse":               "DeleteOrchestratorResponse",
+	"ControllersOrchestratorKeptBranch":                   "OrchestratorKeptBranch",
 	"ControllersOrchestratorDeletionItem":                 "OrchestratorDeletionItem",
 	"ControllersOrchestratorDeletionResponse":             "OrchestratorDeletionResponse",
 	"ControllersSendSessionMessageRequest":                "SendSessionMessageRequest",
@@ -4875,7 +4877,7 @@ func sessionOperations() []operation {
 			pathParams: []any{controllers.SessionIDParam{}},
 			reqBody:    controllers.DeleteOrchestratorRequest{},
 			resps: []respUnit{
-				{http.StatusOK, controllers.DeleteSessionResponse{}},
+				{http.StatusOK, controllers.DeleteOrchestratorResponse{}},
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				// Conflict: there is pending work not acknowledged, or the

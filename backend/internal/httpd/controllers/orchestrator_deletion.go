@@ -98,6 +98,14 @@ func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.R
 	}
 	id := sessionID(r)
 	opts := sessionsvc.DeleteOrchestratorOptions{Acknowledged: in.Acknowledged, KeepArtifacts: in.KeepArtifacts}
+	keptBranches := []OrchestratorKeptBranch{}
+	opts.BranchesKept = func(kept []domain.KeptBranch) {
+		for _, k := range kept {
+			keptBranches = append(keptBranches, OrchestratorKeptBranch{
+				Repo: k.Repo, Branch: k.Branch, Remote: k.Remote, Reason: k.Reason, Detail: k.Detail,
+			})
+		}
+	}
 	var err error
 	if queue, ok := c.Queue.(orchestratorQueue); ok {
 		var sess domain.Session
@@ -115,5 +123,5 @@ func (c *SessionsController) deleteOrchestrator(w http.ResponseWriter, r *http.R
 		envelope.WriteError(w, r, err)
 		return
 	}
-	envelope.WriteJSON(w, http.StatusOK, DeleteSessionResponse{OK: true, SessionID: id})
+	envelope.WriteJSON(w, http.StatusOK, DeleteOrchestratorResponse{OK: true, SessionID: id, KeptBranches: keptBranches})
 }

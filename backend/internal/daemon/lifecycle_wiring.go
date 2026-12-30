@@ -33,6 +33,7 @@ import (
 	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
 	"github.com/aoagents/agent-orchestrator/backend/internal/review/projectrules"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
+	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
@@ -463,6 +464,18 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		ArtifactDeleter:      artifactVersions,
 		ShareLinks:           sessionartifacts.NewShareLinks(cfg.DataDir, cfg.CloudControlPlaneURL),
 	}
+	discard := &prsvc.BranchDiscard{
+		Store: store, Git: gitWS, Logger: log,
+		DefaultBranch: newPRGuard(store, nil).DefaultBranch,
+		SessionBranches: func(project domain.ProjectRecord, rec domain.SessionRecord) []string {
+			return sessionmanager.GeneratedBranches(project, rec, cfg.DataDir)
+		},
+	}
+	// A typed nil would read as a connected provider.
+	if scmProvider != nil {
+		discard.SCM = scmProvider
+	}
+	deps.Branches = discard
 	// Guard the typed nil some tests pass, so reads list files by path instead.
 	if artifactVersions != nil {
 		deps.ArtifactTracker = artifactVersions

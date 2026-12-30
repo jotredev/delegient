@@ -8402,6 +8402,11 @@ export interface components {
             acknowledged?: string[];
             keepArtifacts?: boolean;
         };
+        DeleteOrchestratorResponse: {
+            keptBranches: components["schemas"]["OrchestratorKeptBranch"][];
+            ok: boolean;
+            sessionId: string;
+        };
         DeleteSessionResponse: {
             ok: boolean;
             sessionId: string;
@@ -9309,6 +9314,17 @@ export interface components {
             keptHistories: string[];
             pending: components["schemas"]["OrchestratorDeletionItem"][];
             workers: number;
+        };
+        OrchestratorKeptBranch: {
+            branch?: string;
+            /** @description The session, folder or error behind the reason. */
+            detail?: string;
+            /** @enum {string} */
+            reason: "default" | "protected" | "in_use" | "other_pr" | "new_commits" | "checked_out" | "not_created" | "unreachable" | "no_provider" | "refused" | "failed";
+            /** @description Only the provider's copy stayed. */
+            remote?: boolean;
+            /** @description Repository of a workspace project. */
+            repo?: string;
         };
         OrchestratorResponse: {
             id: string;
@@ -27032,7 +27048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeleteSessionResponse"];
+                    "application/json": components["schemas"]["DeleteOrchestratorResponse"];
                 };
             };
             /** @description Bad Request */
