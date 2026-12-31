@@ -159,10 +159,9 @@ Commit `openapi.yaml` and `frontend/src/api/schema.ts` together with the Go chan
 
 - When creating or updating a PR, follow `.agents/skills/pr-description/SKILL.md` so the published description starts with verified category change counts and shows before-and-after evidence, with screenshots or recordings for UI changes.
 
-- Before creating or handing over a PR, run all CI validation jobs locally using the workflow commands, pinned runtimes, and CI environment (including complete suites, not only focused tests). Fix failures and rerun the affected full suites before sharing the PR. A local pass is not a guarantee: verify the remote checks too. If a job cannot run locally (for example, an unavailable native OS runner, Docker, or required credentials), explicitly report the exact gap and verify that job in CI; never label it locally passed. Do not execute publishing or production deployment as a validation step.
+- Before creating or handing over a PR, run the tests of the packages and files you touched (including the ones you add) plus typecheck or vet, using the workflow commands and pinned runtimes. Do not run the complete suites locally: the PR's CI runs them once. After pushing, verify the remote checks, and fix and push what fails. Where no CI covers a change, run the matching suite once locally or report the exact gap; never label an unrun check as passed. Do not execute publishing or production deployment as a validation step.
 
 - Branch from `main` unless explicitly continuing an existing PR.
 - Keep one issue per PR. If asked for separate work, create a separate branch and PR.
 - Use conventional commit messages (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
 - Explain intentional omissions in the PR body, especially when the TypeScript original had more behavior than the Go rewrite domain currently supports.
-- Run the narrowest relevant tests first, then the repo/CI commands that match the touched area.

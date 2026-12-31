@@ -15,18 +15,15 @@ func TestOrchestratorPrompt_IssueFlowSectionForGitHubProject(t *testing.T) {
 		"## Issue Flow",
 		"only when something will be executed",
 		"Questions, exploration and design open no issue",
-		"An issue the person provides is the parent",
+		"An issue the person provides",
 		"feat/<n>-<slug>",
 		"fix/<n>-<slug>",
 		"latest `main`",
 		"as a draft",
 		"Closes #<parent>",
 		"--issue <sub-issue> --base <issue-branch>",
-		"one sub-issue per worker",
 		"tests of its own part",
 		"end-to-end",
-		"Depends on #<n>",
-		"waits in the queue until the PR it depends on is merged",
 		"delegient pr merge-sub",
 		"merge commit",
 		"never merge into `main`",
@@ -36,9 +33,9 @@ func TestOrchestratorPrompt_IssueFlowSectionForGitHubProject(t *testing.T) {
 		"never rebase",
 		"sync sub-issue",
 		"Never add AI attribution",
-		"never merges the final PR",
+		"never merge the final PR",
 		"independent bug",
-		"sub-issue of the issue in progress",
+		"project's and the person's rules override",
 		"git/refs",
 	} {
 		if !strings.Contains(got, want) {
@@ -101,8 +98,8 @@ func TestBuildTaskPrompt_BaseBranchTellsWorkerToIncludeTestsAndNotMerge(t *testi
 func TestOrchestratorPrompt_SubIssueBodyHeadingsAndPlanRegistration(t *testing.T) {
 	got := orchestratorPromptFor(promptProject{ID: "mer", Name: "Mercury", Repo: "https://github.com/o/r", DefaultBranch: "main"})
 	for _, want := range []string{
-		"- One sub-issue per worker, created as a native GitHub sub-issue of the parent. Write its body with exactly these headings, in this order: `## Goal`, `## Context`, `## May touch` (one file or folder per bullet), `## Must not touch` (one per bullet, with the reason), `## Acceptance criteria` (one per bullet, each followed by ` — checked by: <how>`), `## Delivery` (one bullet per thing to hand over). Write the content in the person's language. In a sub-issue that needs another one, write `Depends on #<n>` under Context.\n" +
-			"- After creating the sub-issues and before spawning the first worker, register the plan with `delegient workflow plan put --file <plan.json>`: each sub-issue with its dependencies, agent, model and effort. Register it again whenever it changes (a new sub-issue, a changed dependency), so the person can follow the work in the Workflow view.\n" +
+		"- One sub-issue per part and worker, created as a native GitHub sub-issue of the parent. Write its body with exactly these headings, in this order: `## Goal`, `## Context`, `## May touch` (one file or folder per bullet), `## Must not touch` (one per bullet, with the reason), `## Acceptance criteria` (one per bullet, each followed by ` — checked by: <how>`), `## Delivery` (one bullet per thing to hand over). Write the content in the person's language.\n" +
+			"- Before spawning the first worker, register the plan with each sub-issue, its agent, model and effort, and register it again whenever it changes.\n" +
 			"- Launch each worker with `delegient spawn",
 	} {
 		if !strings.Contains(got, want) {
@@ -118,20 +115,15 @@ func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
 	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
 	for _, want := range []string{
 		"### One review, at the end",
-		"1. Independent workers work in parallel",
-		"2. Each piece is merged into the issue branch once its CI passed and it has no conflicts, with no reviewer",
-		"3. With every piece merged and the branch in sync",
+		"merged into the issue branch once its CI passed and it has no conflicts, with no reviewer",
+		"With every piece merged and the branch in sync",
 		"git fetch origin",
 		"delegient review trigger --pr <final-pr-url>",
-		"4. If it asks for changes",
 		"delegient session restore <worker-session-id>",
-		"Findings of different parts are fixed at the same time",
-		"5. Once every correction is merged",
 		"once per batch",
-		"6. When the reviewer approves, mark the final PR ready",
-		"\"finalPrUrl\"",
+		"`finalPrUrl`",
 	} {
-		if !strings.Contains(got, want) && !strings.Contains(got, strings.ReplaceAll(want, "\"", "`")) {
+		if !strings.Contains(got, want) {
 			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
 		}
 	}
@@ -139,6 +131,75 @@ func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
 		if strings.Contains(got, unwanted) {
 			t.Fatalf("orchestrator prompt still asks for a reviewer per part: %q", unwanted)
 		}
+	}
+}
+
+// One worker and one PR is the normal case and comes first; splitting is the
+// exception, with at most 3 independent parts.
+func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
+	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
+	normal := strings.Index(got, "### One worker, one PR (the normal case)")
+	split := strings.Index(got, "### Splitting into parts (the exception)")
+	if normal < 0 || split < normal {
+		t.Fatalf("the normal case must come before the split (%d, %d):\n%s", normal, split, got)
+	}
+	for _, want := range []string{
+		"no issue branch and no sub-issues",
+		"`delegient workflow plan put --file <plan.json>`",
+		"`subIssue.number` is the issue's number",
+		"--issue <n>`, without `--base`",
+		"`Closes #<n>`",
+		"one review, requested as soon as the PR is ready, without waiting for CI",
+		"delegient review trigger <worker-session-id>",
+	} {
+		if !strings.Contains(got[normal:split], want) {
+			t.Fatalf("normal case missing %q:\n%s", want, got[normal:split])
+		}
+	}
+	for _, want := range []string{"3 at most", "none depending on another", "end-to-end tests included"} {
+		if !strings.Contains(got[split:], want) {
+			t.Fatalf("split rules missing %q:\n%s", want, got[split:])
+		}
+	}
+	for _, unwanted := range []string{"Depends on #", "A dependent sub-issue", "separate test worker", "there is no separate command to create them. Never"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("orchestrator prompt still has %q", unwanted)
+		}
+	}
+}
+
+func TestOrchestratorPrompt_DoesNotStopToAskWhileWorkCanAdvance(t *testing.T) {
+	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r"})
+	for _, want := range []string{
+		"question tool",
+		"Never end a turn with a plain-text question",
+		"do not open it while anything can move forward or workers are running",
+		"as a statement",
+		"blocks everything",
+		"before starting",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("question rule missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestWorkerPrompt_RunsOnlyTheTestsOfWhatItTouched(t *testing.T) {
+	got := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: promptProject{ID: "mer", Repo: "https://github.com/o/r", WorkersRequestReview: true}})
+	for _, want := range []string{
+		"only the tests of the packages and files you touched",
+		"The pull request's CI runs the full suites once",
+		"no CI that runs them",
+		"Project rules and the person override",
+		"`Closes #<n>`",
+		"do not wait for CI",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("worker prompt missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "checks you can run locally pass") {
+		t.Fatalf("worker prompt still asks for every local check:\n%s", got)
 	}
 }
 
