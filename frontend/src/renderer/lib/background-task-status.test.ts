@@ -25,7 +25,7 @@ describe("Background task status", () => {
 		expect(board).toMatchObject({ labelKey: "displayStatus.backgroundTask", tone: "working", spinning: true, needsYou: false });
 		expect(workerPillView(node)).toMatchObject({ labelKey: board?.labelKey, tone: "working", spinning: true });
 		expect(en["displayStatus.backgroundTask"]).toBe("Background task");
-		expect(es["displayStatus.backgroundTask"]).toBe("Tarea en segundo plano");
+		expect(es["displayStatus.backgroundTask"]).toBe("En segundo plano");
 	});
 
 	it("keeps the requested changes as the next step while the worker is busy", () => {

@@ -38,6 +38,7 @@ import {
 	webContents,
 	type WebContents,
 	type OpenDialogOptions,
+	type MessageBoxSyncOptions,
 } from "electron";
 import {
 	setRendererSink,
@@ -168,6 +169,7 @@ import {
 	confirmUnsafeChatDraftLeave,
 	shouldPreventUnsafeChatDraftClose,
 } from "./main/chat-draft-unload";
+import { createLocalUpdateRestart, isLocalUpdateRestartLaunch } from "./main/local-update-restart";
 import {
 	type DaemonProbe,
 	type DaemonProber,
@@ -568,6 +570,22 @@ const desktopQuit = createDesktopQuitController({
 	hideDock: () => app.dock?.hide(),
 	quit: () => app.quit(),
 });
+const showChatDraftDialog = (options: MessageBoxSyncOptions): number =>
+	localUpdateRestart.askAboutDraft(() => dialog.showMessageBoxSync(options));
+
+// `npm run app` asks for this restart before it replaces the bundle.
+const localUpdateRestart = createLocalUpdateRestart({
+	stateDir: editorStateDir,
+	now: () => Date.now(),
+	quitKeepingAgents: () => {
+		exitFeedbackGate.bypass();
+		preserveAgentsOnQuit = true;
+		// The unsent-draft warning must not open behind other apps.
+		if (chatDraftRisks.length > 0) focusMainWindow();
+		desktopQuit.quitCompletely();
+	},
+	log: (error) => console.error("local update restart:", error),
+});
 // macOS app menu Quit. ⌘Q asks the shell to confirm; with no visible window
 // there is nowhere to show the dialog, so the shortcut quits directly.
 const quitConfirm = createQuitConfirmController({
@@ -810,6 +828,9 @@ protocol.registerSchemesAsPrivileged([
 // billing returns: a second launch that is about to exit must not change it.
 // See registerCloudProtocol. Must run before app.whenReady().
 if (!app.requestSingleInstanceLock()) {
+	app.exit(0);
+} else if (isLocalUpdateRestartLaunch(process.argv)) {
+	// `npm run app` asked a running app to restart, but none holds the lock.
 	app.exit(0);
 } else {
 	// Without Delegient Cloud nothing in the app needs the ao-app:// scheme
@@ -1436,7 +1457,7 @@ async function createWindowInternal(): Promise<void> {
 			chatDraftRisks.length > 0 &&
 			(chatDraftQuitConfirmed ||
 				chatDraftWindowCloseConfirmed ||
-				confirmUnsafeChatDraftLeave(chatDraftRisks, (options) => dialog.showMessageBoxSync(options), chatDraftDialog))
+				confirmUnsafeChatDraftLeave(chatDraftRisks, showChatDraftDialog, chatDraftDialog))
 		) {
 			// Electron uses preventDefault here to ignore beforeunload and continue
 			// leaving.
@@ -1446,17 +1467,25 @@ async function createWindowInternal(): Promise<void> {
 		// Doing nothing honors the renderer's request to stay, so a quit's close
 		// did not happen and AO keeps its Dock icon.
 		desktopQuit.windowCloseCanceled();
+		if (localUpdateRestart.cancel()) {
+			preserveAgentsOnQuit = false;
+			desktopQuit.cancelQuit();
+		}
 	});
 
 	mainWindow.on("close", (event) => {
 		const preventClose = shouldPreventUnsafeChatDraftClose(
 			chatDraftRisks,
 			chatDraftQuitConfirmed || chatDraftWindowCloseConfirmed,
-			(options) => dialog.showMessageBoxSync(options),
+			showChatDraftDialog,
 			chatDraftDialog,
 		);
 		if (preventClose) {
 			desktopQuit.windowCloseCanceled();
+			if (localUpdateRestart.cancel()) {
+				preserveAgentsOnQuit = false;
+				desktopQuit.cancelQuit();
+			}
 			event.preventDefault();
 			return;
 		}
@@ -4996,6 +5025,7 @@ app.on("open-url", (event, url) => {
 });
 
 app.on("second-instance", (_event, argv) => {
+	if (localUpdateRestart.handleSecondInstance(argv)) return;
 	const deepLink = argv.find((value) => value.startsWith("ao-app://"));
 	if (deepLink) {
 		void handleCloudDeepLinkAndFocus(deepLink);
@@ -5422,13 +5452,14 @@ app.on("before-quit", (event) => {
 		event.preventDefault();
 		if (confirmUnsafeChatDraftLeave(
 			chatDraftRisks,
-			(options) => dialog.showMessageBoxSync(options),
+			showChatDraftDialog,
 			chatDraftDialog,
 		)) {
 			chatDraftQuitConfirmed = true;
 			app.quit();
 		} else {
 			preserveAgentsOnQuit = false;
+			localUpdateRestart.cancel();
 			clearUpdateRestartRequest();
 			desktopQuit.cancelQuit();
 			exitFeedbackGate.reset();
@@ -5522,6 +5553,8 @@ process.on("exit", () => {
 		killDaemon(daemonProcess);
 	}
 });
+
+app.on("will-quit", () => localUpdateRestart.confirmQuit());
 
 app.on("window-all-closed", () => {
 	if (process.platform !== "darwin") {
