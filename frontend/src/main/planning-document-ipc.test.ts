@@ -86,9 +86,19 @@ describe("planning document ipc", () => {
 		expect(await readFile(second, "utf8")).toBe("más notas");
 	});
 
+	it("still reveals the edited current copy after an older version was handed over", async () => {
+		const current = path.join(folder(), "Dictado por voz.md");
+		await invoke(request("open"));
+		await writeFile(current, "mis notas", "utf8");
+		await invoke(request("open", { content: "versión anterior" }));
+		await invoke(request("open"));
+		expect(openPath.mock.lastCall?.[0]).toBe(current);
+		expect(await readFile(current, "utf8")).toBe("mis notas");
+	});
+
 	it("does not replace a copy it has no record of having written", async () => {
 		await invoke(request("open"));
-		await rm(path.join(folder(), ".last-export.json"), { force: true });
+		await rm(path.join(folder(), ".exports.json"), { force: true });
 		await writeFile(path.join(folder(), "Dictado por voz.md"), "mis notas", "utf8");
 		await invoke(request("open"));
 		expect(openPath.mock.lastCall?.[0]).toBe(path.join(folder(), "Dictado por voz (2).md"));

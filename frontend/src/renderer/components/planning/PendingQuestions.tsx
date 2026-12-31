@@ -32,7 +32,7 @@ function TextLine({ label, pending, onSubmit, autoFocus }: { label: string; pend
 /** One of a question's choices; a long one wraps. */
 export function AnswerOption({ option, disabled, onSelect }: { option: string; disabled: boolean; onSelect: (option: string) => void }) {
 	return (
-		<Button type="button" variant="outline" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal break-words py-1" disabled={disabled} onClick={() => onSelect(option)}>
+		<Button type="button" variant="outline" size="sm" wrap disabled={disabled} onClick={() => onSelect(option)}>
 			{option}
 		</Button>
 	);

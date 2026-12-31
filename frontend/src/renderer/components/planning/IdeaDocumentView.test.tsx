@@ -113,6 +113,26 @@ describe("IdeaDocumentView", () => {
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Delete question");
 	});
 
+	it("hands over the version being read, then the current one again", async () => {
+		const user = userEvent.setup();
+		renderView();
+		await user.click(await screen.findByRole("button", { name: /Version 4/ }));
+		await user.click((await screen.findAllByRole("menuitem"))[1]);
+		for (const action of ["Download", "Open in another app", "Copy Markdown"]) {
+			await user.click(screen.getByRole("button", { name: "Download or open" }));
+			await user.click(await screen.findByRole("menuitem", { name: new RegExp(action) }));
+		}
+		expect(planningDocument.mock.calls.map(([request]) => request)).toEqual(
+			["save", "open"].map((action) => ({ action, ideaId: "idea-1", title: "Dictado por voz", content: "# Viejo" })),
+		);
+		expect(writeText).toHaveBeenLastCalledWith("# Viejo");
+
+		await user.click(screen.getByRole("button", { name: "Back to current" }));
+		await user.click(screen.getByRole("button", { name: "Download or open" }));
+		await user.click(await screen.findByRole("menuitem", { name: /Copy Markdown/ }));
+		expect(writeText).toHaveBeenLastCalledWith(document_);
+	});
+
 	it("answers, removes and adds questions", async () => {
 		const user = userEvent.setup();
 		renderView();

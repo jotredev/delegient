@@ -45,8 +45,8 @@ function parseRequest(input: unknown): PlanningDocumentRequest {
 	return { action, ideaId, title, content };
 }
 
-/** The last copy written for an idea, and the document it was written from. */
-const LAST_EXPORT = ".last-export.json";
+/** Which copy each document of an idea was last written to, by the document's digest. */
+const EXPORTS = ".exports.json";
 
 const digest = (content: string) => createHash("sha256").update(content).digest("hex");
 
@@ -60,25 +60,25 @@ async function readIfThere(filePath: string): Promise<string | undefined> {
 }
 
 /**
- * The file to hand over: the copy already there while the document is the one it
- * was written from, otherwise a file holding the document. Never writes over one.
+ * The file to hand over: the copy already there for this same document, otherwise a file holding the document. Never writes over one.
  */
 async function exportCopy(folder: string, name: string, content: string): Promise<string> {
-	const marker = path.join(folder, LAST_EXPORT);
+	const marker = path.join(folder, EXPORTS);
 	const source = digest(content);
 	await mkdir(folder, { recursive: true });
 	const record = await readIfThere(marker);
-	if (record) {
-		const last = JSON.parse(record) as { file: string; source: string };
-		const filePath = path.join(folder, path.basename(last.file));
-		if (last.source === source && (await readIfThere(filePath)) !== undefined) return filePath;
+	const files = (record ? JSON.parse(record) : {}) as Record<string, string>;
+	const last = files[source];
+	if (last) {
+		const filePath = path.join(folder, path.basename(last));
+		if ((await readIfThere(filePath)) !== undefined) return filePath;
 	}
 	for (let copy = 1; ; copy += 1) {
 		const filePath = path.join(folder, `${name}${copy > 1 ? ` (${copy})` : ""}.md`);
 		const present = await readIfThere(filePath);
 		if (present !== undefined && present !== content) continue;
 		if (present === undefined) await writeFile(filePath, content, { encoding: "utf8", flag: "wx" });
-		await writeFile(marker, JSON.stringify({ file: path.basename(filePath), source }), "utf8");
+		await writeFile(marker, JSON.stringify({ ...files, [source]: path.basename(filePath) }), "utf8");
 		return filePath;
 	}
 }
