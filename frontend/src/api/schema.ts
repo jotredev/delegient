@@ -8545,8 +8545,12 @@ export interface components {
         CreatePlanningIssuesRequest: {
             ideaIds: string[];
             preview?: boolean;
+            versions?: {
+                [key: string]: number;
+            };
         };
         CreatePlanningIssuesResponse: {
+            changed?: boolean;
             provider: string;
             repo: string;
             results: components["schemas"]["PlanningIssueResult"][];
@@ -9783,6 +9787,7 @@ export interface components {
             ideaId: string;
             issue?: components["schemas"]["PlanningIssueRef"];
             title: string;
+            version: number;
         };
         PlanningLaunch: {
             /** Format: date-time */

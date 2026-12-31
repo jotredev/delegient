@@ -464,7 +464,7 @@ func TestList_HappyPath(t *testing.T) {
 			t.Errorf("per_page = %q, want 100 (default)", got)
 		}
 		_, _ = w.Write([]byte(`[
-			{"iid":1,"title":"first","description":"b1","state":"opened","web_url":"https://gitlab.com/o/r/-/issues/1","labels":["bug"]},
+			{"iid":1,"title":"first","created_at":"2026-01-02T03:04:05Z","description":"b1","state":"opened","web_url":"https://gitlab.com/o/r/-/issues/1","labels":["bug"]},
 			{"iid":2,"title":"second","description":"b2","state":"closed","web_url":"https://gitlab.com/o/r/-/issues/2","assignees":[{"username":"alice"}]}
 		]`))
 	})
@@ -478,6 +478,9 @@ func TestList_HappyPath(t *testing.T) {
 	}
 	if issues[0].ID.Native != "o/r#1" || issues[0].State != domain.IssueOpen || issues[0].Title != "first" {
 		t.Fatalf("issues[0] = %#v", issues[0])
+	}
+	if want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC); !issues[0].CreatedAt.Equal(want) {
+		t.Fatalf("CreatedAt = %v, want %v", issues[0].CreatedAt, want)
 	}
 	if issues[1].ID.Native != "o/r#2" || issues[1].State != domain.IssueDone || len(issues[1].Assignees) != 1 || issues[1].Assignees[0] != "alice" {
 		t.Fatalf("issues[1] = %#v", issues[1])

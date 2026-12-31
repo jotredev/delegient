@@ -189,13 +189,14 @@ var _ ports.Tracker = (*Tracker)(nil)
 
 // glIssue is the subset of fields we read off the GitLab issue payload.
 type glIssue struct {
-	IID         int      `json:"iid"`
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	State       string   `json:"state"`
-	WebURL      string   `json:"web_url"`
-	Labels      []string `json:"labels"`
-	Assignees   []glUser `json:"assignees"`
+	CreatedAt   time.Time `json:"created_at"`
+	IID         int       `json:"iid"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	State       string    `json:"state"`
+	WebURL      string    `json:"web_url"`
+	Labels      []string  `json:"labels"`
+	Assignees   []glUser  `json:"assignees"`
 }
 
 type glUser struct {
@@ -244,6 +245,7 @@ func issueFromGitLab(projectPath string, raw glIssue) domain.Issue {
 		},
 		Title:     raw.Title,
 		Body:      raw.Description,
+		CreatedAt: raw.CreatedAt,
 		State:     mapStateFromGitLab(raw.State),
 		URL:       raw.WebURL,
 		Labels:    raw.Labels,

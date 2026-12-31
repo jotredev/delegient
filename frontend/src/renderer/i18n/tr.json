@@ -7064,6 +7064,7 @@
 	"planning.launch.retry": "Yeniden dene",
 	"planning.launch.created": "#{{number}} oluşturuldu",
 	"planning.launch.already": "Zaten #{{number}} var",
+	"planning.launch.changed": "Bazı fikirler değiştiği için hiçbir şey yayımlanmadı. Listeyi kontrol edip yeniden onaylayın.",
 	"planning.launch.rejected": "Oluşturulmadı: {{reason}}",
 	"planning.launch.unconfirmed": "Doğrulanamadı. Yeniden denemede önce var olup olmadığı kontrol edilir."
 }

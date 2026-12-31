@@ -24,10 +24,17 @@ export function IdeaLaunchIssues({
 	const ask = (preview: boolean) => {
 		if (issues.isPending) return;
 		issues.mutate(
-			{ ideaIds: ideas.map((idea) => idea.id), preview },
 			{
-				onSuccess: (data) =>
-					setOutcome(!preview && data.results.every((result) => result.issue) ? undefined : { created: !preview, data }),
+				ideaIds: ideas.map((idea) => idea.id),
+				preview,
+				// Confirming covers only what the dialog shows.
+				versions: preview ? undefined : Object.fromEntries(outcome?.data.results.map((r) => [r.ideaId, r.version]) ?? []),
+			},
+			{
+				onSuccess: (data) => {
+					const created = !preview && !data.changed;
+					setOutcome(created && data.results.every((result) => result.issue) ? undefined : { created, data });
+				},
 			},
 		);
 	};
@@ -57,6 +64,11 @@ export function IdeaLaunchIssues({
 					issues.reset();
 				}}
 			>
+				{outcome?.data.changed ? (
+					<p role="alert" className="text-caption text-error">
+						{t("planning.launch.changed")}
+					</p>
+				) : null}
 				<ul className="flex max-h-60 flex-col gap-2 overflow-y-auto text-control">
 					{outcome?.data.results.map((result) => (
 						<li key={result.ideaId} className="break-words">

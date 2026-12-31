@@ -138,6 +138,7 @@ var _ ports.Tracker = (*Tracker)(nil)
 // the /repos/{o}/{r}/issues endpoint conflates the two. List uses it to
 // filter PRs out client-side so the SM never sees a PR number as an issue.
 type ghIssue struct {
+	CreatedAt   time.Time        `json:"created_at"`
 	Number      int              `json:"number"`
 	Title       string           `json:"title"`
 	Body        string           `json:"body"`
@@ -197,6 +198,7 @@ func issueFromGH(owner, repo string, raw ghIssue) domain.Issue {
 		},
 		Title:     raw.Title,
 		Body:      raw.Body,
+		CreatedAt: raw.CreatedAt,
 		State:     mapStateFromGitHub(raw.State, raw.StateReason, labels),
 		URL:       raw.HTMLURL,
 		Labels:    labels,

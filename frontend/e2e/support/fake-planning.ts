@@ -181,7 +181,7 @@ export async function installFakePlanning(page: Page): Promise<FakePlanning> {
 				if (!preview) {
 					item.issue = { provider: "github", repo: PLANNING_REPO, number: 41 + index, closedAt: null, url: "" };
 				}
-				return { ideaId, title: item.title, ...(item.issue ? { issue: item.issue } : {}) };
+				return { ideaId, title: item.title, version: item.version, ...(item.issue ? { issue: item.issue } : {}) };
 			});
 			return json(route, { provider: "github", repo: PLANNING_REPO, results });
 		}

@@ -99,7 +99,7 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 		await expect(card("Faster search").getByRole("button", { name: "Create issue" })).toHaveCount(0);
 		expect(written("/planning/issues").map((write) => write.body)).toEqual([
 			{ ideaIds: ["idea-search"], preview: true },
-			{ ideaIds: ["idea-search"], preview: false },
+			{ ideaIds: ["idea-search"], preview: false, versions: { "idea-search": 1 } },
 		]);
 	});
 
