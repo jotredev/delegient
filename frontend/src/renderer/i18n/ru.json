@@ -7507,7 +7507,7 @@
 	"planning.launch.retry": "Повторить",
 	"planning.launch.created": "Создан #{{number}}",
 	"planning.launch.already": "Уже есть #{{number}}",
-	"planning.launch.changed": "Некоторые идеи изменились, поэтому ничего не опубликовано. Проверьте список и подтвердите ещё раз.",
+	"planning.launch.changed": "Идеи или место публикации изменились, поэтому ничего не опубликовано. Проверьте список и подтвердите ещё раз.",
 	"planning.launch.rejected": "Не создан: {{reason}}",
 	"planning.launch.unconfirmed": "Создание не подтверждено. При повторе сначала проверим, есть ли он."
 }

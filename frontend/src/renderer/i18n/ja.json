@@ -7084,7 +7084,7 @@
 	"planning.launch.retry": "再試行",
 	"planning.launch.created": "#{{number}} を作成しました",
 	"planning.launch.already": "すでに #{{number}} があります",
-	"planning.launch.changed": "一部のアイデアが変更されたため、何も公開されていません。一覧を確認して、もう一度確定してください。",
+	"planning.launch.changed": "アイデアまたは公開先が変更されたため、何も公開されていません。一覧を確認して、もう一度確定してください。",
 	"planning.launch.rejected": "作成されませんでした: {{reason}}",
 	"planning.launch.unconfirmed": "確認できませんでした。再試行すると、まず存在するか確認します。"
 }

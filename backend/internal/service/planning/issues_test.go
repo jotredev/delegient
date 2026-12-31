@@ -18,7 +18,7 @@ func (w *launchWorld) issues(preview bool, ids ...string) planning.IssuesResult 
 	in := planning.IssuesInput{IdeaIDs: ids, Preview: preview}
 	if !preview {
 		// The person confirms what the preview shows.
-		in.Versions = versionsOf(w.issues(true, ids...))
+		in.Fingerprints = fingerprintsOf(w.issues(true, ids...))
 	}
 	out, err := w.l.CreateIssues(context.Background(), "p", in)
 	if err != nil {
@@ -27,10 +27,10 @@ func (w *launchWorld) issues(preview bool, ids ...string) planning.IssuesResult 
 	return out
 }
 
-func versionsOf(preview planning.IssuesResult) map[string]int {
-	out := map[string]int{}
+func fingerprintsOf(preview planning.IssuesResult) map[string]string {
+	out := map[string]string{}
 	for _, result := range preview.Results {
-		out[result.IdeaID] = result.Version
+		out[result.IdeaID] = result.Fingerprint
 	}
 	return out
 }
@@ -162,22 +162,57 @@ func TestCreateIssuesAsksAgainWhenAnIdeaChanged(t *testing.T) {
 	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
 	shown := w.issues(true, a, b)
 	title := "Alpha, rewritten"
-	if _, err := w.f.svc.UpdateIdea(context.Background(), a, planning.IdeaPatch{Title: &title, Version: shown.Results[0].Version}, planning.Actor{}); err != nil {
+	if _, err := w.f.svc.UpdateIdea(context.Background(), a, planning.IdeaPatch{Title: &title, Version: 1}, planning.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	confirm := func(versions map[string]int) planning.IssuesResult {
-		out, err := w.l.CreateIssues(context.Background(), "p", planning.IssuesInput{IdeaIDs: []string{a, b}, Versions: versions})
+	confirm := func(fingerprints map[string]string) planning.IssuesResult {
+		out, err := w.l.CreateIssues(context.Background(), "p", planning.IssuesInput{IdeaIDs: []string{a, b}, Fingerprints: fingerprints})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return out
 	}
 
-	stale := confirm(versionsOf(shown))
+	stale := confirm(fingerprintsOf(shown))
 	if !stale.Changed || len(w.created) != 0 || stale.Results[0].Title != title || stale.Results[0].Issue != nil {
 		t.Fatalf("stale confirmation = %+v, created = %d; want the new preview and nothing published", stale, len(w.created))
 	}
-	if again := confirm(versionsOf(stale)); again.Changed || len(w.created) != 2 || w.created[0].Title != title {
+	if again := confirm(fingerprintsOf(stale)); again.Changed || len(w.created) != 2 || w.created[0].Title != title {
 		t.Fatalf("confirmed again = %+v, created = %+v", again, w.created)
+	}
+}
+
+func TestCreateIssuesAsksAgainWhenWhatWouldBePublishedChanged(t *testing.T) {
+	ctx := context.Background()
+	for name, change := range map[string]func(t *testing.T, w *launchWorld, idea string){
+		"another repository": func(_ *testing.T, w *launchWorld, _ string) { w.repo.Native = "org/b" },
+		"another provider":   func(_ *testing.T, w *launchWorld, _ string) { w.repo.Provider = domain.TrackerProviderGitLab },
+		"another host":       func(_ *testing.T, w *launchWorld, _ string) { w.repo.Host = "git.example.com" },
+		"a new question": func(t *testing.T, w *launchWorld, idea string) {
+			if _, err := w.f.svc.AddQuestion(ctx, idea, "Which color?", nil, planning.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a := w.newIdea("Alpha", "a")
+			shown := w.issues(true, a)
+			change(t, w, a)
+			confirm := func(fingerprints map[string]string) planning.IssuesResult {
+				out, err := w.l.CreateIssues(ctx, "p", planning.IssuesInput{IdeaIDs: []string{a}, Fingerprints: fingerprints})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			stale := confirm(fingerprintsOf(shown))
+			if !stale.Changed || len(w.created) != 0 || stale.Repo != w.repo.Native {
+				t.Fatalf("stale confirmation = %+v, created = %d; want the new preview and nothing published", stale, len(w.created))
+			}
+			if again := confirm(fingerprintsOf(stale)); again.Changed || len(w.created) != 1 {
+				t.Fatalf("confirmed again = %+v, created = %d", again, len(w.created))
+			}
+		})
 	}
 }

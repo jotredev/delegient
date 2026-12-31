@@ -297,9 +297,14 @@ func (l *Launcher) tiePlanIssue(ctx context.Context, project domain.ProjectID, g
 		if idea.Issue != nil {
 			continue
 		}
+		// The issue may live outside the tracker the project is configured with,
+		// so its own address decides.
 		if repo.Native == "" {
-			if repo, err = l.sessions.ProjectTrackerRepo(ctx, project); err != nil {
-				return err
+			var ok bool
+			if repo, ok = issueRepo(plan.Issue.URL); !ok {
+				if repo, err = l.sessions.ProjectTrackerRepo(ctx, project); err != nil {
+					return err
+				}
 			}
 		}
 		if err := l.store.SetPlanningIdeaIssue(ctx, idea.ID, domain.PlanningIssue{
@@ -309,6 +314,26 @@ func (l *Launcher) tiePlanIssue(ctx context.Context, project domain.ProjectID, g
 		}
 	}
 	return nil
+}
+
+// issueRepo reads the repository an issue belongs to from its address.
+func issueRepo(address string) (domain.TrackerRepo, bool) {
+	u, err := url.Parse(address)
+	if err != nil {
+		return domain.TrackerRepo{}, false
+	}
+	path := strings.Trim(u.Path, "/")
+	// GitLab nests projects in any number of subgroups.
+	for _, marker := range []string{"/-/issues/", "/-/work_items/"} {
+		if repo, _, ok := strings.Cut(path, marker); ok {
+			return domain.TrackerRepo{Provider: domain.TrackerProviderGitLab, Native: repo}, true
+		}
+	}
+	parts := strings.Split(path, "/")
+	if u.Host == "github.com" && len(parts) == 4 && parts[2] == "issues" {
+		return domain.TrackerRepo{Provider: domain.TrackerProviderGitHub, Native: parts[0] + "/" + parts[1]}, true
+	}
+	return domain.TrackerRepo{}, false
 }
 
 // refresh reads from the provider the pull requests no live session watches.

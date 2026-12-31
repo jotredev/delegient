@@ -2,10 +2,11 @@ package planning
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,8 +27,8 @@ type IssueTracker interface {
 type IssuesInput struct {
 	IdeaIDs []string
 	Preview bool
-	// Versions are the idea versions the person saw in the preview they confirm.
-	Versions map[string]int
+	// Fingerprints are those of the preview the person confirms, by idea id.
+	Fingerprints map[string]string
 }
 
 // Issue creation failures, by what the person can expect of them.
@@ -40,12 +41,14 @@ const (
 
 // IssueResult is what happened, or would happen, to one idea.
 type IssueResult struct {
-	IdeaID    string        `json:"ideaId"`
-	Title     string        `json:"title"`
-	Version   int           `json:"version"`
-	Issue     *IssueRefView `json:"issue,omitempty"`
-	Error     string        `json:"error,omitempty"`
-	ErrorCode string        `json:"errorCode,omitempty"`
+	IdeaID string `json:"ideaId"`
+	Title  string `json:"title"`
+	// Fingerprint stands for where and what would be published. Confirming sends
+	// it back; absent for an idea that has its issue.
+	Fingerprint string        `json:"fingerprint,omitempty"`
+	Issue       *IssueRefView `json:"issue,omitempty"`
+	Error       string        `json:"error,omitempty"`
+	ErrorCode   string        `json:"errorCode,omitempty"`
 }
 
 // IssuesResult is the repository the issues go to and each idea's outcome.
@@ -53,7 +56,8 @@ type IssuesResult struct {
 	Provider string        `json:"provider"`
 	Repo     string        `json:"repo"`
 	Results  []IssueResult `json:"results" nullable:"false"`
-	// Changed says an idea is no longer as confirmed: nothing was published.
+	// Changed says the destination or a document is no longer as confirmed:
+	// nothing was published.
 	Changed bool `json:"changed,omitempty"`
 }
 
@@ -87,20 +91,29 @@ func (l *Launcher) CreateIssues(ctx context.Context, project domain.ProjectID, i
 		return IssuesResult{}, apierr.Invalid("PLANNING_NO_TRACKER", "This project has no issue tracker", nil)
 	}
 	out := IssuesResult{Provider: string(repo.Provider), Repo: repo.Native, Results: []IssueResult{}}
-	// The confirmation covers what was shown: if any idea to publish changed
-	// since, nothing is published and this answers with the new preview.
-	if !in.Preview {
-		out.Changed = slices.ContainsFunc(ideas, func(idea domain.PlanningIdea) bool {
-			return idea.Issue == nil && in.Versions[idea.ID] != idea.Version
-		})
+	// The confirmation covers what was shown: everything is composed first, and
+	// if any of it differs nothing is published and this answers with the new
+	// preview. What is published is what was compared.
+	bodies, fingerprints := map[string]string{}, map[string]string{}
+	for _, idea := range ideas {
+		if idea.Issue != nil {
+			continue
+		}
+		document, err := l.ideaDocument(ctx, idea)
+		if err != nil {
+			return IssuesResult{}, err
+		}
+		bodies[idea.ID] = document + "\n\n" + issueMarker(idea.ID) + "\n"
+		fingerprints[idea.ID] = issueFingerprint(repo, idea.Title, bodies[idea.ID])
+		out.Changed = out.Changed || (!in.Preview && in.Fingerprints[idea.ID] != fingerprints[idea.ID])
 	}
 	for _, idea := range ideas {
-		result := IssueResult{IdeaID: idea.ID, Title: idea.Title, Version: idea.Version}
+		result := IssueResult{IdeaID: idea.ID, Title: idea.Title, Fingerprint: fingerprints[idea.ID]}
 		switch {
 		case idea.Issue != nil:
 			result.Issue = issueRefView(*idea.Issue)
 		case !in.Preview && !out.Changed:
-			issue, err := l.publish(ctx, repo, idea)
+			issue, err := l.publish(ctx, repo, idea, bodies[idea.ID])
 			if err != nil {
 				result.Error, result.ErrorCode = err.Error(), IssueUnconfirmed
 				if errors.Is(err, ports.ErrIssueNotCreated) {
@@ -115,9 +128,16 @@ func (l *Launcher) CreateIssues(ctx context.Context, project domain.ProjectID, i
 	return out, nil
 }
 
+// issueFingerprint stands for one publication: its destination and its text.
+func issueFingerprint(repo domain.TrackerRepo, title, body string) string {
+	// Quoting keeps the parts apart whatever they contain.
+	sum := sha256.Sum256(fmt.Appendf(nil, "%q", []string{string(repo.Provider), repo.Host, repo.Native, title, body}))
+	return hex.EncodeToString(sum[:])
+}
+
 // publish creates one idea's issue, or finds the one an unconfirmed request
 // left, and ties it to the idea.
-func (l *Launcher) publish(ctx context.Context, repo domain.TrackerRepo, idea domain.PlanningIdea) (domain.PlanningIssue, error) {
+func (l *Launcher) publish(ctx context.Context, repo domain.TrackerRepo, idea domain.PlanningIdea, body string) (domain.PlanningIssue, error) {
 	// The request is sent and recorded even if the caller stops waiting.
 	ctx = context.WithoutCancel(ctx)
 	if idea.IssueRequestedAt != nil {
@@ -132,15 +152,11 @@ func (l *Launcher) publish(ctx context.Context, repo domain.TrackerRepo, idea do
 			return domain.PlanningIssue{}, err
 		}
 	}
-	document, err := l.ideaDocument(ctx, idea)
-	if err != nil {
-		return domain.PlanningIssue{}, fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
-	}
 	claimed, err := l.store.ClaimPlanningIdeaIssueRequest(ctx, idea.ID, l.now())
 	if err != nil || !claimed {
 		return domain.PlanningIssue{}, errors.Join(ports.ErrIssueNotCreated, err)
 	}
-	created, err := l.tracker.CreateIssue(ctx, repo, idea.Title, document+"\n\n"+issueMarker(idea.ID)+"\n")
+	created, err := l.tracker.CreateIssue(ctx, repo, idea.Title, body)
 	if err != nil {
 		if errors.Is(err, ports.ErrIssueNotCreated) {
 			if releaseErr := l.store.ReleasePlanningIdeaIssueRequest(ctx, idea.ID); releaseErr != nil {

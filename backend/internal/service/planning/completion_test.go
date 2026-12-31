@@ -179,6 +179,33 @@ func TestPlanRegistrationTiesItsIssueToEveryLaunchedIdea(t *testing.T) {
 	}
 }
 
+func TestThePlanIssueKeepsTheRepositoryItLivesIn(t *testing.T) {
+	for address, want := range map[string]domain.PlanningIssue{
+		"https://github.com/org/app/issues/7":                 {Provider: "github", Repo: "org/app"},
+		"https://gitlab.com/org/sub/app/-/issues/7":           {Provider: "gitlab", Repo: "org/sub/app"},
+		"https://git.example.com/org/sub/deep/app/-/issues/7": {Provider: "gitlab", Repo: "org/sub/deep/app"},
+		"https://gitlab.com/org/sub/app/-/work_items/7":       {Provider: "gitlab", Repo: "org/sub/app"},
+		// Without an address the project's tracker is all there is.
+		"": {Provider: "github", Repo: "org/backlog"},
+	} {
+		t.Run(address, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			w.repo.Native = "org/backlog"
+			a := w.newIdea("Alpha", "a")
+			orch, err := w.launch("r1", a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.plans[orch] = workflowsvc.PlanView{ID: "plan-1", Status: "running", Issue: workflowsvc.IssueView{Number: 7, URL: address}}
+			w.sweep()
+			got := w.view(a).Issue
+			if got == nil || got.Provider != want.Provider || got.Repo != want.Repo || got.Number != 7 || got.URL != address {
+				t.Fatalf("issue = %+v, want %s in %s", got, want.Provider, want.Repo)
+			}
+		})
+	}
+}
+
 func TestOpeningPlanningChecksIssuesEveryFewMinutes(t *testing.T) {
 	w := newLaunchWorld(t)
 	a := w.newIdea("Alpha", "a")

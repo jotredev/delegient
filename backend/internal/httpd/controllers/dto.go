@@ -5663,9 +5663,9 @@ type CreatePlanningIssuesRequest struct {
 	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
 	// Preview reports the repository and titles and creates nothing.
 	Preview bool `json:"preview,omitempty"`
-	// Versions are the idea versions shown in the confirmed preview, by idea id.
-	// If one no longer matches, nothing is published.
-	Versions map[string]int `json:"versions,omitempty"`
+	// Fingerprints are those of the confirmed preview, by idea id. If one no
+	// longer matches, nothing is published.
+	Fingerprints map[string]string `json:"fingerprints,omitempty"`
 }
 
 // CreatePlanningIssuesResponse reports each idea's issue.

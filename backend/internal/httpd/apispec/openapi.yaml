@@ -25120,16 +25120,16 @@ components:
       type: object
     CreatePlanningIssuesRequest:
       properties:
+        fingerprints:
+          additionalProperties:
+            type: string
+          type: object
         ideaIds:
           items:
             type: string
           type: array
         preview:
           type: boolean
-        versions:
-          additionalProperties:
-            type: integer
-          type: object
       required:
       - ideaIds
       type: object
@@ -28479,18 +28479,17 @@ components:
           type: string
         errorCode:
           type: string
+        fingerprint:
+          type: string
         ideaId:
           type: string
         issue:
           $ref: '#/components/schemas/PlanningIssueRef'
         title:
           type: string
-        version:
-          type: integer
       required:
       - ideaId
       - title
-      - version
       type: object
     PlanningLaunch:
       properties:
