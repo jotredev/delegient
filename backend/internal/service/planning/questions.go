@@ -215,6 +215,22 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 	return s.Idea(ctx, ideaID)
 }
 
+// releaseQuestions closes the cards of deleted ideas' unanswered questions and
+// wakes whoever waits on them: nobody can answer them any more.
+func (s *Service) releaseQuestions(ctx context.Context, ideas []domain.PlanningIdea, questions []domain.PlanningQuestion) {
+	chats := map[string]domain.SessionID{}
+	for _, idea := range ideas {
+		chats[idea.ID] = idea.ChatSessionID
+	}
+	for _, q := range questions {
+		if q.AnsweredAt != nil {
+			continue
+		}
+		s.closeCard(context.WithoutCancel(ctx), chats[q.IdeaID], questionRequestID(q.IdeaID, q.ID), "")
+		s.wake(q.ID)
+	}
+}
+
 // sendToChat sends the person's words to a planning chat. With start it starts
 // the agent first when the chat stayed open without one, as after a daemon
 // restart. The message ID keeps one copy of a repeated send.

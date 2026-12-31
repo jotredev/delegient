@@ -89,15 +89,45 @@ func (l *Launcher) sweepProject(ctx context.Context, project domain.ProjectID) e
 	}
 	var errs []error
 	for orchestrator, group := range open {
-		if err := l.follow(ctx, project, orchestrator, group, sessions); err != nil {
+		if err := l.follow(ctx, project, orchestrator, group, sessions, true); err != nil {
 			errs = append(errs, fmt.Errorf("orchestrator %s: %w", orchestrator, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
+// KeepLaunchWork records what a launch's orchestrator has produced, without
+// asking the provider. Deleting an orchestrator calls it while the records it
+// reads still exist, so that a launch no sweep reached yet keeps them.
+func (l *Launcher) KeepLaunchWork(ctx context.Context, orchestrator domain.SessionID) error {
+	l.sweepMu.Lock()
+	defer l.sweepMu.Unlock()
+	rec, found, err := l.store.GetSession(ctx, orchestrator)
+	if err != nil || !found {
+		return err
+	}
+	launches, err := l.store.ListPlanningProjectLaunches(ctx, rec.ProjectID)
+	if err != nil {
+		return err
+	}
+	var group []domain.PlanningLaunch
+	for _, launch := range launches {
+		if launch.OrchestratorSessionID == orchestrator && launch.IntegratedAt == nil {
+			group = append(group, launch)
+		}
+	}
+	if len(group) == 0 {
+		return nil
+	}
+	sessions, err := l.store.ListSessions(ctx, rec.ProjectID)
+	if err != nil {
+		return err
+	}
+	return l.follow(ctx, rec.ProjectID, orchestrator, group, sessions, false)
+}
+
 // follow updates what one orchestrator produced and settles its launches.
-func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchestrator domain.SessionID, group []domain.PlanningLaunch, sessions []domain.SessionRecord) error {
+func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchestrator domain.SessionID, group []domain.PlanningLaunch, sessions []domain.SessionRecord, askProvider bool) error {
 	stored, work, err := l.loadWork(ctx, group)
 	if err != nil {
 		return err
@@ -150,7 +180,9 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 		}
 	}
 
-	l.refresh(ctx, project, orchestrator, &work)
+	if askProvider {
+		l.refresh(ctx, project, orchestrator, &work)
+	}
 
 	var integrated bool
 	if work.planID != "" {

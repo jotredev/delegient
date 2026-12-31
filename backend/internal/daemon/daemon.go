@@ -1443,6 +1443,7 @@ func Run(buildVersion string) (retErr error) {
 		}()
 	})
 	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
+	sessionSvc.SetLaunchKeeper(planningLauncher)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher)
 	defer func() { stop(); <-planningSweepDone }()
 	stopWorkerQueue := workerQueue.Start(ctx, cdcPipe.Broadcaster)
