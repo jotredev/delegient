@@ -30,7 +30,8 @@ import (
 const (
 	rootName = "issue-copies"
 	// refPrefix holds, per installation and orchestrator, the tips last read
-	// (branch-*, pull-*), the one the checkout was put on (head) and the mark of
+	// (branch-*, pull-*), what to compare with (base), whether it is
+	// still shown (inactive), the one the checkout was put on (head) and the mark of
 	// one being created. None is a branch.
 	refPrefix = "refs/delegient/issue-copy/"
 
@@ -102,7 +103,7 @@ func (c *Copies) Dir(ctx context.Context, rec domain.SessionRecord) (string, boo
 		return "", false
 	}
 	e := c.entry(rec.ID)
-	ready := isDir(path) && c.complete(ctx, rec, path)
+	ready := c.shown(ctx, rec, path)
 	c.mu.Lock()
 	age := c.now().Sub(e.syncedAt)
 	c.mu.Unlock()
@@ -117,10 +118,15 @@ func (c *Copies) Dir(ctx context.Context, rec domain.SessionRecord) (string, boo
 		return "", false
 	}
 	c.sync(ctx, rec.ID, c.now())
-	if !isDir(path) || !c.complete(ctx, rec, path) {
+	if !c.shown(ctx, rec, path) {
 		return "", false
 	}
 	return path, true
+}
+
+// shown reports a copy that stands for the orchestrator's delivered work.
+func (c *Copies) shown(ctx context.Context, rec domain.SessionRecord, path string) bool {
+	return isDir(path) && c.complete(ctx, rec, path) && !c.inactive(ctx, rec.ID, path)
 }
 
 // Held reports a copy left behind because it holds unsaved changes.
@@ -274,8 +280,13 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 	if err != nil || !ok {
 		if complete {
 			held, _ = c.unsaved(ctx, repo, rec.ID, path)
+			if err == nil && source.lost {
+				// A clean copy of rejected work gives way to the orchestrator's folder;
+				// one with changes stays in sight.
+				changed, err = c.setInactive(ctx, repo, rec.ID, !held)
+			}
 		}
-		return false, held, err
+		return changed, held, err
 	}
 	sha, fetched, ok := c.tip(ctx, project, rec.ID, source)
 	if !ok {
@@ -288,15 +299,93 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		if !source.delivered && !aheadOfDefault(ctx, project, source.defaultBranch, sha) {
 			return false, false, nil
 		}
-		return true, false, c.create(ctx, repo, rec.ID, path, sha)
+		c.setBase(ctx, project, rec.ID, source)
+		if err := c.create(ctx, repo, rec.ID, path, sha); err != nil {
+			return true, false, err
+		}
+		_, err := c.setInactive(ctx, repo, rec.ID, false)
+		return true, false, err
 	}
-	return c.update(ctx, repo, rec.ID, path, sha, fetched)
+	c.setBase(ctx, project, rec.ID, source)
+	inactive := c.inactive(ctx, rec.ID, path)
+	if inactive && !source.delivered && !aheadOfDefault(ctx, project, source.defaultBranch, sha) {
+		return false, false, nil
+	}
+	changed, held, err = c.update(ctx, repo, rec.ID, path, sha, fetched)
+	if inactive && err == nil {
+		// Shown again only once it holds the new source, or the person's changes.
+		if current, ok := commit(ctx, path, "HEAD"); held || (ok && current == sha) {
+			revived, err := c.setInactive(ctx, repo, rec.ID, false)
+			return changed || revived, held, err
+		}
+	}
+	return changed, held, err
+}
+
+// inactive reports a copy whose source is gone, so it is no longer shown.
+func (c *Copies) inactive(ctx context.Context, id domain.SessionID, path string) bool {
+	_, ok := commit(ctx, path, c.ref(id, "inactive"))
+	return ok
+}
+
+// setInactive records it, so it holds across restarts, and reports a change.
+func (c *Copies) setInactive(ctx context.Context, repo string, id domain.SessionID, inactive bool) (bool, error) {
+	ref := c.ref(id, "inactive")
+	if _, was := commit(ctx, repo, ref); was == inactive {
+		return false, nil
+	}
+	args := []string{"update-ref", "-d", ref}
+	if inactive {
+		args = []string{"update-ref", ref, c.ref(id, "head")}
+	}
+	_, err := git(ctx, repo, args...)
+	return err == nil, err
+}
+
+// setBase records what a pull request copy is compared with: the default branch
+// of the repository it belongs to, which a fork's origin can lag behind. An issue
+// branch needs none, the project's default serves.
+func (c *Copies) setBase(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) {
+	repo, base := project.Path, c.ref(id, "base")
+	if from.pull == nil {
+		if _, ok := commit(ctx, repo, base); ok {
+			_, _ = git(ctx, repo, "update-ref", "--no-deref", "-d", base)
+		}
+		return
+	}
+	branch := from.defaultBranch
+	if branch == "" {
+		branch = from.pull.TargetBranch
+	}
+	if branch == "" {
+		branch = project.Config.WorktreeBaseBranch()
+	}
+	if branch == "" {
+		branch = "main"
+	}
+	branch = strings.TrimPrefix(branch, "origin/")
+	if remote, ok := remoteOf(ctx, repo, from.pull); ok {
+		tracking := "refs/remotes/" + remote + "/" + branch
+		fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
+		defer cancel()
+		// Offline, whatever an earlier fetch left there still serves.
+		_, _ = git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+refs/heads/"+branch+":"+tracking)
+		if _, ok := commit(ctx, repo, tracking); ok {
+			_, _ = git(ctx, repo, "symbolic-ref", base, tracking)
+			return
+		}
+	}
+	if sha, ok := commit(ctx, repo, from.pull.BaseSHA); ok {
+		_, _ = git(ctx, repo, "update-ref", "--no-deref", base, sha)
+	}
 }
 
 // source is where an orchestrator's delivered work is read from.
 type source struct {
 	// remoteRef is what is fetched from origin.
 	remoteRef string
+	// lost says there is nothing left to follow, as opposed to not known yet.
+	lost bool
 	// pull is the pull request followed; nil reads a branch of origin.
 	pull *domain.PullRequest
 	// localRefs are read when origin cannot answer, the first that exists.
@@ -373,7 +462,7 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 
 	// Without an issue branch only a single worker has one thing to follow.
 	if len(workers) != 1 || parts > 1 {
-		return source{}, false, nil
+		return source{lost: parts > 1 || len(workers) > 1}, false, nil
 	}
 	prs, err := c.store.ListPRsBySession(ctx, workers[0])
 	if err != nil {
@@ -381,7 +470,8 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	}
 	pr, ok := followedPR(prs)
 	if !ok {
-		return source{}, false, nil
+		// Every pull request it had was closed without being merged.
+		return source{lost: len(prs) > 0}, false, nil
 	}
 	out.pull = &pr
 	// The provider's ref of the pull request, not its branch name: it also
@@ -493,6 +583,15 @@ func (c *Copies) DefaultRef(ctx context.Context, rec domain.SessionRecord) strin
 	project, ok, err := c.store.GetProject(ctx, string(rec.ProjectID))
 	if err != nil || !ok {
 		return ""
+	}
+	base := c.ref(rec.ID, "base")
+	if target, err := git(ctx, project.Path, "symbolic-ref", "--quiet", base); err == nil {
+		if _, ok := commit(ctx, project.Path, target); ok {
+			return target
+		}
+	}
+	if _, ok := commit(ctx, project.Path, base); ok {
+		return base
 	}
 	return defaultRef(ctx, project, "")
 }
@@ -687,7 +786,7 @@ func (c *Copies) Remove(ctx context.Context, rec domain.SessionRecord, force boo
 	// the repository is gone, does not stop the deletion.
 	refs, err := git(ctx, project.Path, "for-each-ref", "--format=%(refname)", c.ref(rec.ID, ""))
 	for _, ref := range strings.Fields(refs) {
-		if _, err = git(ctx, project.Path, "update-ref", "-d", ref); err != nil {
+		if _, err = git(ctx, project.Path, "update-ref", "--no-deref", "-d", ref); err != nil {
 			break
 		}
 	}

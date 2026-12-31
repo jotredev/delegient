@@ -921,3 +921,106 @@ func TestOfflineNewIssueBranchDoesNotShowTheOldOne(t *testing.T) {
 	f.sync(orchA)
 	wantFile(t, path, "b.txt", "one\n")
 }
+
+func closedPull(number int, sha string) domain.PullRequest {
+	pr := pull(number, sha)
+	pr.Closed = true
+	return pr
+}
+
+// Closing the only pull request gives the orchestrator its own folder back.
+func TestClosedPullRequestRetiresACleanCopy(t *testing.T) {
+	f := newFixture(t)
+	sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
+	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	f.store.prs[workerA] = []domain.PullRequest{pull(1, sha)}
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changes := f.copies.Changes(ctx, orchA)
+
+	// Offline or a worker no longer listed proves nothing.
+	f.store.prs[workerA] = nil
+	f.sync(orchA)
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("retired without proof")
+	}
+
+	f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha)}
+	// With changes it stays in sight.
+	write(t, path, "w.txt", "mine\n")
+	f.sync(orchA)
+	if _, ok := f.dir(orchA); !ok || !f.copies.Held(orchA) {
+		t.Fatal("changes hidden")
+	}
+	write(t, path, "w.txt", "uploaded\n")
+	select {
+	case <-changes:
+	default:
+	}
+	f.sync(orchA)
+	select {
+	case <-changes:
+	default:
+		t.Fatal("no signal")
+	}
+	if got, ok := f.dir(orchA); ok {
+		t.Fatalf("still shows %s", got)
+	}
+	restarted := f.newCopies()
+	if _, ok := restarted.Dir(context.Background(), f.rec(orchA)); ok {
+		t.Fatal("shown again after a restart")
+	}
+
+	// A new pull request brings it back with its content.
+	next := f.push("next", "main", map[string]string{"n.txt": "next\n"})
+	run(t, f.uploader, "push", "origin", "next:refs/pull/2/head")
+	f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha), pull(2, next)}
+	f.sync(orchA)
+	got, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("not shown again")
+	}
+	wantFile(t, got, "n.txt", "next\n")
+}
+
+// A fork's main lags the upstream's: only the pull request's files are changes.
+func TestUpstreamPullRequestIsComparedWithItsOwnMain(t *testing.T) {
+	f := newFixture(t)
+	upstream := filepath.Join(filepath.Dir(f.origin), "upstream.git")
+	run(t, f.uploader, "init", "--bare", "-b", "main", upstream)
+	f.push("ahead", "main", map[string]string{"already.txt": "on upstream main\n"})
+	run(t, f.uploader, "push", upstream, "ahead:refs/heads/main")
+	sha := f.push("work", "ahead", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.uploader, "push", upstream, "work:refs/pull/7/head")
+	run(t, f.repo, "remote", "add", "upstream", "https://github.com/other/repo.git")
+	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/other/repo.git")
+	f.store.plans[orchA] = domain.WorkflowPlan{DefaultBranch: "main", Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	upstreamPull := pull(7, sha)
+	upstreamPull.Repo = "other/repo"
+	f.store.prs[workerA] = []domain.PullRequest{upstreamPull}
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
+	if base != "refs/remotes/upstream/main" {
+		t.Fatalf("base = %q", base)
+	}
+	if changed := run(t, path, "diff", "--name-only", run(t, path, "merge-base", base, "HEAD"), "HEAD"); changed != "w.txt" {
+		t.Fatalf("changed = %q", changed)
+	}
+	// Dropping the private refs leaves the upstream's tracking ref alone.
+	if err := f.copies.Remove(context.Background(), f.rec(orchA), false); err != nil {
+		t.Fatal(err)
+	}
+	run(t, f.repo, "rev-parse", "--verify", "refs/remotes/upstream/main")
+	if got := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, "")); got != "" {
+		t.Fatalf("refs left: %s", got)
+	}
+}
