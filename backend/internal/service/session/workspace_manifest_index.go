@@ -153,6 +153,15 @@ func (i *workspaceManifestIndex) invalidateSession(id domain.SessionID) {
 // GetWorkspaceManifest returns the last complete snapshot immediately. A
 // stale snapshot starts one daemon-owned refresh without blocking the reader.
 func (s *Service) GetWorkspaceManifest(ctx context.Context, id domain.SessionID) (WorkspaceManifest, error) {
+	manifest, err := s.indexedWorkspaceManifest(ctx, id)
+	if err == nil {
+		// Read now, not from the snapshot: it changes without any file changing.
+		manifest.IssueCopyHeld = s.issueCopyHeld(id)
+	}
+	return manifest, err
+}
+
+func (s *Service) indexedWorkspaceManifest(ctx context.Context, id domain.SessionID) (WorkspaceManifest, error) {
 	if manifest, ok := s.workspaceManifests.get(id); ok {
 		if manifest.Stale && !manifest.Refreshing && s.workspaceManifests.markStale(id) {
 			s.refreshWorkspaceManifestInBackground(id)

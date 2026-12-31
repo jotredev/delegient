@@ -124,6 +124,14 @@ func (l *sessionWorkspaceLocator) SessionWorkspace(ctx context.Context, id domai
 		return "", "", err
 	}
 	path := sess.Metadata.WorkspacePath
+	// An orchestrator's terminal opens on its issue copy once it has one.
+	if copies, ok := l.sessions.(interface {
+		IssueCopyDir(context.Context, domain.SessionID) (string, bool)
+	}); ok && sess.Kind == domain.KindOrchestrator {
+		if dir, ok := copies.IssueCopyDir(ctx, id); ok {
+			path = dir
+		}
+	}
 	if path != "" {
 		if _, statErr := os.Stat(path); statErr != nil {
 			path = ""

@@ -267,8 +267,12 @@ export const SessionInspector = memo(function SessionInspector({
 	}, [tasksReading, tasksWatchable, uiKey]);
 	const inspectorQueryClient = useQueryClient();
 	// An imported chat has no AO workspace until it is opened and resumes.
+	// An orchestrator's issue copy is made when its files are first needed, so its
+	// count waits until the Files view was opened.
+	const orchestratorFilesUnread = orchestrator && requestedView !== "files"
+		&& !(session && inspectorQueryClient.getQueryData(sessionWorkspaceFilesQueryKey(session.id, hostId)));
 	const localFilesChangedCount = useSessionWorkspaceFilesChangedCount(
-		orchestrator || session?.cloud || session?.needsResume || (session && !sessionWorkspaceReady(session)) ? undefined : session?.id,
+		orchestratorFilesUnread || session?.cloud || session?.needsResume || (session && !sessionWorkspaceReady(session)) ? undefined : session?.id,
 		hostId,
 	);
 	const localWorkspaceData = session ? inspectorQueryClient.getQueryData<{ files?: unknown[] }>(sessionWorkspaceFilesQueryKey(session.id, hostId)) : undefined;
@@ -317,6 +321,8 @@ export const SessionInspector = memo(function SessionInspector({
 	// opened one. Its chat accepts /btw, so Side chat must be able to open here.
 	const availableViewDefs = orchestrator ? VIEW_DEFS.filter((entry) =>
 		entry.id === "summary" || entry.id === "browser"
+		// A Cloud orchestrator has no copy of its issue to show.
+		|| (entry.id === "files" && !session?.cloud)
 		|| (entry.id === "sideChat" && sideChatView !== undefined)
 		|| (entry.id === "subagents" && subagentsView !== undefined)
 		|| (entry.id === "task" && Boolean(taskTabs?.length))

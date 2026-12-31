@@ -451,6 +451,7 @@ type conversationSettingsStore interface {
 // Manager coordinates internal session spawn, restore, kill, and cleanup over
 // the outbound ports. User-facing read-model assembly lives in the service package.
 type Manager struct {
+	issueCopies issueCopies
 	// buildCacheMu serializes build cache removals; buildCacheRemovals tracks
 	// the deletions they leave running.
 	buildCacheMu       sync.Mutex
@@ -1027,6 +1028,9 @@ type Deps struct {
 	// BackgroundContext owns work admitted by request-scoped methods. Nil keeps
 	// focused tests and embedders compatible by defaulting to Background.
 	BackgroundContext context.Context
+	// IssueCopies is each orchestrator's checkout of its issue, removed with it.
+	// Nil means there are none.
+	IssueCopies issueCopies
 	// Logger receives spawn-time diagnostics (e.g. when the session PATH
 	// cannot be pinned to the daemon binary). Nil defaults to slog.Default().
 	Logger *slog.Logger
@@ -1108,6 +1112,7 @@ func New(d Deps) *Manager {
 		},
 		logger:                    d.Logger,
 		terminateOnPRMergeDefault: d.TerminateOnPRMerge,
+		issueCopies:               d.IssueCopies,
 		workspaceGates:            make(map[domain.ProjectID]*sync.Mutex),
 	}
 	if m.clock == nil {
@@ -7076,6 +7081,13 @@ func (m *Manager) cleanupOne(ctx context.Context, rec domain.SessionRecord, ws p
 		return ports.WorkspaceReclaimRemoved, cleanupRefusalFor(err)
 	}
 	m.cleanupAgentWorkspace(ctx, rec, ws.Path)
+	// Its issue copy goes with its folder. One with unsaved changes stays until
+	// a deletion is confirmed.
+	if m.issueCopies != nil && rec.Kind == domain.KindOrchestrator {
+		if err := m.issueCopies.Remove(ctx, rec, false); err != nil && !errors.Is(err, ports.ErrWorkspaceDirty) {
+			m.logger.Warn("cleanup: issue copy not removed", "sessionID", rec.ID, "error", err)
+		}
+	}
 	return reclaim, cleanupRefusal{}
 }
 

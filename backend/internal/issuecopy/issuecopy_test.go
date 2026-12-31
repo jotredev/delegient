@@ -1,0 +1,584 @@
+package issuecopy
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+)
+
+const (
+	projectID = domain.ProjectID("proj")
+	orchA     = domain.SessionID("proj-1")
+	orchB     = domain.SessionID("proj-2")
+	workerA   = domain.SessionID("proj-3")
+	workerB   = domain.SessionID("proj-4")
+)
+
+type fakeStore struct {
+	mu       sync.Mutex
+	project  domain.ProjectRecord
+	sessions map[domain.SessionID]domain.SessionRecord
+	plans    map[domain.SessionID]domain.WorkflowPlan
+	prs      map[domain.SessionID][]domain.PullRequest
+	replaced map[domain.SessionID][]domain.SessionID
+}
+
+func (f *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	rec, ok := f.sessions[id]
+	return rec, ok, nil
+}
+
+func (f *fakeStore) GetProject(context.Context, string) (domain.ProjectRecord, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.project, true, nil
+}
+
+func (f *fakeStore) GetWorkflowPlanByOrchestrator(_ context.Context, id domain.SessionID) (domain.WorkflowPlan, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	plan, ok := f.plans[id]
+	if !ok {
+		return domain.WorkflowPlan{}, domain.ErrWorkflowPlanNotFound
+	}
+	return plan, nil
+}
+
+func (f *fakeStore) OrchestratorPredecessors(_ context.Context, id domain.SessionID) ([]domain.SessionID, error) {
+	return f.replaced[id], nil
+}
+
+func (f *fakeStore) ListSessions(context.Context, domain.ProjectID) ([]domain.SessionRecord, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.SessionRecord
+	for _, rec := range f.sessions {
+		out = append(out, rec)
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.prs[id], nil
+}
+
+func (f *fakeStore) set(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn()
+}
+
+// fixture is the person's repository, its origin, and a second clone standing
+// for whoever pushes the parts.
+type fixture struct {
+	t                      *testing.T
+	origin, repo, uploader string
+	data                   string
+	store                  *fakeStore
+	copies                 *Copies
+	clock                  time.Time
+}
+
+func run(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid", "GIT_CONFIG_GLOBAL="+os.DevNull)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func write(t *testing.T, dir, name, content string) {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	root := t.TempDir()
+	f := &fixture{t: t, origin: filepath.Join(root, "origin.git"), repo: filepath.Join(root, "repo"),
+		uploader: filepath.Join(root, "uploader"), data: filepath.Join(root, "data"), clock: time.Now()}
+	run(t, root, "init", "--bare", "-b", "main", f.origin)
+	run(t, root, "clone", f.origin, f.uploader)
+	run(t, f.uploader, "checkout", "-B", "main")
+	write(t, f.uploader, "base.txt", "base\n")
+	write(t, f.uploader, ".gitignore", "node_modules/\n")
+	run(t, f.uploader, "add", ".")
+	run(t, f.uploader, "commit", "-m", "base")
+	run(t, f.uploader, "push", "origin", "main")
+	run(t, root, "clone", f.origin, f.repo)
+
+	f.store = &fakeStore{
+		project: domain.ProjectRecord{ID: string(projectID), Path: f.repo},
+		sessions: map[domain.SessionID]domain.SessionRecord{
+			orchA:   {ID: orchA, ProjectID: projectID, Kind: domain.KindOrchestrator},
+			orchB:   {ID: orchB, ProjectID: projectID, Kind: domain.KindOrchestrator},
+			workerA: {ID: workerA, ProjectID: projectID, Kind: domain.KindWorker, OrchestratorSessionID: orchA},
+			workerB: {ID: workerB, ProjectID: projectID, Kind: domain.KindWorker, OrchestratorSessionID: orchB},
+		},
+		plans:    map[domain.SessionID]domain.WorkflowPlan{},
+		prs:      map[domain.SessionID][]domain.PullRequest{},
+		replaced: map[domain.SessionID][]domain.SessionID{},
+	}
+	f.copies = f.newCopies()
+	return f
+}
+
+func (f *fixture) newCopies() *Copies {
+	c := New(f.store, f.data, nil)
+	c.now = func() time.Time { return f.clock }
+	return c
+}
+
+// push commits files on branch in the uploader and pushes it, returning the tip.
+func (f *fixture) push(branch, from string, files map[string]string) string {
+	f.t.Helper()
+	if from != "" {
+		run(f.t, f.uploader, "checkout", "-B", branch, from)
+	} else {
+		run(f.t, f.uploader, "checkout", branch)
+	}
+	for name, content := range files {
+		write(f.t, f.uploader, name, content)
+	}
+	run(f.t, f.uploader, "add", "-A", "-f")
+	run(f.t, f.uploader, "commit", "--allow-empty", "-m", "part")
+	run(f.t, f.uploader, "push", "origin", branch)
+	return run(f.t, f.uploader, "rev-parse", "HEAD")
+}
+
+// issuePlan gives orch an issue branch with one part already integrated.
+func (f *fixture) issuePlan(orch, worker domain.SessionID, branch, file string) {
+	f.t.Helper()
+	f.push(branch, "main", map[string]string{file: "one\n"})
+	f.store.set(func() {
+		f.store.plans[orch] = domain.WorkflowPlan{IssueBranch: branch, DefaultBranch: "main",
+			Nodes: []domain.WorkflowNode{{WorkerSessionID: worker}}}
+		f.store.prs[worker] = []domain.PullRequest{{Number: 1, Merged: true, TargetBranch: branch}}
+	})
+}
+
+func (f *fixture) rec(id domain.SessionID) domain.SessionRecord {
+	rec, _, _ := f.store.GetSession(context.Background(), id)
+	return rec
+}
+
+func (f *fixture) dir(id domain.SessionID) (string, bool) {
+	f.clock = f.clock.Add(time.Minute)
+	return f.copies.Dir(context.Background(), f.rec(id))
+}
+
+func (f *fixture) sync(id domain.SessionID) { f.copies.Sync(context.Background(), id) }
+
+func wantFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	got, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil || string(got) != content {
+		t.Fatalf("%s = %q, %v; want %q", name, got, err, content)
+	}
+}
+
+func wantNoFile(t *testing.T, dir, name string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s exists (%v)", name, err)
+	}
+}
+
+func TestNothingToShowKeepsTheOrchestratorFolder(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(f *fixture)
+	}{
+		{"no plan", func(*fixture) {}},
+		{"issue branch with nothing integrated", func(f *fixture) {
+			f.push("feat/1", "main", nil)
+			run(t, f.uploader, "push", "-f", "origin", "main:feat/1")
+			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/1", DefaultBranch: "main"}
+		}},
+		{"issue branch that does not exist", func(f *fixture) {
+			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/none", DefaultBranch: "main"}
+		}},
+		{"single worker without a pull request", func(f *fixture) {
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+		}},
+		{"single worker whose pull request was closed", func(f *fixture) {
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+			f.store.prs[workerA] = []domain.PullRequest{{Number: 1, Closed: true}}
+		}},
+		{"several parts without an issue branch", func(f *fixture) {
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{
+				{WorkerSessionID: workerA}, {WorkerSessionID: workerB}}}
+			f.store.prs[workerA] = []domain.PullRequest{{Number: 1}}
+		}},
+		{"workspace project", func(f *fixture) {
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			f.store.project.Kind = domain.ProjectKindWorkspace
+		}},
+		{"ended orchestrator", func(f *fixture) {
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			rec := f.store.sessions[orchA]
+			rec.IsTerminated = true
+			f.store.sessions[orchA] = rec
+		}},
+		{"worker session", func(f *fixture) {
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			rec := f.store.sessions[orchA]
+			rec.Kind = domain.KindWorker
+			f.store.sessions[orchA] = rec
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			tt.setup(f)
+			if path, ok := f.dir(orchA); ok {
+				t.Fatalf("got copy %s", path)
+			}
+		})
+	}
+}
+
+func TestIssueBranchCopiesFollowTheirOwnOrchestrator(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	f.issuePlan(orchB, workerB, "feat/2", "b.txt")
+	branches := run(t, f.repo, "for-each-ref", "refs/heads")
+
+	a, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy for A")
+	}
+	b, ok := f.dir(orchB)
+	if !ok {
+		t.Fatal("no copy for B")
+	}
+	wantFile(t, a, "a.txt", "one\n")
+	wantNoFile(t, a, "b.txt")
+	wantFile(t, b, "b.txt", "one\n")
+	wantNoFile(t, b, "a.txt")
+	if got := run(t, f.repo, "for-each-ref", "refs/heads"); got != branches {
+		t.Fatalf("branches changed:\n%s\n%s", branches, got)
+	}
+	if got := run(t, a, "rev-parse", "--abbrev-ref", "HEAD"); got != "HEAD" {
+		t.Fatalf("copy is on branch %s", got)
+	}
+}
+
+func TestIntegratedPartAppearsAndIgnoredFilesStay(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, _ := f.dir(orchA)
+	write(t, path, "node_modules/x/index.js", "installed\n")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changes := f.copies.Changes(ctx, orchA)
+	var changed []domain.SessionID
+	f.copies.OnChange(func(id domain.SessionID) { changed = append(changed, id) })
+
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+	f.copies.UpdateAll(ctx)
+
+	wantFile(t, path, "second.txt", "two\n")
+	wantFile(t, path, "node_modules/x/index.js", "installed\n")
+	select {
+	case <-changes:
+	default:
+		t.Fatal("watcher not told")
+	}
+	if len(changed) != 1 || f.copies.Held(orchA) {
+		t.Fatalf("changed=%v held=%v", changed, f.copies.Held(orchA))
+	}
+}
+
+func TestUnsavedChangesAreNeitherOverwrittenNorLost(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, path string)
+		// keep is the file that must still read want after the update.
+		keep, want string
+		unsaved    bool
+	}{
+		{"edited file", func(t *testing.T, p string) { write(t, p, "a.txt", "mine\n") }, "a.txt", "mine\n", true},
+		{"new file", func(t *testing.T, p string) { write(t, p, "note.txt", "mine\n") }, "note.txt", "mine\n", true},
+		{"commit made there", func(t *testing.T, p string) {
+			write(t, p, "a.txt", "committed\n")
+			run(t, p, "commit", "-am", "mine")
+		}, "a.txt", "committed\n", true},
+		{"ignored file in the way of a new one", func(t *testing.T, p string) {
+			write(t, p, "node_modules/pinned.js", "mine\n")
+		}, "node_modules/pinned.js", "mine\n", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			path, _ := f.dir(orchA)
+			tt.change(t, path)
+			f.push("feat/1", "", map[string]string{"second.txt": "two\n", "node_modules/pinned.js": "theirs\n"})
+
+			f.sync(orchA)
+
+			wantFile(t, path, tt.keep, tt.want)
+			wantNoFile(t, path, "second.txt")
+			if !f.copies.Held(orchA) {
+				t.Fatal("not reported as held")
+			}
+			unsaved, err := f.copies.Unsaved(context.Background(), f.rec(orchA))
+			if err != nil || unsaved != tt.unsaved {
+				t.Fatalf("unsaved=%v err=%v", unsaved, err)
+			}
+		})
+	}
+}
+
+func TestCleanedCopyUpdatesAgain(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, _ := f.dir(orchA)
+	write(t, path, "a.txt", "mine\n")
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+	f.sync(orchA)
+
+	run(t, path, "checkout", "--", "a.txt")
+	f.sync(orchA)
+
+	wantFile(t, path, "second.txt", "two\n")
+	if f.copies.Held(orchA) {
+		t.Fatal("still held")
+	}
+}
+
+func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
+	tests := []struct{ provider, ref string }{
+		{"github", "refs/pull/7/head"},
+		{"gitlab", "refs/merge-requests/7/head"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.provider, func(t *testing.T) {
+			f := newFixture(t)
+			// Only the provider's ref holds it, as with a fork or a deleted branch.
+			sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
+			run(t, f.uploader, "push", "origin", "work:"+tt.ref)
+			run(t, f.uploader, "push", "origin", ":work")
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+			f.store.prs[workerA] = []domain.PullRequest{{Number: 7, Provider: tt.provider, HeadSHA: sha, SourceBranch: "work"}}
+
+			path, ok := f.dir(orchA)
+			if !ok {
+				t.Fatal("no copy")
+			}
+			wantFile(t, path, "w.txt", "uploaded\n")
+
+			f.push("work", "", map[string]string{"w.txt": "again\n"})
+			run(t, f.uploader, "push", "origin", "work:"+tt.ref)
+			f.sync(orchA)
+			wantFile(t, path, "w.txt", "again\n")
+		})
+	}
+}
+
+func TestSingleWorkerWithoutBoundNodeAndReplacedOrchestrator(t *testing.T) {
+	f := newFixture(t)
+	sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
+	// The plan and the worker belong to the orchestrator this one replaced.
+	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{}}}
+	f.store.prs[workerB] = []domain.PullRequest{{Number: 1, HeadSHA: sha}}
+	f.store.replaced[orchA] = []domain.SessionID{orchB}
+	rec := f.store.sessions[workerA]
+	rec.OrchestratorSessionID = "other"
+	f.store.sessions[workerA] = rec
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	wantFile(t, path, "w.txt", "uploaded\n")
+}
+
+func TestOfflineAndDeletedBranchKeepWhatIsKnown(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	run(t, f.repo, "fetch", "origin")
+	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(f.data, "nowhere"))
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy offline")
+	}
+	wantFile(t, path, "a.txt", "one\n")
+
+	run(t, f.repo, "remote", "set-url", "origin", f.origin)
+	run(t, f.uploader, "push", "origin", ":feat/1")
+	f.sync(orchA)
+	wantFile(t, path, "a.txt", "one\n")
+}
+
+func TestCopyIsFoundAgainAfterARestart(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, _ := f.dir(orchA)
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+
+	f.newCopies().UpdateAll(context.Background())
+
+	wantFile(t, path, "second.txt", "two\n")
+}
+
+func TestWatchedCopyIsCreatedOnceSomethingIsDelivered(t *testing.T) {
+	f := newFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changes := f.copies.Changes(ctx, orchA)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+
+	f.copies.UpdateAll(ctx)
+
+	select {
+	case <-changes:
+	default:
+		t.Fatal("watcher not told")
+	}
+}
+
+func TestSimultaneousRequestsCreateOneCopy(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	rec := f.rec(orchA)
+	paths := make([]string, 8)
+	var wg sync.WaitGroup
+	for i := range paths {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			paths[i], _ = f.copies.Dir(context.Background(), rec)
+		}()
+	}
+	wg.Wait()
+	for _, p := range paths {
+		if p == "" || p != paths[0] {
+			t.Fatalf("paths %v", paths)
+		}
+	}
+	if got := strings.Count(run(t, f.repo, "worktree", "list"), "\n"); got != 1 {
+		t.Fatalf("worktrees = %d extra", got)
+	}
+}
+
+func TestCreatingACopyRunsNoHook(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell hook")
+	}
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	hook := filepath.Join(f.repo, ".git", "hooks", "post-checkout")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch hook-ran\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	wantNoFile(t, path, "hook-ran")
+}
+
+func TestRemove(t *testing.T) {
+	tests := []struct {
+		name    string
+		change  map[string]string
+		force   bool
+		refused bool
+	}{
+		{"clean with installed files", map[string]string{"node_modules/x.js": "x"}, false, false},
+		{"unsaved", map[string]string{"a.txt": "mine"}, false, true},
+		{"unsaved, accepted", map[string]string{"a.txt": "mine"}, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			path, _ := f.dir(orchA)
+			for name, content := range tt.change {
+				write(t, path, name, content)
+			}
+
+			err := f.copies.Remove(context.Background(), f.rec(orchA), tt.force)
+
+			if errors.Is(err, ports.ErrWorkspaceDirty) != tt.refused || (!tt.refused && err != nil) {
+				t.Fatalf("err = %v", err)
+			}
+			_, statErr := os.Stat(path)
+			if gone := errors.Is(statErr, os.ErrNotExist); gone == tt.refused {
+				t.Fatalf("gone = %v", gone)
+			}
+			refs := run(t, f.repo, "for-each-ref", "refs/delegient")
+			if (refs == "") == tt.refused {
+				t.Fatalf("refs = %q", refs)
+			}
+			// The person's own checkout is untouched.
+			wantFile(t, f.repo, "base.txt", "base\n")
+		})
+	}
+}
+
+func TestRemoveWithoutACopyDoesNothing(t *testing.T) {
+	f := newFixture(t)
+	if err := f.copies.Remove(context.Background(), f.rec(orchA), false); err != nil {
+		t.Fatal(err)
+	}
+	if unsaved, err := f.copies.Unsaved(context.Background(), f.rec(orchA)); unsaved || err != nil {
+		t.Fatalf("unsaved=%v err=%v", unsaved, err)
+	}
+}
+
+func TestDefaultRefNamesTheMainBranch(t *testing.T) {
+	f := newFixture(t)
+	if got := f.copies.DefaultRef(context.Background(), f.rec(orchA)); got != "refs/remotes/origin/main" {
+		t.Fatalf("ref = %q", got)
+	}
+	f.store.set(func() { f.store.project.Config.DefaultBranch = "gone" })
+	if got := f.copies.DefaultRef(context.Background(), f.rec(orchA)); got != "" {
+		t.Fatalf("ref = %q", got)
+	}
+}
+
+// Requests that waited for a sync do not each repeat it.
+func TestWaitingRequestsShareOneLook(t *testing.T) {
+	f := newFixture(t)
+	asked := f.clock
+	f.sync(orchA)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+
+	f.copies.sync(context.Background(), orchA, asked)
+	wantNoFile(t, f.data, "issue-copies")
+
+	f.copies.sync(context.Background(), orchA, asked.Add(time.Second))
+	if _, err := os.Stat(filepath.Join(f.data, "issue-copies")); err != nil {
+		t.Fatal(err)
+	}
+}

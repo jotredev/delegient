@@ -9249,6 +9249,8 @@ export interface components {
             degraded: boolean;
             degradedCode?: string;
             files: components["schemas"]["WorkspaceFileSummary"][];
+            /** @description True when an orchestrator's issue copy holds unsaved changes and so was not updated. */
+            issueCopyHeld?: boolean;
             sections: components["schemas"]["WorkspaceFileSections"];
             sessionId: string;
             summary: components["schemas"]["WorkspaceSummary"];
@@ -12488,6 +12490,8 @@ export interface components {
             degraded: boolean;
             degradedCode?: string;
             files: components["schemas"]["WorkspaceFileSummary"][];
+            /** @description True when an orchestrator's issue copy holds unsaved changes and so was not updated. */
+            issueCopyHeld?: boolean;
             refreshing: boolean;
             sections: components["schemas"]["WorkspaceFileSections"];
             sessionId: string;

@@ -444,6 +444,11 @@ function SessionFileExplorerContent({
 			) : null}
 			{/* The branch already shows in its picker; this row only appears to
 			    explain an automatic fall back to the checked-out branch. */}
+			{filesData?.issueCopyHeld ? (
+				<p className="shrink-0 border-b border-border px-3 py-1 text-2xs text-muted-foreground" role="status">
+					{t("files.issueCopyHeld")}
+				</p>
+			) : null}
 			{review.notice ? (
 				<p className="shrink-0 border-b border-border px-3 py-1 text-2xs text-muted-foreground" role="status">
 					{review.notice}

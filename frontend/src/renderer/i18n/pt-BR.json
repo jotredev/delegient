@@ -3484,6 +3484,7 @@
 	"files.error.workspaceMissing": "Este workspace não existe mais. Restaure a pasta e tente novamente.",
 	"files.workspacePending": "Preparando o workspace desta sessão…",
 	"files.workspaceGone": "A pasta do workspace desta sessão não está no disco.",
+	"files.issueCopyHeld": "Esta cópia tem alterações não salvas, por isso não está sendo atualizada.",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

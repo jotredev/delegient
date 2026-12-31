@@ -3266,7 +3266,15 @@ describe("SessionView", () => {
 		expect(screen.queryByTestId("reviewer-chat-surface")).not.toBeInTheDocument();
 	});
 
-	it("does not offer a new terminal for orchestrator sessions", () => {
+	it("offers a new terminal for orchestrator sessions", () => {
+		render(<SessionView sessionId="sess-orch" />);
+
+		expect(screen.getByRole("button", { name: "New terminal" })).toBeInTheDocument();
+	});
+
+	it("offers no terminal for a Cloud orchestrator, which has no issue copy", () => {
+		workerSession("sess-orch").cloud = { orgId: "org-1" } as never;
+
 		render(<SessionView sessionId="sess-orch" />);
 
 		expect(screen.queryByRole("button", { name: "New terminal" })).not.toBeInTheDocument();
@@ -3279,7 +3287,7 @@ describe("SessionView", () => {
 	it.each([
 		["a terminal worker", "sess-1", "tui", true],
 		["a chat worker", "sess-1", "chat", true],
-		["an orchestrator", "sess-orch", "tui", false],
+		["an orchestrator", "sess-orch", "tui", true],
 	] as const)("keeps the git branch out of %s session's top bar", (_label, sessionId, mode, offersNewTerminal) => {
 		workerSession(sessionId).mode = mode;
 

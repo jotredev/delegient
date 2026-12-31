@@ -54,7 +54,7 @@ func (s *Service) ListWorkspaceFilePaths(ctx context.Context, id domain.SessionI
 }
 
 func (s *Service) workspacePathSources(ctx context.Context, id domain.SessionID) (domain.SessionRecord, []workspacePathSource, bool, error) {
-	rec, err := s.sessionWorkspaceRecord(ctx, id)
+	rec, err := s.sessionOwnWorkspaceRecord(ctx, id)
 	if err != nil {
 		return domain.SessionRecord{}, nil, false, err
 	}

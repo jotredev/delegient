@@ -884,8 +884,9 @@ type ListWorkspaceFilesResponse struct {
 	DegradedCode string `json:"degradedCode,omitempty"`
 	// Ahead and Behind are omitted when no push/pull data is available (no
 	// upstream, detached HEAD).
-	Ahead  *int `json:"ahead,omitempty"`
-	Behind *int `json:"behind,omitempty"`
+	Ahead         *int `json:"ahead,omitempty"`
+	Behind        *int `json:"behind,omitempty"`
+	IssueCopyHeld bool `json:"issueCopyHeld,omitempty" description:"True when an orchestrator's issue copy holds unsaved changes and so was not updated."`
 }
 
 // WorkspaceManifestResponse is the compact, latency-sensitive response used
@@ -905,6 +906,7 @@ type WorkspaceManifestResponse struct {
 	Refreshing       bool                            `json:"refreshing"`
 	Degraded         bool                            `json:"degraded"`
 	DegradedCode     string                          `json:"degradedCode,omitempty"`
+	IssueCopyHeld    bool                            `json:"issueCopyHeld,omitempty" description:"True when an orchestrator's issue copy holds unsaved changes and so was not updated."`
 }
 
 // WorkspaceHistoryResponse is lazy commit/upstream metadata for the review

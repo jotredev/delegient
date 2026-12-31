@@ -2758,3 +2758,28 @@ func TestListCommandTerminalsForCurrentAppRunReturnsOnlyThisLaunchesTrustedTermi
 		t.Fatalf("command terminals = %+v, want only this launch's trusted terminal", got)
 	}
 }
+
+// An orchestrator takes several terminals, all in the folder its lookup gives,
+// which is its issue copy.
+func TestOpenShellTerminalOpensSeveralInTheSameSessionFolder(t *testing.T) {
+	st := &fakeShellTerminalStore{}
+	sessions := &fakeSessionWorkspaceLocator{sessions: map[domain.SessionID]fakeSessionWorkspace{
+		"portfolio-1": {workspacePath: "/issue-copies/portfolio/portfolio-1", projectID: "portfolio"},
+	}}
+	svc := newTestServiceWithSessions(newFakeShellRuntime(), st, &fakeProjectRootLocator{}, sessions)
+
+	seen := map[string]bool{}
+	for range 2 {
+		term, err := svc.OpenShellTerminal(context.Background(), OpenShellTerminalInput{ProjectID: "portfolio", SessionID: "portfolio-1"})
+		if err != nil {
+			t.Fatalf("OpenShellTerminal: %v", err)
+		}
+		if term.WorkingDir != "/issue-copies/portfolio/portfolio-1" {
+			t.Fatalf("working dir = %q", term.WorkingDir)
+		}
+		seen[term.HandleID] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("terminals = %v", seen)
+	}
+}

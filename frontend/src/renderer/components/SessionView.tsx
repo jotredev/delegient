@@ -638,6 +638,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const sessionOffering = useCloudOffering(Boolean(session?.cloud), session?.cloud?.orgId);
 	const theme = useResolvedTheme();
 	const browserOnly = Boolean(session && isOrchestratorSession(session));
+	// A Cloud orchestrator has no copy of its issue: no files and no terminals.
+	const cloudOrchestrator = browserOnly && Boolean(session?.cloud);
 	const isInspectorOpen = useUiStore((state) => inspectorIsOpen(state.inspectorSessions, uiSessionId));
 	const [sideChatContainer, setSideChatContainer] = useState<HTMLDivElement | null>(null);
 	const sideChatsAvailable = useSideChatsAvailable(session, hostId);
@@ -1742,7 +1744,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 
 	const newTerminalError = openShellTerminal.error ? apiErrorMessage(openShellTerminal.error) : undefined;
 	const newShellTerminalAction = useMemo(() =>
-		session && !isOrchestrator ? (
+		session && !(isOrchestrator && session.cloud) ? (
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<Button size="icon-sm"
@@ -2591,13 +2593,13 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	}, [clearVisibleTerminalKind, reviewerChatId, routedTerminalTarget.kind, uiSessionId, setVisibleTerminalKind]);
 
 	const prepareFilesInspector = useCallback(() => {
-		if (browserOnly) return;
+		if (cloudOrchestrator) return;
 		setBrowserPopOutState({ sessionId, phase: "docked" });
 		setFilesPoppedOut(false);
 		setFilesChangedOnly(uiSessionId, true);
 		transitionInspectorView("files");
 		setInspectorOpenForSession(uiSessionId, true);
-	}, [browserOnly, sessionId, uiSessionId, setFilesChangedOnly, setInspectorOpenForSession, transitionInspectorView]);
+	}, [cloudOrchestrator, sessionId, uiSessionId, setFilesChangedOnly, setInspectorOpenForSession, transitionInspectorView]);
 
 	const fetchWorkspaceFiles = useCallback(async () => {
 		const options = sessionWorkspaceFilesQueryOptions(sessionId, t("files.error.loadWorkspace"), hostId);
@@ -2973,7 +2975,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	// native Browser view.
 	useSessionShortcut("toggle-inspector", handleToggleInspector, hasInspector);
 	useSessionMenuAvailable("toggle-inspector", hasInspector);
-	useSessionMenuAvailable("new-shell-terminal", Boolean(session) && !isOrchestrator);
+	useSessionMenuAvailable("new-shell-terminal", Boolean(session) && !(isOrchestrator && session?.cloud));
 	useSessionShortcut(
 		"toggle-diff",
 		() => {
@@ -2997,7 +2999,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			}
 			const shell = shellTerminals[shellTerminals.length - 1];
 			if (shell) selectShellTerminal(shell.handleId);
-			else if (!isOrchestrator) addShellTerminal();
+			else if (!(isOrchestrator && session?.cloud)) addShellTerminal();
 			focusAfterPaint(".xterm-helper-textarea");
 		},
 		hasInspector,
@@ -3545,7 +3547,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 											onOpenFile={openCenterFile}
 											onSplitChange={setFilesSplit}
 											onToggleMaximized={handleToggleFilesPopOut}
-											checkedOutBranch={session.branch}
+											// An issue copy has no branch checked out.
+											checkedOutBranch={browserOnly ? undefined : session.branch}
 											projectKind={filesKind}
 											sessionId={session.id}
 											split={filesSplit}
@@ -3558,7 +3561,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 							artifactRequest={artifactRequestsBySession[uiSessionId] ?? null}
 							onArtifactRequestConsumed={handleArtifactRequestConsumed}
 							onOpenArtifact={handleOpenArtifact}
-							onOpenFiles={browserOnly ? undefined : handleOpenFiles}
+							onOpenFiles={cloudOrchestrator ? undefined : handleOpenFiles}
 							onOpenReviewFile={handleOpenReviewFile}
 							onOpenReviewerTerminal={selectReviewerTerminal}
 							onOpenReviewerChat={selectReviewerChat}
