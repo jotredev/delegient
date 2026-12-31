@@ -44,6 +44,11 @@ type APIDeps struct {
 	Automations      controllers.AutomationService
 	// Workflow serves the workflow plan routes. Nil refuses them.
 	Workflow controllers.WorkflowService
+	// Planning serves the project planning routes. Nil refuses them.
+	Planning controllers.PlanningService
+	// PlannerSessions reports whether a session is a planning chat, so its
+	// agent is refused every change outside its ideas. Nil guards nothing.
+	PlannerSessions PlannerSessions
 	// SpawnQueue admits worker spawns against each project's worker limit. Nil
 	// starts every spawn at once.
 	SpawnQueue controllers.WorkerQueue
@@ -199,6 +204,7 @@ type API struct {
 	sessionForks  *controllers.SessionForksController
 	automations   *controllers.AutomationsController
 	workflow      *controllers.WorkflowController
+	planning      *controllers.PlanningController
 	activityLog   *controllers.SessionActivityController
 	desktop       *controllers.DesktopWorkspaceController
 	usage         *controllers.UsageController
@@ -281,6 +287,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		},
 		automations:   &controllers.AutomationsController{Svc: deps.Automations},
 		workflow:      &controllers.WorkflowController{Svc: deps.Workflow},
+		planning:      &controllers.PlanningController{Svc: deps.Planning},
 		activityLog:   &controllers.SessionActivityController{Log: deps.ActivityLog, Prompts: deps.DeliveredPrompts, Events: deps.SessionEvents, MCPUsage: deps.MCPUsage},
 		desktop:       &controllers.DesktopWorkspaceController{Svc: deps.DesktopWorkspaces},
 		usage:         &controllers.UsageController{Svc: deps.UsageSummary, Log: loggerOrDefault(log), Memory: deps.SessionMemory, Steps: deps.SessionSteps, Pressure: memoryPressure(deps.SessionMemory), Report: deps.UsageReport, LimitHistory: deps.UsageLimitHistory, LimitHistorySetting: deps.UsageLimitSetting, Prices: deps.UsagePrices},
@@ -404,6 +411,12 @@ func (a *API) Register(root chi.Router) {
 						clone.ServeHTTP(w, req)
 						return
 					}
+					// planning_ask holds its request until the person answers.
+					if chi.RouteContext(req.Context()).RoutePattern() == "/api/v1/planning/ideas/{ideaId}/questions" &&
+						req.URL.Query().Get("ask") == "true" {
+						next.ServeHTTP(w, req)
+						return
+					}
 					// A run_steps batch may run for the driver's full 60 s before
 					// its step report and closing window read, and an action is
 					// followed by its own read: either outlasts the REST budget.
@@ -468,6 +481,7 @@ func (a *API) Register(root chi.Router) {
 					ordinary.ServeHTTP(w, req)
 				})
 			})
+			r.Use(plannerGuard(a.deps.PlannerSessions))
 			r.Use(presenceMiddleware(a.deps.Presence))
 			r.Use(clientTimeZoneMiddleware(a.deps.ClientTimeZone))
 			a.agents.Register(r)
@@ -478,6 +492,7 @@ func (a *API) Register(root chi.Router) {
 			a.sessionForks.Register(r)
 			a.automations.Register(r)
 			a.workflow.Register(r)
+			a.planning.Register(r)
 			a.activityLog.Register(r)
 			a.desktop.Register(r)
 			a.usage.Register(r)

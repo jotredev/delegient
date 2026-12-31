@@ -41,6 +41,7 @@ var _ ports.WorkspaceDefaultBranchRefresher = (*Workspace)(nil)
 var _ ports.WorkspaceDefaultBranchBudgetedResolver = (*Workspace)(nil)
 var _ ports.WorkspaceProject = (*Workspace)(nil)
 var _ ports.WorkspaceObserver = (*Workspace)(nil)
+var _ ports.WorkspaceBranchInspector = (*Workspace)(nil)
 var _ ports.WorkspaceReclaimer = (*Workspace)(nil)
 var _ ports.WorkspacePreparationBranchCleaner = (*Workspace)(nil)
 
@@ -200,6 +201,50 @@ func (w *Workspace) ObserveWorkspace(ctx context.Context, info ports.WorkspaceIn
 		return ports.WorkspaceObservation{}, errors.New("workspace router: selected workspace does not support observation")
 	}
 	return observer.ObserveWorkspace(ctx, info)
+}
+
+// BranchWork delegates the unintegrated-commit reading. A scratch directory has
+// no branch, so it holds none.
+func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, defaultBranch string, merged []string) (ports.BranchWork, error) {
+	adapter, err := w.adapterForProject(ctx, info.ProjectID)
+	if err != nil {
+		return ports.BranchWork{}, err
+	}
+	inspector, ok := adapter.(ports.WorkspaceBranchInspector)
+	if !ok {
+		if adapter == w.scratch {
+			return ports.BranchWork{Branch: info.Branch}, nil
+		}
+		return ports.BranchWork{}, errors.New("workspace router: selected workspace cannot read unintegrated commits")
+	}
+	return inspector.BranchWork(ctx, info, defaultBranch, merged)
+}
+
+// PreservedWork delegates reading the work set aside for a session. Only git
+// projects set any aside.
+func (w *Workspace) PreservedWork(ctx context.Context, info ports.WorkspaceInfo) (string, error) {
+	adapter, err := w.adapterForProject(ctx, info.ProjectID)
+	if err != nil {
+		return "", err
+	}
+	preserved, ok := adapter.(ports.WorkspacePreservedWork)
+	if !ok {
+		return "", nil
+	}
+	return preserved.PreservedWork(ctx, info)
+}
+
+// DropSessionRefs delegates dropping it.
+func (w *Workspace) DropSessionRefs(ctx context.Context, info ports.WorkspaceInfo) error {
+	adapter, err := w.adapterForProject(ctx, info.ProjectID)
+	if err != nil {
+		return err
+	}
+	preserved, ok := adapter.(ports.WorkspacePreservedWork)
+	if !ok {
+		return nil
+	}
+	return preserved.DropSessionRefs(ctx, info)
 }
 
 // CreateWorkspaceProject delegates root-as-repo workspace project creation to

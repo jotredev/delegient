@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // TrackerProvider identifies an issue-tracker provider implementation.
@@ -54,6 +55,8 @@ type Issue struct {
 	URL       string               `json:"url"`
 	Labels    []string             `json:"labels,omitempty"`
 	Assignees []string             `json:"assignees,omitempty"`
+	// CreatedAt is when the provider says the issue was opened.
+	CreatedAt time.Time `json:"-"`
 }
 
 // TrackerRepo identifies a repository for cross-issue queries like Tracker.List.

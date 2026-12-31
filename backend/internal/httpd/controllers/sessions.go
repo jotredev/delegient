@@ -286,6 +286,8 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Post("/sessions/{sessionId}/pr/claim", c.claimPR)
 	r.Patch("/sessions/{sessionId}", c.rename)
 	r.Delete("/sessions/{sessionId}", c.deleteSession)
+	r.Get("/sessions/{sessionId}/deletion", c.checkDeletion)
+	r.Post("/sessions/{sessionId}/deletion", c.deleteOrchestrator)
 	r.Patch("/sessions/{sessionId}/task-type", c.changeTaskType)
 	r.Patch("/sessions/{sessionId}/merge-policy", c.setMergePolicy)
 	r.Patch("/sessions/{sessionId}/auto-inject-review", c.setAutoInjectReviewPolicy)
@@ -414,6 +416,10 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Kind == "" {
 		in.Kind = domain.KindWorker
+	}
+	if in.Kind == domain.KindPlanner {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "PLANNING_CHAT_NOT_A_SPAWN", "Start a planning chat from the project's planning", nil)
+		return
 	}
 	if in.WhenFull != "" && in.WhenFull != spawnWhenFullQueue {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_WHEN_FULL", "whenFull must be \"queue\" or omitted", nil)

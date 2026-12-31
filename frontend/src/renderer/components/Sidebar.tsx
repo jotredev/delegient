@@ -33,6 +33,7 @@ import {
 	LogIn,
 	LogOut,
 	MoreVertical,
+	Lightbulb,
 	PanelLeft,
 	Pin,
 	PinOff,
@@ -91,12 +92,13 @@ import {
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
 import { prefetchEditorHandoffState } from "../hooks/useEditorHandoff";
 import { dropdownMenuKit, MenuEntries, MenuKitContext, type MenuEntry } from "./menu-model";
-import { isArchivedSession } from "../lib/standalone-archive";
+import { archivedProjectSessions, isArchivedSession } from "../lib/standalone-archive";
+import { requestDeleteOrchestrator } from "./ArchiveModalHost";
 import { hasTrustedApiBaseUrl } from "../lib/api-client";
 import { useCommandPaletteEnabled } from "../hooks/useCommandPaletteEnabled";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { canResumeAgent, resumeAgentOnOpen } from "../hooks/useCanResumeAgent";
-import { cloudSessionsQueryKey, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
+import { cloudSessionsQueryKey, useOpenedOrchestratorWorkers, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { useCloudOffering } from "../hooks/useCloudOffering";
 import { useUnreadCommentThreads } from "../hooks/useCommentThreads";
 import { conversationQueryKey, conversationQueryOptions, refreshLocalConversationOnce, refreshRemoteConversationOnce } from "../hooks/useConversation";
@@ -167,6 +169,7 @@ import { useSidebarOrderStore } from "../stores/sidebar-order-store";
 import { useSessionImportStore } from "../stores/session-import-store";
 import { isSessionUnread, sessionReadKey, useSessionReadStore, useSessionUnread } from "../stores/session-read-store";
 import { useOrchestratorReplyState } from "../stores/orchestrator-reply-store";
+import { usePlanningChats } from "./planning/usePlanning";
 import { applyOrder, EMPTY_GROUP_ORDER, type GroupOrder, isPinnedWorker, listsOrchestratorRows, type OrchestratorGroup, orchestratorGroups, orchestratorOrderKey, orderGroupSessions, pinnedFirst, pruneGroupOrder, splitGroupOrder } from "../lib/sidebar-order";
 import { useSessionWorkflowPlanQuery } from "../hooks/useWorkflowPlanQuery";
 import { useKeybindingsStore } from "../stores/keybindings-store";
@@ -1853,6 +1856,10 @@ const ProjectItem = memo(function ProjectItem({
 	const isAgent = workspace.standaloneAgent === true;
 	// A local project lists its orchestrators, each with its workers.
 	const orchestratorRows = listsOrchestratorRows(workspace);
+	// Planning exists for local projects only; its "?" shows as soon as a menu opens.
+	const planningChats = usePlanningChats(workspace.id, { enabled: orchestratorRows });
+	const planningNeedsYou = planningChats.data?.some((chat) => chat.awaitingAnswer) ?? false;
+	const navigate = useNavigate();
 	const activeProjectMatches = selection.activeProjectId === workspace.id;
 	const projectHeaderRef = useRef<HTMLDivElement>(null);
 	const projectSessionsRef = useRef<HTMLDivElement>(null);
@@ -2142,7 +2149,7 @@ const ProjectItem = memo(function ProjectItem({
 		// Scratchpad's is its own section's row. A noun, not "Archive", so it never
 		// reads as archiving the project. Hidden while empty, as the board's button
 		// and the Cmd+K command are.
-		const archivedCount = isStandalone ? 0 : workerSessions(workspace.sessions).filter(isArchivedSession).length;
+		const archivedCount = isStandalone ? 0 : archivedProjectSessions(workspace.sessions).length;
 		const rest: MenuEntry[] = [
 			// A new task in someone else's agent is a dead end: it takes no session but its own.
 			...(!isAgent
@@ -2247,6 +2254,19 @@ const ProjectItem = memo(function ProjectItem({
 				label: t("sidebar.openBoard"),
 				onSelect: () => selection.goProject(workspace.id),
 				accelerator: "d",
+			},
+			{
+				kind: "item",
+				id: "planning",
+				icon: <Lightbulb aria-hidden="true" />,
+				label: t("planning.common.title"),
+				...(planningNeedsYou
+					? {
+						trailing: <QuestionMark className="text-status-in-review" />,
+						ariaLabel: t("planning.panel.menuNeedsYou"),
+					}
+					: {}),
+				onSelect: () => void navigate({ to: "/projects/$projectId/planning", params: { projectId: workspace.id } }),
 			},
 			...addEntries(),
 			{ kind: "separator", id: "add-sep" },
@@ -2674,7 +2694,7 @@ function OrchestratorSessions({
 	plain: boolean;
 }) {
 	const { t } = useTranslation();
-	const { orchestrator, workers } = group;
+	const { orchestrator, workers, hasListedWorkers } = group;
 	const expanded = useSidebarOrderStore((state) => state.expandedOrchestratorIds.includes(orchestrator.id));
 	const setExpanded = useSidebarOrderStore((state) => state.setOrchestratorExpanded);
 	const [sessionOrder, setSessionOrder] = useGroupOrder(workers);
@@ -2723,18 +2743,21 @@ function OrchestratorSessions({
 	);
 	const issueNumber = useSessionWorkflowPlanQuery(orchestrator.id).plan?.issue.number;
 	const hasWorkers = workers.length > 0;
+	const rememberedWorkers = useSidebarOrderStore((state) => state.orchestratorIdsWithWorkers.includes(orchestrator.id));
+	useEffect(() => {
+		if (hasListedWorkers) useSidebarOrderStore.getState().noteOrchestratorWorkers(orchestrator.id);
+	}, [hasListedWorkers, orchestrator.id]);
 	// A question outranks a red alert, as the project's own marker does.
 	const workerIndicators = workers.filter((worker) => worker.isTerminated !== true).map((worker) => getSessionRowIndicator(worker));
 	const workerAlert = workerIndicators.find((indicator) => indicator === "input") ?? workerIndicators.find(isUrgentMarker);
 	const orchestratorRow = useMemo(
 		() => ({
 			issueNumber,
-			hasWorkers,
 			expanded,
 			onToggle: () => setExpanded(orchestrator.id, !expanded),
 			workerAlert,
 		}),
-		[expanded, hasWorkers, issueNumber, orchestrator.id, setExpanded, workerAlert],
+		[expanded, issueNumber, orchestrator.id, setExpanded, workerAlert],
 	);
 	const openOrchestrator = useLatestCallback(() => selection.goSession(workspace.id, orchestrator.id));
 	const handleOrchestratorKilled = useLatestCallback((killed: WorkspaceSession) => {
@@ -2778,7 +2801,42 @@ function OrchestratorSessions({
 					) : null}
 				</div>
 			) : null}
+			{expanded ? (
+				<OpenedOrchestratorStatus
+					hadWorkers={hasListedWorkers || rememberedWorkers}
+					orchestratorId={orchestrator.id}
+					workers={workers}
+				/>
+			) : null}
 		</div>
+	);
+}
+
+/**
+ * Asks the daemon again when an orchestrator is opened; "no workers" shows only
+ * once it has answered that way, never while asking or after a failed read.
+ */
+function OpenedOrchestratorStatus({
+	orchestratorId,
+	workers,
+	hadWorkers,
+}: {
+	orchestratorId: string;
+	workers: WorkspaceSession[];
+	hadWorkers: boolean;
+}) {
+	const { t } = useTranslation();
+	const { data, answered } = useOpenedOrchestratorWorkers(orchestratorId);
+	const any = data?.any;
+	useEffect(() => {
+		if (any) useSidebarOrderStore.getState().noteOrchestratorWorkers(orchestratorId);
+	}, [any, orchestratorId]);
+	if (workers.length > 0 || !answered || !data || data.live) return null;
+	// Where the workers would be, level with their titles. Text only.
+	return (
+		<p className="m-0 truncate py-1.5 pl-12 pr-2.5 text-xs text-passive" data-orchestrator-no-workers="">
+			{hadWorkers || data.any ? t("sidebar.noWorkersRunning") : t("sidebar.noWorkersYet")}
+		</p>
 	);
 }
 
@@ -3182,7 +3240,6 @@ type SessionReorder = Pick<SortableRow, "isDragging" | "listeners" | "setActivat
 
 type OrchestratorRowProps = {
 	issueNumber?: number;
-	hasWorkers: boolean;
 	expanded: boolean;
 	onToggle: () => void;
 	/** A hidden worker's urgent marker (a question or a red alert) the collapsed row shows. */
@@ -3410,7 +3467,7 @@ const SessionRow = memo(function SessionRow({
 								// In the tree the pill starts after the arm, so the dot keeps the
 								// reference's 8px inset from the pill's edge.
 								tree ? cn("pl-0.5", TREE_ROW_HIT_CLASS) : "pl-1.5",
-								(orchestratorRow ? orchestratorRow.hasWorkers : session.isPinned || (session.lastInteractionAt ?? session.lastUserMessageAt)) ? "pr-[36px]" : "pr-2.5",
+								(orchestratorRow || session.isPinned || (session.lastInteractionAt ?? session.lastUserMessageAt)) ? "pr-[36px]" : "pr-2.5",
 								!reorder?.isDragging &&
 									"group-hover/session-row:pr-sidebar-project-actions focus-visible-in-session-row:pr-sidebar-project-actions",
 								reorder && "cursor-grab active:cursor-grabbing",
@@ -3528,9 +3585,9 @@ const SessionRow = memo(function SessionRow({
 				</HoverCardContent>
 			) : null}
 			</HoverCard>
-			<ContextMenuContent className="w-48">
+			<ContextMenuContent className={orchestratorRow ? "w-60" : "w-48"}>
 				{/* Archiving is the owner workspace's; a guest's archive would always be refused. */}
-				<SessionContextMenuItems onArchive={session.cloud?.shared ? undefined : () => setArchiveOpen(true)} onRename={beginRename} renameFirst={Boolean(orchestratorRow)} session={session} />
+				<SessionContextMenuItems onArchive={session.cloud?.shared ? undefined : () => setArchiveOpen(true)} onDelete={orchestratorRow && !session.cloud ? () => requestDeleteOrchestrator(session) : undefined} onRename={beginRename} renameFirst={Boolean(orchestratorRow)} session={session} />
 			</ContextMenuContent>
 		</ContextMenu>
 	);
@@ -3553,7 +3610,7 @@ const SessionMessageAge = memo(function SessionMessageAge({ session }: { session
 	);
 });
 
-/** An orchestrator row's trailing controls: its ⋮ menu on hover and, with workers, their chevron. */
+/** An orchestrator row's trailing controls: its ⋮ menu on hover and the workers' chevron, always shown. */
 function OrchestratorActions({
 	session,
 	row,
@@ -3594,30 +3651,28 @@ function OrchestratorActions({
 								<MoreVertical aria-hidden="true" />
 							</Button>
 						</DropdownMenuTrigger>
-						<DropdownMenuContent side="right" align="start" className="w-48">
+						<DropdownMenuContent side="right" align="start" className="w-60">
 							<MenuKitContext.Provider value={dropdownMenuKit}>
-								<SessionContextMenuItems onArchive={() => onArchiveOpenChange(true)} onRename={onRename} renameFirst session={session} />
+								<SessionContextMenuItems onArchive={() => onArchiveOpenChange(true)} onDelete={session.cloud ? undefined : () => requestDeleteOrchestrator(session)} onRename={onRename} renameFirst session={session} />
 							</MenuKitContext.Provider>
 						</DropdownMenuContent>
 					</DropdownMenu>
 				</div>
-				{row.hasWorkers ? (
-					<Button
-						size="icon-xs"
-						variant="quiet"
-						data-telemetry-id="sidebar.orchestrator_toggle"
-						aria-expanded={row.expanded}
-						aria-label={t("sidebar.toggleWorkers", { name: session.title })}
-						className={cn(SESSION_ACTION_CLASS, "pointer-events-auto")}
-						onClick={(event) => {
-							event.stopPropagation();
-							row.onToggle();
-						}}
-						type="button"
-					>
-						<ChevronRight aria-hidden="true" className={cn("transition-[rotate] duration-normal motion-reduce:transition-none", row.expanded && "rotate-90")} />
-					</Button>
-				) : null}
+				<Button
+					size="icon-xs"
+					variant="quiet"
+					data-telemetry-id="sidebar.orchestrator_toggle"
+					aria-expanded={row.expanded}
+					aria-label={t("sidebar.toggleWorkers", { name: session.title })}
+					className={cn(SESSION_ACTION_CLASS, "pointer-events-auto")}
+					onClick={(event) => {
+						event.stopPropagation();
+						row.onToggle();
+					}}
+					type="button"
+				>
+					<ChevronRight aria-hidden="true" className={cn("transition-[rotate] duration-normal motion-reduce:transition-none", row.expanded && "rotate-90")} />
+				</Button>
 			</div>
 			<SessionArchiveDialog
 				onConfirm={({ deleteArtifacts }) => {

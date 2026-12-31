@@ -40,6 +40,8 @@ export type MenuEntry =
 			shortcutId?: AppShortcutId;
 			/** One letter that runs this row while its menu is open, shown as the row's hint. */
 			accelerator?: string;
+			/** A trailing mark that reports state; give `ariaLabel` the spoken form. */
+			trailing?: ReactNode;
 			/** A muted trailing count in the hint column; give `ariaLabel` the spoken form. */
 			count?: number;
 			disabled?: boolean;
@@ -225,6 +227,7 @@ export function MenuEntries({ entries }: { entries: MenuEntry[] }) {
 								{entry.shortcut ? <kit.Shortcut aria-hidden="true">{entry.shortcut}</kit.Shortcut> : null}
 								{!entry.shortcut && entry.shortcutId ? <AppShortcutHint id={entry.shortcutId} /> : null}
 								{!entry.shortcut && !entry.shortcutId && accelerator ? <kit.Shortcut aria-hidden="true">{accelerator.toUpperCase()}</kit.Shortcut> : null}
+								{entry.trailing ? <span aria-hidden="true" className="ml-auto flex pl-2">{entry.trailing}</span> : null}
 								{entry.count !== undefined ? <kit.Shortcut aria-hidden="true">{entry.count}</kit.Shortcut> : null}
 							</kit.Item>
 						);

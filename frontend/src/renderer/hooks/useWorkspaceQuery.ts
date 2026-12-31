@@ -3,7 +3,7 @@ import { type QueryClient, useQueries, useQuery, useQueryClient, type Query } fr
 import { useRemoteUnpinStore, withRemoteUnpins } from "../stores/remote-unpin-store";
 import { cleanUpLegacyPreparedCloudSessions } from "../lib/cloud-session-prestart";
 import type { TraySessionEntry } from "../../shared/tray";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useStableArray } from "./useStable";
 import type { components } from "../../api/schema";
@@ -475,6 +475,56 @@ export const workspaceQueryOptions = {
 
 export const workspaceRefetchInterval = (query: Query<WorkspaceSummary[]>) =>
 	workspaceStatusesChecking(query.state.data) ? 300 : 15_000;
+
+const openingReads = new WeakMap<QueryClient, Promise<void>>();
+
+/**
+ * One read of the shared list, asked for after this call and shared by everything
+ * opened in the same tick. A read already under way is dropped for it.
+ */
+function readWorkspacesFromNow(queryClient: QueryClient): Promise<void> {
+	let read = openingReads.get(queryClient);
+	if (!read) {
+		read = Promise.resolve().then(() => {
+			openingReads.delete(queryClient);
+			return queryClient.refetchQueries({ queryKey: workspaceQueryKey, exact: true });
+		});
+		openingReads.set(queryClient, read);
+	}
+	return read;
+}
+
+/**
+ * The workers of an orchestrator just opened, from the shared list. The list may
+ * have fallen behind, so opening reads it again, and only once that read has
+ * answered can `answered` say the orchestrator has no workers.
+ */
+export function useOpenedOrchestratorWorkers(orchestratorId: string) {
+	const queryClient = useQueryClient();
+	const [answeredFor, setAnsweredFor] = useState<string>();
+	useEffect(() => {
+		let open = true;
+		const answered = () => {
+			if (open) setAnsweredFor(orchestratorId);
+		};
+		// A failed read counts too: the next one that succeeds is newer than the opening.
+		void readWorkspacesFromNow(queryClient).then(answered, answered);
+		return () => {
+			open = false;
+		};
+	}, [orchestratorId, queryClient]);
+	const select = useCallback(
+		(workspaces: WorkspaceSummary[]) => {
+			const created = workspaces
+				.flatMap((workspace) => workspace.sessions)
+				.filter((session) => session.orchestratorSessionId === orchestratorId && !isOrchestratorSession(session));
+			return { any: created.length > 0, live: created.some((session) => session.isTerminated !== true) };
+		},
+		[orchestratorId],
+	);
+	const { data, isSuccess } = useQuery({ ...workspaceQueryOptions, select, refetchOnMount: false });
+	return { data, answered: isSuccess && answeredFor === orchestratorId };
+}
 
 /**
  * Drives the workspace poll from one place. Mounted once by the shell; it never

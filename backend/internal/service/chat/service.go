@@ -56,6 +56,9 @@ type SessionReader interface {
 
 // Service owns the live Chat controllers.
 type Service struct {
+	// planningAnswers takes the answers of the question cards planning raises.
+	planningAnswers PlanningAnswers
+
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
 	store                  Store
@@ -97,6 +100,8 @@ type Service struct {
 	// moving to, until its wake succeeds or fails.
 	versionSwitchMu sync.Mutex
 	versionSwitches map[domain.SessionID]string
+	// controllerStarted hears of every session whose controller just went live.
+	controllerStarted func(domain.SessionID)
 	// versionSwitchObserver hears how each such move ended.
 	versionSwitchObserver func(id domain.SessionID, version, result string)
 	viewMu                sync.Mutex
@@ -553,6 +558,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	if owner.Kind == domain.ConversationOwnerReview {
 		cfg.ReadOnly = true
 	}
+	applyPlanningLaunch(&cfg)
 	if target := cfg.AwakeReconnectTarget; target != nil {
 		s.mu.Lock()
 		candidate, exists := s.awakeInterrupted[owner]
@@ -1247,6 +1253,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	controller := newController(
 		cfg.SessionID, owner, conversation, generation, cfg.Harness, cfg.WorkspacePath, conv, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	controller.orchestrator = cfg.Kind == domain.KindOrchestrator
+	controller.usesProjectFolder = cfg.Kind.UsesProjectFolder()
 	controller.reattached = liveReconnect
 	if owner.Kind != domain.ConversationOwnerReview {
 		controller.artifactDir = s.sessionArtifactDir(ctx, cfg.SessionID)
@@ -1488,7 +1495,11 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	s.startConfigs[owner] = cloneStartConfig(cfg)
 	delete(s.awakeInterrupted, owner)
 	controller.start()
+	announce := s.controllerStarted
 	s.mu.Unlock()
+	if announce != nil && owner.Kind == domain.ConversationOwnerSession {
+		announce(cfg.SessionID)
+	}
 
 	// Drop the registry entry when the provider stream ends, so a later command
 	// reports ErrNoController instead of writing into a dead controller.
@@ -1941,6 +1952,9 @@ func (s *Service) ResolveInput(
 ) error {
 	if _, err := s.requireChatSession(ctx, id); err != nil {
 		return err
+	}
+	if strings.HasPrefix(requestID, ports.PlanningQuestionRequestPrefix) && s.planningAnswers != nil {
+		return s.planningAnswers.AnswerCard(ctx, id, requestID, response)
 	}
 	controller, err := s.Controller(id)
 	if err != nil {
@@ -3010,6 +3024,9 @@ func (s *Service) SetConfigOption(
 	if err != nil {
 		return nil, err
 	}
+	if record.Kind == domain.KindPlanner && configID == "mode" {
+		return nil, errPlanningChatReadOnly()
+	}
 	controller, release, err := s.workingController(ctx, id)
 	if err != nil {
 		return nil, err
@@ -3240,6 +3257,11 @@ func (s *Service) SetTurnSettings(
 	return s.setTurnSettings(ctx, controller, domain.SessionConversationOwner(id), settings)
 }
 
+// errPlanningChatReadOnly refuses anything that would let a planning chat write.
+func errPlanningChatReadOnly() error {
+	return apierr.Conflict("PLANNING_CHAT_READ_ONLY", "A planning chat is always read-only", nil)
+}
+
 // ErrReviewerPermissionsFixed rejects changes to unattended reviewer approval policy.
 var ErrReviewerPermissionsFixed = errors.New("reviewer approval permissions are fixed")
 
@@ -3259,6 +3281,15 @@ func (s *Service) setTurnSettings(ctx context.Context, controller *Controller, o
 	previous := controller.Settings()
 	if owner.Kind == domain.ConversationOwnerReview && settings.ApprovalMode != previous.ApprovalMode {
 		return domain.ConversationSettings{}, ErrReviewerPermissionsFixed
+	}
+	if owner.Kind == domain.ConversationOwnerSession && settings.ApprovalMode != previous.ApprovalMode {
+		record, found, err := s.sessions.GetSession(ctx, domain.SessionID(owner.ID))
+		if err != nil {
+			return domain.ConversationSettings{}, err
+		}
+		if found && record.Kind == domain.KindPlanner {
+			return domain.ConversationSettings{}, errPlanningChatReadOnly()
+		}
 	}
 	settings.OpenCodeMode = previous.OpenCodeMode
 	// A choice the agent cannot take is refused. Only a change is checked, so a
@@ -3331,10 +3362,16 @@ func (s *Service) relayChatTurn(
 	text, clientMessageID string,
 	options ports.MessageDeliveryOptions,
 ) (string, error) {
+	// Words the person wrote are still AO's delivery, except their answer to a
+	// planning question, which the chat shows as their message.
+	origin := domain.MessageOriginAutomation
+	if options.AuthoredByUser && strings.HasPrefix(clientMessageID, ports.PlanningAnswerMessagePrefix) {
+		origin = domain.MessageOriginHuman
+	}
 	msg := s.resolveSteerSender(ctx, ports.ChatUserMessage{
 		Text: text, ClientMessageID: clientMessageID,
 		SenderSessionID: options.SenderSessionID, InteractionAt: options.InteractionAt,
-		Origin: domain.MessageOriginAutomation, AuthoredByUser: options.AuthoredByUser,
+		Origin: origin, AuthoredByUser: options.AuthoredByUser,
 	})
 	// A relay never wakes a sleeping session inline: it queues and wakes in the
 	// background, as a user's send does. Waking here would hold the caller

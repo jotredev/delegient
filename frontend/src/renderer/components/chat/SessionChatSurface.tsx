@@ -73,6 +73,9 @@ import { CONTINUE_STOPPED_TURN_PROMPT, ChatWorkspace, SENT_OUTSIDE_TRANSCRIPT, c
 import { startingConversationSnapshot } from "./OrchestratorStartingChat";
 import { hasProviderPermissionMode, withUltracode } from "./TurnSettingsBar";
 
+/** The agents that can run a chat read-only. */
+const PLANNING_AGENTS = ["claude-code", "codex"] as const;
+
 export interface ConversationWorkState {
 	controllerBusy: boolean;
 	hasRunningTurn: boolean;
@@ -131,7 +134,13 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	arriving,
 	onConversationWorkChange,
 	interfaceSwitch,
+	planning = false,
 }: {
+	/**
+	 * A planning chat inside the Planning frame: no header or side chats, a fixed
+	 * read-only permission, only the agents that can run it, and no file restore.
+	 */
+	planning?: boolean;
 	/** The switch to the terminal view, for states without the tab strip and its menu, and its error. */
 	interfaceSwitch?: { control: ReactNode; errorNotice?: ReactNode };
 	sideChatContainer?: HTMLDivElement | null;
@@ -371,9 +380,9 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	const account = accountSwitch.choice;
 	const agentSwitch = useMemo(
 		() => currentHarness && !session.cloud && !newWorkDisabled
-			? { projectId: session.workspaceId, hostId, pending: pendingSwitch, pendingPermissionModes, chatPermissionMode, onPendingChange: choosePendingSwitch, disabled: switchBlocked, ultracode, autoCompact, account }
+			? { projectId: session.workspaceId, hostId, pending: pendingSwitch, pendingPermissionModes, chatPermissionMode, onPendingChange: choosePendingSwitch, disabled: switchBlocked, ultracode, autoCompact, account, only: planning ? PLANNING_AGENTS : undefined }
 			: undefined,
-		[account, autoCompact, chatPermissionMode, choosePendingSwitch, currentHarness, hostId, newWorkDisabled, pendingPermissionModes, pendingSwitch, session.cloud, session.workspaceId, switchBlocked, ultracode],
+		[account, autoCompact, chatPermissionMode, choosePendingSwitch, currentHarness, hostId, newWorkDisabled, pendingPermissionModes, pendingSwitch, planning, session.cloud, session.workspaceId, switchBlocked, ultracode],
 	);
 	useEffect(() => {
 		if (acceptedLocalTurnObserved && pendingAcceptedTurnId) {
@@ -503,7 +512,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 		revealPending();
 		return subscribeSessionSearchReveal(uiSessionId, revealPending);
 	}, [onSelectChat, uiSessionId]);
-	const sideEnabled = useSideChatsAvailable(session, hostId) && !unavailable;
+	const sideEnabled = useSideChatsAvailable(session, hostId) && !unavailable && !planning;
 	const sideCreationEnabled = sideEnabled && Boolean(snapshot && can(snapshot, "resume"));
 	// A background task opens in its own temporary side-panel tab.
 	const openBackgroundTask = useCallback((task: BackgroundTask) => {
@@ -970,7 +979,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				models={models}
 				onChooseSettings={hasProviderMode ? undefined : commands.chooseSettings}
 				// A Scratchpad session has no project to remember a mode for.
-				onRememberPermissions={session.workspaceId === STANDALONE_WORKSPACE_ID || (can(renderSnapshot, "config_options") && !configOptions.loaded)
+				onRememberPermissions={planning || session.workspaceId === STANDALONE_WORKSPACE_ID || (can(renderSnapshot, "config_options") && !configOptions.loaded)
 					? undefined : projectPermissions.remember}
 				rememberPermissionsPending={projectPermissions.pending}
 				rememberPermissionsError={projectPermissions.error}
@@ -983,7 +992,10 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				compacting={commands.compacting}
 				compactUnavailable={commands.compactUnavailable}
 				onRollback={commands.rollback}
-				onPreviewRollback={commands.previewRollback}
+				// The daemon never restores a planning chat's files, so none are offered.
+				onPreviewRollback={planning ? undefined : commands.previewRollback}
+				hideHeader={planning}
+				permissionNote={planning ? t("planning.chat.readOnly") : undefined}
 				rollbackPending={commands.rollbackPending}
 				rollbackError={commands.rollbackError}
 				onOpenFiles={onOpenFiles}

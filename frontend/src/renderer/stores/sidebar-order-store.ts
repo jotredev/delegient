@@ -4,6 +4,7 @@ export const PROJECT_ORDER_STORAGE_KEY = "ao.sidebar.project-order";
 const PENDING_CREATED_PROJECTS_STORAGE_KEY = "ao.sidebar.pending-created-projects";
 export const PINNED_PROJECTS_STORAGE_KEY = "ao.sidebar.pinned-projects";
 export const EXPANDED_ORCHESTRATORS_STORAGE_KEY = "ao.sidebar.expanded-orchestrators";
+export const ORCHESTRATORS_WITH_WORKERS_STORAGE_KEY = "ao.sidebar.orchestrators-with-workers";
 
 function readStoredOrder(storageKey: string): string[] {
 	try {
@@ -25,6 +26,9 @@ type SidebarOrderState = {
 	/** Orchestrators whose workers are shown; all start collapsed. */
 	expandedOrchestratorIds: string[];
 	setOrchestratorExpanded: (orchestratorId: string, expanded: boolean) => void;
+	/** Orchestrators seen with a worker: a deleted worker leaves no other trace. */
+	orchestratorIdsWithWorkers: string[];
+	noteOrchestratorWorkers: (orchestratorId: string) => void;
 	setProjectOrder: (order: readonly string[], pendingCreatedProjectIds?: readonly string[]) => void;
 	moveProjectToTop: (projectId: string) => void;
 	setProjectPinned: (projectId: string, pinned: boolean) => void;
@@ -51,6 +55,16 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 			window.localStorage.setItem(EXPANDED_ORCHESTRATORS_STORAGE_KEY, JSON.stringify(next));
 		} catch {}
 		set({ expandedOrchestratorIds: next });
+	},
+	orchestratorIdsWithWorkers: readStoredOrder(ORCHESTRATORS_WITH_WORKERS_STORAGE_KEY),
+	noteOrchestratorWorkers: (orchestratorId) => {
+		const current = get().orchestratorIdsWithWorkers;
+		if (current.includes(orchestratorId)) return;
+		const next = [...current, orchestratorId];
+		try {
+			window.localStorage.setItem(ORCHESTRATORS_WITH_WORKERS_STORAGE_KEY, JSON.stringify(next));
+		} catch {}
+		set({ orchestratorIdsWithWorkers: next });
 	},
 	setProjectOrder: (order, pendingCreatedProjectIds = []) => {
 		const current = get();

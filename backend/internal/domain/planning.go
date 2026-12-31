@@ -1,0 +1,161 @@
+package domain
+
+import (
+	"errors"
+	"time"
+)
+
+// Project planning: ideas talked through in planning chats, their documents,
+// the questions still to decide, and the orchestrators they were launched into.
+
+// PlanningIdeaStatus is derived on read and never stored.
+type PlanningIdeaStatus string
+
+// Idea statuses, in the order in which they win.
+const (
+	PlanningIdeaDone     PlanningIdeaStatus = "done"
+	PlanningIdeaRunning  PlanningIdeaStatus = "running"
+	PlanningIdeaNeedsYou PlanningIdeaStatus = "needs_you"
+	PlanningIdeaReady    PlanningIdeaStatus = "ready"
+	PlanningIdeaPaused   PlanningIdeaStatus = "paused"
+	PlanningIdeaNew      PlanningIdeaStatus = "idea"
+)
+
+// PlanningIdeaPausedAfter is how long an unfinished idea goes without activity
+// before it reads as paused.
+const PlanningIdeaPausedAfter = 72 * time.Hour
+
+// PlanningAuthor is who wrote a version of an idea's document.
+type PlanningAuthor string
+
+// Document authors.
+const (
+	PlanningAuthorAgent PlanningAuthor = "agent"
+	PlanningAuthorUser  PlanningAuthor = "user"
+)
+
+// PlanningIssue is the tracker issue an idea is tied to.
+type PlanningIssue struct {
+	Provider string
+	Repo     string
+	Number   int
+	URL      string
+	// ClosedAt is set once the issue was seen closed as completed.
+	ClosedAt *time.Time
+}
+
+// PlanningIdea is one stored idea.
+type PlanningIdea struct {
+	ID            string
+	ProjectID     ProjectID
+	ChatSessionID SessionID // empty once its chat is deleted
+	Title         string
+	Summary       string
+	// Body is the stored, editable Markdown. The document a person reads also
+	// lists the pending questions.
+	Body     string
+	Locale   string
+	Version  int
+	Author   PlanningAuthor
+	Complete bool // the agent found nothing left to decide
+	DoneAt   *time.Time
+	Issue    *PlanningIssue
+	// IssueRequestedAt marks an issue creation that has not been confirmed.
+	IssueRequestedAt *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// PlanningIdeaVersion is one saved version of an idea's document.
+type PlanningIdeaVersion struct {
+	Version   int
+	Title     string
+	Summary   string
+	Body      string
+	Author    PlanningAuthor
+	CreatedAt time.Time
+}
+
+// PlanningQuestion is one thing still to decide about an idea.
+type PlanningQuestion struct {
+	ID         string
+	IdeaID     string
+	Text       string
+	Options    []string
+	Answer     string
+	AskedAt    time.Time
+	AnsweredAt *time.Time
+	// NeedsDelivery is set when the answer has to reach the chat as a message.
+	NeedsDelivery bool
+	DeliveredAt   *time.Time
+}
+
+// Pending reports whether the question still waits for an answer.
+func (q PlanningQuestion) Pending() bool { return q.AnsweredAt == nil }
+
+// PlanningLaunch is one orchestrator an idea was launched into.
+type PlanningLaunch struct {
+	ID                    string
+	IdeaID                string
+	OrchestratorSessionID SessionID
+	RequestID             string
+	IntegratedAt          *time.Time
+	CreatedAt             time.Time
+}
+
+// PlanningLaunchPR is a pull request a launched idea's orchestrator produced.
+type PlanningLaunchPR struct {
+	URL    string
+	Number int
+	Merged bool
+	Closed bool
+	// Final marks the plan's final pull request.
+	Final bool
+}
+
+// PlanningLaunchWork is what was last seen of a launch's work.
+type PlanningLaunchWork struct {
+	PlanID string
+	// PendingWorkers had no pull request yet.
+	PendingWorkers []SessionID
+	PRs            []PlanningLaunchPR
+}
+
+// Planning errors.
+var (
+	ErrPlanningIdeaNotFound     = errors.New("planning idea not found")
+	ErrPlanningQuestionNotFound = errors.New("planning question not found")
+	// ErrPlanningIdeaConflict: the idea changed since the version the writer read.
+	ErrPlanningIdeaConflict = errors.New("planning idea changed since it was read")
+)
+
+// PlanningIdeaFacts are the durable facts an idea's status is derived from.
+type PlanningIdeaFacts struct {
+	DoneByPerson bool
+	// The latest launch only: an idea launched again follows its new launch.
+	LaunchIntegrated  bool // its work merged, or its plan is integrated
+	OrchestratorLive  bool
+	IssueCompleted    bool
+	HasLaunch         bool
+	PendingQuestions  int
+	Complete          bool
+	LastActivity, Now time.Time
+}
+
+// DerivePlanningIdeaStatus returns the first status that applies.
+func DerivePlanningIdeaStatus(f PlanningIdeaFacts) PlanningIdeaStatus {
+	switch {
+	case f.DoneByPerson || f.LaunchIntegrated || f.IssueCompleted:
+		return PlanningIdeaDone
+	case f.HasLaunch && f.OrchestratorLive:
+		return PlanningIdeaRunning
+	case f.PendingQuestions > 0:
+		return PlanningIdeaNeedsYou
+	case f.Complete:
+		return PlanningIdeaReady
+	case f.Now.Sub(f.LastActivity) >= PlanningIdeaPausedAfter:
+		return PlanningIdeaPaused
+	default:
+		return PlanningIdeaNew
+	}
+}

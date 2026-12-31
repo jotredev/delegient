@@ -420,7 +420,7 @@ func (m *Manager) resumeAcceptedCleanup(ctx context.Context, rec domain.SessionR
 	if err != nil {
 		return err
 	}
-	if !workspaceProject && rec.Metadata.WorkspacePath == "" {
+	if !workspaceProject && teardownWorkspaceInfo(rec).Path == "" {
 		return m.recordWorkspaceCleanup(ctx, rec, domain.DispositionNotApplicable, "", false)
 	}
 	_, refusal := m.cleanupWorkspaceUnderGate(ctx, rec, workspaceInfo(rec))
@@ -488,7 +488,7 @@ func (m *Manager) DeleteSession(ctx context.Context, id domain.SessionID, cleanu
 	if !rec.IsTerminated {
 		return fmt.Errorf("delete %s: %w", id, ErrSessionNotTerminated)
 	}
-	if rec.Metadata.WorkspacePath != "" && !m.workspaceCleanupSettled(ctx, rec) {
+	if rec.Metadata.WorkspacePath != "" && !rec.Kind.UsesProjectFolder() && !m.workspaceCleanupSettled(ctx, rec) {
 		return fmt.Errorf("delete %s: %w", id, ErrWorkspaceNotReleased)
 	}
 	if rows, err := m.store.ListSessionWorktrees(ctx, id); err != nil {
@@ -529,6 +529,15 @@ func (m *Manager) DeleteSession(ctx context.Context, id domain.SessionID, cleanu
 	}
 	m.cleanupSystemPromptDir(id)
 	m.cleanupAttachments(ctx, id)
+	if rec.Kind.UsesProjectFolder() {
+		if err := os.RemoveAll(m.plannerFilesDir(id)); err != nil {
+			m.logger.Warn("delete: planning chat attachments", "sessionID", id, "error", err)
+		}
+		// RemoveAll removes the links, never what they point to.
+		if err := os.RemoveAll(m.plannerCodexHome(id)); err != nil {
+			m.logger.Warn("delete: planning chat Codex folder", "sessionID", id, "error", err)
+		}
+	}
 	return nil
 }
 
@@ -537,7 +546,7 @@ func (m *Manager) DeleteSession(ctx context.Context, id domain.SessionID, cleanu
 // checks to refuse under the operation guard.
 func (m *Manager) cleanupBeforeDelete(ctx context.Context, id domain.SessionID) error {
 	rec, ok, err := m.store.GetSession(ctx, id)
-	if err != nil || !ok || !rec.IsTerminated || rec.Metadata.WorkspacePath == "" || m.workspaceCleanupSettled(ctx, rec) {
+	if err != nil || !ok || !rec.IsTerminated || rec.Metadata.WorkspacePath == "" || rec.Kind.UsesProjectFolder() || m.workspaceCleanupSettled(ctx, rec) {
 		return err
 	}
 	if h := runtimeHandle(rec.Metadata); h.ID != "" {

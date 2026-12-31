@@ -32,6 +32,7 @@ const (
 
 	stateClosedGH = "closed"
 	reasonNotPlan = "not_planned"
+	reasonDup     = "duplicate"
 
 	// List pagination — GitHub's per_page maxes at 100. ListFilter.Limit is
 	// an optional total-result cap; page size stays at the provider max.
@@ -137,6 +138,7 @@ var _ ports.Tracker = (*Tracker)(nil)
 // the /repos/{o}/{r}/issues endpoint conflates the two. List uses it to
 // filter PRs out client-side so the SM never sees a PR number as an issue.
 type ghIssue struct {
+	CreatedAt   time.Time        `json:"created_at"`
 	Number      int              `json:"number"`
 	Title       string           `json:"title"`
 	Body        string           `json:"body"`
@@ -196,6 +198,7 @@ func issueFromGH(owner, repo string, raw ghIssue) domain.Issue {
 		},
 		Title:     raw.Title,
 		Body:      raw.Body,
+		CreatedAt: raw.CreatedAt,
 		State:     mapStateFromGitHub(raw.State, raw.StateReason, labels),
 		URL:       raw.HTMLURL,
 		Labels:    labels,
@@ -215,7 +218,7 @@ func issueFromGH(owner, repo string, raw ghIssue) domain.Issue {
 // when both labels are present (the workflow is progress -> review -> done).
 func mapStateFromGitHub(state, reason string, labels []string) domain.NormalizedIssueState {
 	if strings.EqualFold(state, stateClosedGH) {
-		if strings.EqualFold(reason, reasonNotPlan) {
+		if strings.EqualFold(reason, reasonNotPlan) || strings.EqualFold(reason, reasonDup) {
 			return domain.IssueCancelled
 		}
 		return domain.IssueDone
@@ -352,6 +355,35 @@ func cloneIssues(in []domain.Issue) []domain.Issue {
 }
 
 // ---------------------------------------------------------------------------
+// CreateIssue
+// ---------------------------------------------------------------------------
+
+// CreateIssue opens one issue in the repository.
+func (t *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error) {
+	if repo.Provider != domain.TrackerProviderGitHub {
+		return domain.Issue{}, fmt.Errorf("%w: %w: provider=%q", ports.ErrIssueNotCreated, ErrWrongProvider, repo.Provider)
+	}
+	owner, name, err := parseGitHubRepo(repo.Native)
+	if err != nil {
+		return domain.Issue{}, fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	resp, err := t.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/%s/issues", owner, name), map[string]string{"title": title, "body": body})
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	var raw ghIssue
+	if err := json.Unmarshal(resp, &raw); err != nil {
+		return domain.Issue{}, fmt.Errorf("github tracker: unreadable created issue: %w", err)
+	}
+	if raw.Number <= 0 {
+		return domain.Issue{}, fmt.Errorf("github tracker: the created issue has no number")
+	}
+	return issueFromGH(owner, name, raw), nil
+}
+
+var _ ports.IssueCreator = (*Tracker)(nil)
+
+// ---------------------------------------------------------------------------
 // Preflight
 // ---------------------------------------------------------------------------
 
@@ -427,7 +459,12 @@ func (t *Tracker) roundTrip(ctx context.Context, method, path string, body any, 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return respBody, etag, nextPath, false, nil
 	}
-	return respBody, etag, nextPath, false, classifyError(resp, respBody)
+	err = classifyError(resp, respBody)
+	// A refused request created nothing; a timeout or server error may have.
+	if method == http.MethodPost && resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout {
+		err = fmt.Errorf("%w: %w", ports.ErrIssueNotCreated, err)
+	}
+	return respBody, etag, nextPath, false, err
 }
 
 func classifyError(resp *http.Response, body []byte) error {

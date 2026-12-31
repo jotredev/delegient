@@ -168,6 +168,36 @@ func schemaName(_ reflect.Type, defaultName string) string {
 // the drift test fails until the spec is regenerated, which flags the gap.
 var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names include reset-credit contracts; no credential value is stored here.
 	"DomainAutoSpawnPause":                                 "AutoSpawnPause",
+	"ControllersPlanningProjectParam":                      "PlanningProjectParam",
+	"ControllersPlanningIdeaParam":                         "PlanningIdeaParam",
+	"ControllersPlanningQuestionParam":                     "PlanningQuestionParam",
+	"ControllersPlanningIssueParam":                        "PlanningIssueParam",
+	"ControllersStartPlanningChatRequest":                  "StartPlanningChatRequest",
+	"ControllersPlanningChatResponse":                      "PlanningChatResponse",
+	"ControllersListPlanningChatsResponse":                 "ListPlanningChatsResponse",
+	"ControllersCreatePlanningIdeaRequest":                 "CreatePlanningIdeaRequest",
+	"ControllersUpdatePlanningIdeaRequest":                 "UpdatePlanningIdeaRequest",
+	"ControllersPlanningIdeaResponse":                      "PlanningIdeaResponse",
+	"ControllersListPlanningIdeasResponse":                 "ListPlanningIdeasResponse",
+	"ControllersMovePlanningIdeaRequest":                   "MovePlanningIdeaRequest",
+	"ControllersListPlanningIdeaVersionsResponse":          "ListPlanningIdeaVersionsResponse",
+	"ControllersAddPlanningQuestionRequest":                "AddPlanningQuestionRequest",
+	"ControllersAnswerPlanningQuestionRequest":             "AnswerPlanningQuestionRequest",
+	"ControllersPlanningIssueResponse":                     "PlanningIssueResponse",
+	"ControllersCreatePlanningIssuesRequest":               "CreatePlanningIssuesRequest",
+	"ControllersLaunchPlanningIdeasRequest":                "LaunchPlanningIdeasRequest",
+	"PlanningIssueResult":                                  "PlanningIssueResult",
+	"ControllersCreatePlanningIssuesResponse":              "CreatePlanningIssuesResponse",
+	"ControllersLaunchPlanningIdeasResponse":               "LaunchPlanningIdeasResponse",
+	"PlanningChatView":                                     "PlanningChat",
+	"PlanningIdeaView":                                     "PlanningIdea",
+	"PlanningIdeaDetailView":                               "PlanningIdeaDetail",
+	"PlanningVersionView":                                  "PlanningIdeaVersion",
+	"PlanningQuestionView":                                 "PlanningQuestion",
+	"PlanningIssueView":                                    "PlanningIssue",
+	"PlanningIssueRefView":                                 "PlanningIssueRef",
+	"PlanningLaunchView":                                   "PlanningLaunch",
+	"PlanningProgressView":                                 "PlanningProgress",
 	"DomainChatExcerptSnapshot":                            "ChatExcerptSnapshot",
 	"DomainChatExcerptRange":                               "ChatExcerptRange",
 	"DomainChatExcerptTurnSnapshot":                        "ChatExcerptTurnSnapshot",
@@ -596,6 +626,11 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersKillSessionResponse":                      "KillSessionResponse",
 	"ControllersRollbackSessionResponse":                  "RollbackSessionResponse",
 	"ControllersDeleteSessionResponse":                    "DeleteSessionResponse",
+	"ControllersDeleteOrchestratorRequest":                "DeleteOrchestratorRequest",
+	"ControllersDeleteOrchestratorResponse":               "DeleteOrchestratorResponse",
+	"ControllersOrchestratorKeptBranch":                   "OrchestratorKeptBranch",
+	"ControllersOrchestratorDeletionItem":                 "OrchestratorDeletionItem",
+	"ControllersOrchestratorDeletionResponse":             "OrchestratorDeletionResponse",
 	"ControllersSendSessionMessageRequest":                "SendSessionMessageRequest",
 	"ControllersSendSessionMessageResponse":               "SendSessionMessageResponse",
 	"ControllersDelegateTaskRequest":                      "DelegateTaskRequest",
@@ -1015,6 +1050,7 @@ func operations() []operation {
 	ops = append(ops, linkPreviewOperations()...)
 	ops = append(ops, prPreviewOperations()...)
 	ops = append(ops, sessionSearchOperations()...)
+	ops = append(ops, planningOperations()...)
 	return ops
 }
 
@@ -4849,6 +4885,34 @@ func sessionOperations() []operation {
 				// Conflict: the session is live, its worktree is not cleaned up
 				// yet (or cleanup-first kept it), or its turns belong to a
 				// conversation that outlives it.
+				{http.StatusConflict, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/deletion", id: "checkOrchestratorDeletion", tag: "sessions",
+			summary:    "List what deleting an orchestrator with its workers would lose",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.OrchestratorDeletionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/deletion", id: "deleteOrchestrator", tag: "sessions",
+			summary:    "Stop and permanently delete an orchestrator, its workers and everything they occupy",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.DeleteOrchestratorRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.DeleteOrchestratorResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				// Conflict: there is pending work not acknowledged, or the
+				// deletion stopped halfway and can be repeated.
 				{http.StatusConflict, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},

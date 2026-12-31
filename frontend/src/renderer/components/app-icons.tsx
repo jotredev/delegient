@@ -235,6 +235,7 @@ import {
 	AlignLeft as LucideAlignLeft,
 	Coins as LucideCoins,
 	MessageSquareText as LucideMessageSquareText,
+	Lightbulb as LucideLightbulb,
 	type LucideIcon as LucideComponent,
 } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -426,6 +427,7 @@ export const Lock = fromMyna(MynaLock, "lock");
 export const LogIn = fromMyna(MynaLogin, "log-in");
 export const LogOut = fromMyna(MynaLogout, "log-out");
 export const Maximize2 = fromMyna(MynaMaximize, "maximize-2");
+export const Lightbulb = fromLucide(LucideLightbulb, "lightbulb");
 export const MessageSquare = fromMyna(MynaMessage, "message-square", "full");
 export const MessageSquareText = fromLucide(LucideMessageSquareText, "message-square-text");
 export const MessageSquareDiff = fromLucide(LucideMessageSquareDiff, "message-square-diff");

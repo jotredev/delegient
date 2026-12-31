@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/agentauth"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/computeruse"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
@@ -1548,6 +1549,45 @@ type RollbackSessionResponse struct {
 type DeleteSessionQuery struct {
 	Cleanup       bool `query:"cleanup,omitempty" description:"When true, a worktree that is still on disk is cleaned up first, the way session cleanup does it; a dirty or locked worktree is never forced and refuses the delete."`
 	KeepArtifacts bool `query:"keepArtifacts,omitempty" description:"When true, the session's artifact files are kept, view only, and listed by GET /api/v1/kept-artifacts until they are deleted one by one. Otherwise they are deleted with the session."`
+}
+
+// OrchestratorDeletionItem is one piece of work deleting an orchestrator would lose.
+type OrchestratorDeletionItem struct {
+	Key       string           `json:"key" description:"Sent back in acknowledged once the person has seen the item."`
+	Cause     string           `json:"cause" enum:"working,waiting,unmerged,open_pr,dirty,queued,unchecked"`
+	SessionID domain.SessionID `json:"sessionId,omitempty" description:"Absent for a queued task."`
+	Name      string           `json:"name"`
+	Detail    string           `json:"detail,omitempty" description:"The branch or the pull request number."`
+}
+
+// OrchestratorDeletionResponse is the body of GET /api/v1/sessions/{sessionId}/deletion.
+type OrchestratorDeletionResponse struct {
+	Workers       int                        `json:"workers"`
+	Pending       []OrchestratorDeletionItem `json:"pending"`
+	KeptHistories []string                   `json:"keptHistories" description:"Claude Code histories that stay because they may not belong to these worktrees."`
+}
+
+// DeleteOrchestratorRequest is the body of POST /api/v1/sessions/{sessionId}/deletion.
+type DeleteOrchestratorRequest struct {
+	Acknowledged  []string `json:"acknowledged,omitempty" description:"Keys of the pending work the person accepted losing."`
+	KeepArtifacts bool     `json:"keepArtifacts,omitempty"`
+}
+
+// OrchestratorKeptBranch is a branch, or the provider's copy of it, that
+// deleting an orchestrator could not remove.
+type OrchestratorKeptBranch struct {
+	Repo   string `json:"repo,omitempty" description:"Repository of a workspace project."`
+	Branch string `json:"branch,omitempty"`
+	Remote bool   `json:"remote,omitempty" description:"Only the provider's copy stayed."`
+	Reason string `json:"reason" enum:"default,protected,in_use,other_pr,new_commits,checked_out,not_created,unreachable,no_provider,refused,failed"`
+	Detail string `json:"detail,omitempty" description:"The session, folder or error behind the reason."`
+}
+
+// DeleteOrchestratorResponse is the body of POST /api/v1/sessions/{sessionId}/deletion.
+type DeleteOrchestratorResponse struct {
+	OK           bool                     `json:"ok"`
+	SessionID    domain.SessionID         `json:"sessionId"`
+	KeptBranches []OrchestratorKeptBranch `json:"keptBranches"`
 }
 
 // ListKeptArtifactsResponse is the body of GET /api/v1/kept-artifacts.
@@ -5513,4 +5553,132 @@ type PressSessionDeviceButtonRequest struct {
 // CloseSessionDeviceRequest releases the session's device.
 type CloseSessionDeviceRequest struct {
 	Shutdown bool `json:"shutdown,omitempty" description:"Also power the simulator or emulator off."`
+}
+
+// PlanningProjectParam is the {projectId} path parameter of planning routes.
+type PlanningProjectParam struct {
+	ProjectID string `path:"projectId" description:"Project identifier."`
+}
+
+// PlanningIdeaParam is the {ideaId} path parameter.
+type PlanningIdeaParam struct {
+	IdeaID string `path:"ideaId" description:"Idea identifier."`
+}
+
+// PlanningQuestionParam names one question of an idea.
+type PlanningQuestionParam struct {
+	IdeaID     string `path:"ideaId" description:"Idea identifier."`
+	QuestionID string `path:"questionId" description:"Question identifier."`
+}
+
+// PlanningIssueParam names one tracker issue of a project.
+type PlanningIssueParam struct {
+	ProjectID string `path:"projectId" description:"Project identifier."`
+	Number    string `path:"number" description:"Issue number."`
+}
+
+// StartPlanningChatRequest starts a planning chat with its first message.
+type StartPlanningChatRequest struct {
+	Message string              `json:"message" required:"true"`
+	Harness domain.AgentHarness `json:"harness,omitempty"`
+	Model   string              `json:"model,omitempty"`
+	Effort  string              `json:"effort,omitempty"`
+	// Locale is the app's language, used for headings in idea documents.
+	Locale      string            `json:"locale,omitempty"`
+	Attachments []AttachmentInput `json:"attachments,omitempty"`
+}
+
+// PlanningChatResponse is one planning chat.
+type PlanningChatResponse struct {
+	Chat planning.ChatView `json:"chat"`
+}
+
+// ListPlanningChatsResponse lists a project's planning chats.
+type ListPlanningChatsResponse struct {
+	Chats []planning.ChatView `json:"chats" nullable:"false"`
+}
+
+// CreatePlanningIdeaRequest creates an idea.
+type CreatePlanningIdeaRequest struct {
+	Title    string `json:"title" required:"true"`
+	Summary  string `json:"summary,omitempty"`
+	Body     string `json:"body,omitempty"`
+	Complete bool   `json:"complete,omitempty"`
+	// ChatSessionID is the planning chat it came from. A planning chat's own
+	// calls set it themselves.
+	ChatSessionID string `json:"chatSessionId,omitempty"`
+	Locale        string `json:"locale,omitempty"`
+}
+
+// UpdatePlanningIdeaRequest saves a new version of an idea. Omitted fields keep
+// their value.
+type UpdatePlanningIdeaRequest struct {
+	Version  int     `json:"version" required:"true" minimum:"1"`
+	Title    *string `json:"title,omitempty"`
+	Summary  *string `json:"summary,omitempty"`
+	Body     *string `json:"body,omitempty"`
+	Complete *bool   `json:"complete,omitempty"`
+}
+
+// MovePlanningIdeaRequest places an idea right before or right after another
+// idea of the same project. Send exactly one.
+type MovePlanningIdeaRequest struct {
+	BeforeIdeaID string `json:"beforeIdeaId,omitempty"`
+	AfterIdeaID  string `json:"afterIdeaId,omitempty"`
+}
+
+// PlanningIdeaResponse is one idea with its document.
+type PlanningIdeaResponse struct {
+	Idea planning.IdeaDetailView `json:"idea"`
+}
+
+// ListPlanningIdeasResponse lists a project's ideas.
+type ListPlanningIdeasResponse struct {
+	Ideas []planning.IdeaView `json:"ideas" nullable:"false"`
+}
+
+// ListPlanningIdeaVersionsResponse lists an idea's document versions.
+type ListPlanningIdeaVersionsResponse struct {
+	Versions []planning.VersionView `json:"versions" nullable:"false"`
+}
+
+// AddPlanningQuestionRequest records something still to decide.
+type AddPlanningQuestionRequest struct {
+	Text    string   `json:"text" required:"true"`
+	Options []string `json:"options,omitempty"`
+}
+
+// AnswerPlanningQuestionRequest answers a question.
+type AnswerPlanningQuestionRequest struct {
+	Answer string `json:"answer" required:"true"`
+}
+
+// PlanningIssueResponse is one tracker issue.
+type PlanningIssueResponse struct {
+	Issue planning.IssueView `json:"issue"`
+}
+
+// CreatePlanningIssuesRequest publishes ideas as issues, one per idea.
+type CreatePlanningIssuesRequest struct {
+	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
+	// Preview reports the repository and titles and creates nothing.
+	Preview bool `json:"preview,omitempty"`
+	// Fingerprints are those of the confirmed preview, by idea id. If one no
+	// longer matches, nothing is published.
+	Fingerprints map[string]string `json:"fingerprints,omitempty"`
+}
+
+// CreatePlanningIssuesResponse reports each idea's issue.
+type CreatePlanningIssuesResponse planning.IssuesResult
+
+// LaunchPlanningIdeasRequest takes ideas to one orchestrator.
+type LaunchPlanningIdeasRequest struct {
+	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
+	// RequestID stays the same when the same request is sent again.
+	RequestID string `json:"requestId" required:"true"`
+}
+
+// LaunchPlanningIdeasResponse names the orchestrator the ideas went to.
+type LaunchPlanningIdeasResponse struct {
+	SessionID string `json:"sessionId"`
 }

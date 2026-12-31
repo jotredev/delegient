@@ -148,6 +148,8 @@ SELECT CAST(
         WHERE p.orchestrator_session_id = CAST(?1 AS TEXT) AND p.status <> 'abandoned')
     OR EXISTS (SELECT 1 FROM worker_spawn_queue q
         WHERE json_extract(q.request_json, '$.parentSessionId') = CAST(?1 AS TEXT))
+    OR EXISTS (SELECT 1 FROM planning_idea_launches l
+        WHERE l.orchestrator_session_id = CAST(?1 AS TEXT) AND l.integrated_at IS NULL)
 AS INTEGER) AS holds
 `
 

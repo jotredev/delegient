@@ -1018,6 +1018,34 @@ deleting a session never deletes the node), `workflow_node_deps`, and
 
 ---
 
+## Build caches per orchestrator
+
+An orchestrator, its workers and their reviewers compile into
+`<data dir>/caches/<orchestrator>/` (`~/.delegient/data/caches/` by default),
+so removing that folder frees their space. Sessions launch with:
+
+| Variable | Folder |
+| --- | --- |
+| `GOCACHE` | `go-build/` |
+| `GOLANGCI_LINT_CACHE` | `golangci-lint/` |
+
+Add a tool to `buildCacheTools` in `session_manager/build_cache.go`. Download
+caches (npm, Go modules) stay shared, and sessions without an orchestrator are
+unchanged.
+
+A variable the project's env, the daemon's environment or `go env -w` already
+sets is left alone, and that cache is never removed.
+
+The cache is removed when its orchestrator is archived or deleted, and when one
+of its pull requests reaches the default branch. Removal waits while anyone of
+it is working or being reviewed; the daemon retries on each workspace cleanup
+sweep, which also removes the folders of orchestrators that no longer exist. A
+successor orchestrator takes over its predecessor's folder. The next build
+creates the folder again.
+
+The first `golangci-lint` run into an empty folder is slow, so the lint timeout
+in `backend/.golangci.yml` is 15 minutes.
+
 ## Status derivation
 
 ### Display status precedence

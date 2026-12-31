@@ -127,7 +127,7 @@ func (s *Service) claimReady(ctx context.Context, projectID domain.ProjectID) ([
 	reserved := s.reservedFor(projectID)
 	var out []claimed
 	for _, e := range entries {
-		if s.isStarting(e.ID) {
+		if s.isStarting(e.ID) || s.isRemoving(e.Request.ParentSessionID) {
 			continue
 		}
 		reason, waiting := domain.QueueReason(""), []int(nil)

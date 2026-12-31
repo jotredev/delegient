@@ -23,6 +23,7 @@ import {
 	SIDEBAR_MIN_WIDTH,
 	resolveNextNavigationAfterSessionKill,
 } from "./Sidebar";
+import { useDeleteOrchestratorStore } from "./ArchiveModalHost";
 import { SettingsProvider } from "./SettingsDialog";
 import {
 	STANDALONE_PROJECT_KIND,
@@ -4715,8 +4716,8 @@ describe("Sidebar orchestrator rows", () => {
 		expect(row("Orchestrator")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Open webhook" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Open manual task" })).not.toBeInTheDocument();
-		// Only an orchestrator with workers has a chevron.
-		expect(screen.queryByLabelText("Toggle Orchestrator workers")).not.toBeInTheDocument();
+		// Every orchestrator has its chevron, with or without workers.
+		expect(screen.getByLabelText("Toggle Orchestrator workers")).toBeInTheDocument();
 	});
 
 	it("opens and closes an orchestrator's workers and remembers it", async () => {
@@ -4778,6 +4779,33 @@ describe("Sidebar orchestrator rows", () => {
 		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId/sessions/$sessionId", params: { projectId: "proj-1", sessionId: "proj-1-1" } });
 	});
 
+	it("offers Delete orchestrator last and in red, in the three-dot and right-click menus", async () => {
+		const user = userEvent.setup();
+		renderProject();
+		const lastItem = async () => (await screen.findAllByRole("menuitem")).at(-1)!;
+
+		await user.click(screen.getByLabelText("Actions for Pagos con Stripe"));
+		expect(await lastItem()).toHaveAccessibleName("Delete orchestrator");
+		expect(await lastItem()).toHaveClass("text-destructive");
+		await user.keyboard("{Escape}");
+
+		fireEvent.contextMenu(row("Pagos con Stripe"));
+		expect(await lastItem()).toHaveAccessibleName("Delete orchestrator");
+	});
+
+	it("asks to delete the orchestrator from its menu with the keyboard", async () => {
+		const user = userEvent.setup();
+		renderProject();
+
+		screen.getByLabelText("Actions for Pagos con Stripe").focus();
+		await user.keyboard("{Enter}");
+		await screen.findAllByRole("menuitem");
+		await user.keyboard("{End}{Enter}");
+
+		expect(useDeleteOrchestratorStore.getState().session?.id).toBe("proj-1-1");
+		act(() => useDeleteOrchestratorStore.setState({ session: null }));
+	});
+
 	it("renames from the row's menu, which leads with Rename, and by double-clicking the name", async () => {
 		const user = userEvent.setup();
 		renderProject();
@@ -4827,13 +4855,31 @@ describe("Sidebar orchestrator rows", () => {
 		}
 	});
 
+	it("opens Planning from the project menu and marks a chat that waits for an answer", async () => {
+		const fallback = getMock.getMockImplementation();
+		getMock.mockImplementation((path: string, init?: unknown) =>
+			path === "/api/v1/projects/{projectId}/planning/chats"
+				? Promise.resolve({ data: { chats: [{ sessionId: "proj-1-9", title: "Voice ideas", awaitingAnswer: true, closed: false }] } })
+				: fallback?.(path, init),
+		);
+		const user = userEvent.setup();
+		renderProject();
+		await waitFor(() => expect(getMock).toHaveBeenCalledWith("/api/v1/projects/{projectId}/planning/chats", expect.anything()));
+		// The planning chat is never a row of the project.
+		expect(screen.queryByText("Voice ideas")).not.toBeInTheDocument();
+
+		await user.click(screen.getByLabelText("Project actions for Project One"));
+		await user.click(await screen.findByRole("menuitem", { name: "Planning, a chat is waiting for your answer" }));
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId/planning", params: { projectId: "proj-1" } });
+	});
+
 	it("leads the project menu with the board and the three add actions", async () => {
 		renderProject();
 
 		await userEvent.click(screen.getByLabelText("Project actions for Project One"));
 
 		const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
-		expect(names.slice(0, 4)).toEqual(["Open the Board", "New orchestrator", "New task", "New terminal"]);
+		expect(names.slice(0, 5)).toEqual(["Open the Board", "Planning", "New orchestrator", "New task", "New terminal"]);
 		expect(screen.queryByRole("menuitem", { name: /Open orchestrator|Spawn orchestrator/ })).not.toBeInTheDocument();
 	});
 });

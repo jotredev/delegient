@@ -17,14 +17,23 @@ type (
 	IssueID string
 )
 
-// SessionKind distinguishes a worker session from an orchestrator session.
+// SessionKind distinguishes worker, orchestrator and planning-chat sessions.
 type SessionKind string
 
 // Session kinds.
 const (
 	KindWorker       SessionKind = "worker"
 	KindOrchestrator SessionKind = "orchestrator"
+	// KindPlanner is a project's planning chat: read-only, always Chat, run in
+	// the project folder with no branch or worktree. It is not work: session
+	// lists, the Board, worker capacity and PR automation leave it out.
+	KindPlanner SessionKind = "planner"
 )
+
+// UsesProjectFolder reports whether a session of this kind runs in the
+// project's own folder. Delegient never creates, stashes, cleans or removes
+// that folder.
+func (k SessionKind) UsesProjectFolder() bool { return k == KindPlanner }
 
 // ConversationCheckpointState records which main-turn boundaries AO has
 // durably observed for the hook-derived replay checkpoint. The legacy value is

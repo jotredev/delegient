@@ -182,7 +182,7 @@ func (s *Store) SetSessionTaskBranch(ctx context.Context, id domain.SessionID, e
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	var rows int64
-	err := s.inTx(ctx, fmt.Sprintf("record task branch for %s", id), func(q *gen.Queries) error {
+	err := s.inTxDB(ctx, fmt.Sprintf("record task branch for %s", id), func(q *gen.Queries, tx gen.DBTX) error {
 		var err error
 		rows, err = q.SetSessionTaskBranch(ctx, gen.SetSessionTaskBranchParams{
 			ID: id, ExpectedBranch: expectedBranch, Branch: branch, UpdatedAt: now,
@@ -190,6 +190,14 @@ func (s *Store) SetSessionTaskBranch(ctx context.Context, id domain.SessionID, e
 		if err == nil && rows > 0 && branch != expectedBranch {
 			// Remember the replaced name so a stale full-row write cannot restore it.
 			err = q.RecordSupersededBranch(ctx, gen.RecordSupersededBranchParams{SessionID: string(id), Branch: expectedBranch})
+			// The record of the branch the spawn created follows it, in the
+			// same transaction, so it never names the one that is gone.
+			if err == nil {
+				_, err = tx.ExecContext(ctx, `
+UPDATE session_created_branch
+SET renamed_from = CASE WHEN renamed_from = '' THEN branch ELSE renamed_from END, branch = ?
+WHERE session_id = ? AND branch = ?`, branch, id, expectedBranch)
+			}
 		}
 		for repo, repoBranch := range repoBranches {
 			if err != nil || rows == 0 {
@@ -1810,8 +1818,8 @@ func unmarshalImportSource(raw string) *domain.SessionImportSource {
 	return &source
 }
 
-// ReassignOrchestrator hands the sessions, the non-abandoned workflow plans and
-// the queued spawns of one orchestrator to another.
+// ReassignOrchestrator hands the sessions, the non-abandoned workflow plans, the
+// launched ideas and the queued spawns of one orchestrator to another.
 func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.SessionID, updatedAt time.Time) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -1827,8 +1835,18 @@ func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.Sessio
 	if err := q.ReassignWorkflowPlanOrchestrator(ctx, gen.ReassignWorkflowPlanOrchestratorParams{OrchestratorSessionID: nullString(string(to)), UpdatedAt: updatedAt.UTC(), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
 		return fmt.Errorf("reassign orchestrator plans: %w", err)
 	}
+	if err := q.KeepPlanningLaunchPRs(ctx, string(from)); err != nil {
+		return fmt.Errorf("keep orchestrator launch pull requests: %w", err)
+	}
+	if err := q.ReassignPlanningLaunches(ctx, gen.ReassignPlanningLaunchesParams{ToID: string(to), FromID: string(from)}); err != nil {
+		return fmt.Errorf("reassign planning launches: %w", err)
+	}
 	if err := q.ReassignQueuedSpawnParent(ctx, gen.ReassignQueuedSpawnParentParams{ToID: string(to), FromID: string(from)}); err != nil {
 		return fmt.Errorf("reassign queued spawns: %w", err)
+	}
+	// Every replacement comes through here, with a chat or without one.
+	if err := linkPredecessor(ctx, tx, from, to); err != nil {
+		return fmt.Errorf("record replacement: %w", err)
 	}
 	return tx.Commit()
 }

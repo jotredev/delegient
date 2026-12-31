@@ -356,7 +356,7 @@ func (s *Store) TransferOrchestratorConversation(ctx context.Context, from, to d
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	err := s.inTx(ctx, "transfer orchestrator conversation", func(q *gen.Queries) error {
+	err := s.inTxDB(ctx, "transfer orchestrator conversation", func(q *gen.Queries, tx gen.DBTX) error {
 		conversation, err := q.SelectProjectConversation(ctx, &from)
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.ErrNoConversation
@@ -412,6 +412,9 @@ func (s *Store) TransferOrchestratorConversation(ctx context.Context, from, to d
 		}); err != nil {
 			return err
 		}
+		if err := linkPredecessor(ctx, tx, from, to); err != nil {
+			return fmt.Errorf("record replacement: %w", err)
+		}
 		if _, err := q.ReleaseUntouchedConversationProvider(ctx, gen.ReleaseUntouchedConversationProviderParams{
 			SessionID: &to, ProviderScopeID: uuid.NewString(),
 		}); err != nil {
@@ -451,7 +454,7 @@ func (s *Store) TransferOrchestratorConversation(ctx context.Context, from, to d
 func (s *Store) ReturnOrchestratorConversation(ctx context.Context, successor, predecessor domain.SessionID, now time.Time) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	err := s.inTx(ctx, "return orchestrator conversation", func(q *gen.Queries) error {
+	err := s.inTxDB(ctx, "return orchestrator conversation", func(q *gen.Queries, tx gen.DBTX) error {
 		conversation, err := q.SelectProjectConversation(ctx, &successor)
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.ErrNoConversation
@@ -463,6 +466,9 @@ func (s *Store) ReturnOrchestratorConversation(ctx context.Context, successor, p
 			CompletedAt: timeToNullTime(now), HandledBySessionID: successor,
 		}); err != nil {
 			return fmt.Errorf("settle turns: %w", err)
+		}
+		if err := unlinkPredecessor(ctx, tx, predecessor, successor); err != nil {
+			return fmt.Errorf("forget replacement: %w", err)
 		}
 		return q.TransferProjectConversation(ctx, gen.TransferProjectConversationParams{
 			CurrentSessionID: &predecessor, UpdatedAt: now, ID: conversation.ID,

@@ -28,7 +28,7 @@ import {
 	orchestratorHealth,
 	workerSessions,
 } from "../types/workspace";
-import { isArchivedSession } from "../lib/standalone-archive";
+import { archivedProjectSessions, isArchivedSession } from "../lib/standalone-archive";
 import { boardSearchTokens, filterBoardSessions } from "../lib/board-search";
 import {
 	boardKanbanColumnOrder,
@@ -194,7 +194,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	// here, so the board offers neither and doesn't ask them to.
 	const guest = Boolean(workspace?.shared);
 	// The archive itself is the shell's modal; the board only shows its count.
-	const archivedCount = sessions.filter(isArchivedSession).length;
+	const archivedCount = sessions.filter(isArchivedSession).length
+		+ archivedProjectSessions(workspaces.flatMap((workspace) => workspace.sessions)).filter(isOrchestratorSession).length;
 	const activeSessions = sessions.filter((candidate) => !isArchivedSession(candidate));
 	// Who is in each shared cloud session, read without joining any of them.
 	const participantsBySession = useSessionParticipants(activeSessions, !hostId);

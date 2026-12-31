@@ -243,6 +243,8 @@ type terminalTitleSource interface {
 // session operations to the internal sessionmanager.Manager and owns read-model
 // assembly, including user-facing display status derivation.
 type Service struct {
+	// branches deletes a deleted orchestrator's branches.
+	branches branchDiscarder
 	// preferredAgent picks the agent for a project role that names none.
 	preferredAgent func(context.Context) domain.AgentHarness
 	// prMoved tells a live session that another session took its PR.
@@ -309,6 +311,7 @@ type Service struct {
 	// artifactDeleter deletes a session's artifact files and version rows. Nil
 	// makes DeleteArtifacts fail rather than delete outside the capture lock.
 	artifactDeleter artifactDeleter
+	launchKeeper    launchKeeper
 	// artifactTracker lists artifact files with their identity. Nil lists them
 	// by path alone.
 	artifactTracker artifactTracker
@@ -544,6 +547,8 @@ type Deps struct {
 	// ArtifactDeleter deletes a session's artifacts; daemon wiring passes the
 	// shared *artifactversions.Capturer so a delete cannot race a capture.
 	ArtifactDeleter artifactDeleter
+	// Branches deletes a deleted orchestrator's branches; nil leaves them.
+	Branches branchDiscarder
 	// ArtifactTracker follows renamed artifact files; daemon wiring passes the
 	// same Capturer. Left nil, files are listed by path with no identity.
 	ArtifactTracker artifactTracker
@@ -556,7 +561,7 @@ func NewWithDeps(d Deps) *Service {
 	if backgroundContext == nil {
 		backgroundContext = context.Background()
 	}
-	s := &Service{manager: d.Manager, store: d.Store, prClaimer: d.PRClaimer, scm: d.SCM, tracker: d.Tracker, clock: d.Clock, dataDir: d.DataDir, signalCapable: d.SignalCapable, telemetry: d.Telemetry, milestones: d.Milestones, delivery: d.Delivery, logger: d.Logger, backgroundContext: backgroundContext, agentReadiness: d.AgentReadiness, githubIdentity: d.GithubIdentity, titleRefinementSlots: make(chan struct{}, delegatedTaskTitleConcurrency), titleRefinementCancels: map[domain.SessionID]context.CancelFunc{}, outputTypeReconciler: d.OutputTypeReconciler, artifactDeleter: d.ArtifactDeleter, artifactTracker: d.ArtifactTracker, shareLinks: d.ShareLinks}
+	s := &Service{manager: d.Manager, store: d.Store, prClaimer: d.PRClaimer, scm: d.SCM, tracker: d.Tracker, clock: d.Clock, dataDir: d.DataDir, signalCapable: d.SignalCapable, telemetry: d.Telemetry, milestones: d.Milestones, delivery: d.Delivery, logger: d.Logger, backgroundContext: backgroundContext, agentReadiness: d.AgentReadiness, githubIdentity: d.GithubIdentity, titleRefinementSlots: make(chan struct{}, delegatedTaskTitleConcurrency), titleRefinementCancels: map[domain.SessionID]context.CancelFunc{}, outputTypeReconciler: d.OutputTypeReconciler, artifactDeleter: d.ArtifactDeleter, branches: d.Branches, artifactTracker: d.ArtifactTracker, shareLinks: d.ShareLinks}
 	s.terminalTitles, _ = d.Store.(terminalTitleSource)
 	if s.prClaimer == nil {
 		if w, ok := d.Store.(ports.PRClaimer); ok {
@@ -1121,6 +1126,12 @@ type SpawnOrchestratorInput struct {
 	ReplaceSessionID domain.SessionID
 	Mode             domain.SessionMode
 	Approval         domain.PermissionMode
+	// Prompt is the new orchestrator's first message, and the client request
+	// fields make repeating one request return the same orchestrator. All three
+	// require New.
+	Prompt            string
+	ClientRequestID   string
+	ClientRequestHash string
 }
 
 // SpawnOrchestrator spawns an orchestrator session for a project. A project may
@@ -1166,6 +1177,8 @@ func (s *Service) SpawnOrchestrator(ctx context.Context, in SpawnOrchestratorInp
 	case in.New:
 		cfg.DisplayName = name
 		cfg.DisplayNameExplicit = name != ""
+		cfg.Prompt = in.Prompt
+		cfg.ClientRequestID, cfg.ClientRequestHash = in.ClientRequestID, in.ClientRequestHash
 	default:
 		existing, err := s.activeOrchestrators(ctx, in.ProjectID)
 		if err != nil {
@@ -1226,6 +1239,8 @@ func validateSpawnOrchestratorInput(in SpawnOrchestratorInput, name string) erro
 		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "replaceSessionId requires clean", nil)
 	case name != "" && !in.New:
 		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "name requires new", nil)
+	case (in.Prompt != "" || in.ClientRequestID != "") && !in.New:
+		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "a first message requires new", nil)
 	case utf8.RuneCountInString(name) > maxDisplayNameLen:
 		return apierr.Invalid("DISPLAY_NAME_TOO_LONG", fmt.Sprintf("name must be %d characters or fewer", maxDisplayNameLen), nil)
 	}
@@ -1549,6 +1564,14 @@ func restoreModeView(mode sessionmanager.RestoreMode) RestoreModeView {
 
 // Kill delegates terminal intent and teardown to the internal manager.
 func (s *Service) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
+	freed, err := s.kill(ctx, id)
+	if err == nil {
+		s.reclaimBuildCache(ctx, id)
+	}
+	return freed, err
+}
+
+func (s *Service) kill(ctx context.Context, id domain.SessionID) (bool, error) {
 	s.cancelTitleRefinement(id)
 	before, live := s.liveSessionBeforeEnd(ctx, id)
 	freed, err := s.manager.Kill(ctx, id)
@@ -1578,6 +1601,7 @@ func (s *Service) RequestKill(ctx context.Context, id domain.SessionID) (session
 		s.recordTerminated(ctx, id, actionStatusForError(err), apiErr)
 		return result, apiErr
 	}
+	s.reclaimBuildCache(ctx, id)
 	// RequestKill can acknowledge terminal intent while cleanup still runs.
 	// A later cleanup failure must not leave a completed action in chat.
 	if !result.CleanupPending {
@@ -2141,6 +2165,10 @@ func matchesSessionFilter(rec domain.SessionRecord, filter ListFilter) bool {
 	if filter.Active != nil && rec.IsTerminated == *filter.Active {
 		return false
 	}
+	// A planning chat is listed by the planning API, not as a session.
+	if rec.Kind == domain.KindPlanner && filter.Kind != domain.KindPlanner {
+		return false
+	}
 	switch filter.Kind {
 	case domain.KindOrchestrator:
 		if rec.Kind != domain.KindOrchestrator {
@@ -2331,6 +2359,8 @@ func mapSessionError(err error) error {
 		return nil
 	case errors.Is(err, sessionmanager.ErrNotFound):
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	case errors.Is(err, sessionmanager.ErrPlannerUnsupported):
+		return apierr.Invalid("PLANNING_CHAT_UNSUPPORTED", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrTaskTypeNotApplicable):
 		return apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions of a project have a task type", nil)
 	case errors.Is(err, sessionmanager.ErrInvalidTaskType):
@@ -2507,6 +2537,8 @@ func mapSessionError(err error) error {
 		// unavailable".
 		return apierr.Conflict("CHAT_RECOVERY_INCONCLUSIVE",
 			"Delegient could not safely reconnect to the session's still-running chat process: "+err.Error(), nil)
+	case errors.Is(err, ports.ErrPlanningSignIn):
+		return apierr.Conflict("PLANNING_CODEX_SIGN_IN", ports.PlanningSignInMessage, nil)
 	case errors.Is(err, ports.ErrChatDriverUnavailable):
 		return apierr.Conflict("CHAT_DRIVER_UNAVAILABLE", err.Error(), nil)
 	case errors.Is(err, ports.ErrChatDriverIncompatible):

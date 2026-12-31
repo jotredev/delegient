@@ -19,7 +19,7 @@
 
 import { uiUsage, useTelemetrySurface } from "../../lib/ui-usage-telemetry";
 import { Fragment, useMemo, useState, type FocusEvent, type ReactNode } from "react";
-import { Check, ChevronDown, Hand, ListTodo, PencilLine, ShieldAlert, ShieldCheck, SlidersHorizontal, TriangleAlert, type AppIcon } from "@/components/app-icons";
+import { Check, ChevronDown, Hand, ListTodo, Lock, PencilLine, ShieldAlert, ShieldCheck, SlidersHorizontal, TriangleAlert, type AppIcon } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import {
 	OptionMenu,
@@ -121,6 +121,7 @@ export function TurnSettingsBar({
 	settings,
 	harness,
 	showApprovalMode = true,
+	permissionNote,
 	approvalModes,
 	approvalModeLimits,
 	reroute,
@@ -149,6 +150,8 @@ export function TurnSettingsBar({
 	harness?: string;
 	/** Cloud permissions are fixed for the session, not a per-turn setting. */
 	showApprovalMode?: boolean;
+	/** Named where the permission picker would be, for a chat whose permission cannot change. */
+	permissionNote?: string;
 	approvalModes?: ApprovalMode[];
 	/**
 	 * Modes shown disabled, with the reason, because the selected model cannot
@@ -556,10 +559,15 @@ export function TurnSettingsBar({
 					) : null}
 				</div>
 
-				{showRightDropdown || children || (unified && planOn) ? (
-					<div className="chat-turn-policy-controls flex min-h-7 shrink-0 items-center gap-1">
+				{permissionNote || showRightDropdown || children || (unified && planOn) ? (
+					<div className={cn("chat-turn-policy-controls flex min-h-7 items-center gap-1", permissionNote ? "min-w-0" : "shrink-0")}>
 						{children}
-						{showPermissions && pending && agentSwitch ? (
+						{permissionNote ? (
+							<span className="flex min-h-7 min-w-0 items-center gap-1.5 px-2 text-sm text-muted-foreground">
+								<Lock aria-hidden="true" className="size-3.5 shrink-0" />
+								{permissionNote}
+							</span>
+						) : showPermissions && pending && agentSwitch ? (
 							<Picker
 								label={pendingCopy[pendingMode].label}
 								title={startsInNote ?? `Approval policy for ${pendingAgent}`}
