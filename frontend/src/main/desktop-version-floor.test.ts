@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("checkDesktopVersionFloor", () => {
@@ -170,5 +172,22 @@ describe("checkDesktopVersionFloor", () => {
     });
     await mod.checkDesktopVersionFloor();
     expect(dialog.showMessageBox).not.toHaveBeenCalled();
+  });
+
+  const RELEASES_URL = "https://github.com/jotredev/delegient/releases";
+
+  it("sends users to this repository's releases when the floor names no download URL", async () => {
+    const { mod, dialog, shellMock } = await importModule({
+      version: "0.1.0",
+      floor: { latest: "0.2.0" },
+    });
+    dialog.showMessageBox.mockResolvedValue({ response: 0 });
+    await mod.checkDesktopVersionFloor();
+    expect(shellMock.openExternal).toHaveBeenCalledWith(RELEASES_URL);
+  });
+
+  it("publishes this repository's releases in desktop-version-floor.json", () => {
+    const file = path.resolve(__dirname, "../../../desktop-version-floor.json");
+    expect(JSON.parse(readFileSync(file, "utf8")).downloadUrl).toBe(RELEASES_URL);
   });
 });
