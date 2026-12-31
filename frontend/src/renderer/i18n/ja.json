@@ -3187,6 +3187,7 @@
 	"deleteOrchestrator.checking": "未完了の作業を確認しています…",
 	"deleteOrchestrator.checkFailed": "未完了の作業を確認できなかったため、まだ何も削除できません。（{{reason}}）",
 	"deleteOrchestrator.changed": "新しい作業が見つかったため、何も削除されませんでした。一覧を確認して、もう一度確定してください。",
+	"deleteOrchestrator.replaced": "別のオーケストレーター「{{name}}」がこの会話を引き継いでいるため、何も削除されませんでした。「{{name}}」を削除すると、両方が削除されます。",
 	"deleteOrchestrator.simple_one": "オーケストレーターとワーカー{{count}}件を、会話、作業コピー、ブランチごと完全に削除します。",
 	"deleteOrchestrator.simple_other": "オーケストレーターとワーカー{{count}}件を、会話、作業コピー、ブランチごと完全に削除します。",
 	"deleteOrchestrator.lossBody_one": "「{{name}}」とワーカー{{count}}件を削除すると、次の作業が失われ、元に戻せません：",

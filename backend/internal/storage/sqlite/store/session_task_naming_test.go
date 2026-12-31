@@ -223,3 +223,32 @@ func TestTaskTypeOnlyChangePublishesSessionEvent(t *testing.T) {
 		t.Fatalf("events = %+v, %v", events, err)
 	}
 }
+
+// The record of the branch a spawn created follows the rename, and remembers
+// the temporary name.
+func TestSetSessionTaskBranchMovesTheCreatedBranchRecord(t *testing.T) {
+	s := newTestStore(t)
+	seedProject(t, s, "mer")
+	rec := sampleRecord("mer")
+	rec.Metadata.Branch = "orchestrator/mer-1/root"
+	created, err := s.CreateSession(t.Context(), rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSessionCreatedBranch(t.Context(), created.ID, rec.Metadata.Branch); err != nil {
+		t.Fatal(err)
+	}
+	for _, move := range [][2]string{{rec.Metadata.Branch, "feat/one"}, {"feat/one", "feat/two"}} {
+		if updated, err := s.SetSessionTaskBranch(t.Context(), created.ID, move[0], move[1], nil, created.UpdatedAt); err != nil || !updated {
+			t.Fatalf("rename %v: %v %v", move, updated, err)
+		}
+	}
+	branch, err := s.GetSessionCreatedBranch(t.Context(), created.ID)
+	if err != nil || branch != "feat/two" {
+		t.Fatalf("created = %q (%v)", branch, err)
+	}
+	from, err := s.GetSessionRenamedBranch(t.Context(), created.ID)
+	if err != nil || from != rec.Metadata.Branch {
+		t.Fatalf("renamed from = %q (%v), want the temporary name", from, err)
+	}
+}

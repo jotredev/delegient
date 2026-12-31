@@ -27,6 +27,7 @@ var workerStarted = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 // final PR. Its methods stand in for the store, GitHub and the session manager.
 type cleanupWorld struct {
 	created      map[domain.SessionID]string
+	renamedFrom  map[domain.SessionID]string
 	savedNotices map[string]string
 	saveErr      error
 	messageIDs   []string
@@ -116,6 +117,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 	w.reportCreated()
 	// Spawning mer-2 created its local branch.
 	w.created = map[domain.SessionID]string{"mer-2": "fix/second"}
+	w.renamedFrom = map[domain.SessionID]string{}
 	return w
 }
 
@@ -173,6 +175,9 @@ func (w *cleanupWorld) ListReportedPRURLs(_ context.Context, id domain.SessionID
 }
 func (w *cleanupWorld) GetSessionCreatedBranch(_ context.Context, id domain.SessionID) (string, error) {
 	return w.created[id], nil
+}
+func (w *cleanupWorld) GetSessionRenamedBranch(_ context.Context, id domain.SessionID) (string, error) {
+	return w.renamedFrom[id], nil
 }
 func (w *cleanupWorld) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
 	return w.prs[id], nil
@@ -596,5 +601,21 @@ func TestBranchCleanup_LeavesAPlanWithoutARecordedFinalPRAlone(t *testing.T) {
 	w.wantBranches(everyLocal, everyRemote)
 	if len(w.killed) != 0 || len(w.notices) != 0 {
 		t.Errorf("closed = %v, notices = %q", w.killed, w.notices)
+	}
+}
+
+// The record follows a branch Delegient renames, so the copy rule still finds
+// it under its new name.
+func TestBranchCleanup_DeletesAWorkerCopyUnderItsRenamedRecord(t *testing.T) {
+	w := newCleanupWorld(t)
+	w.git(w.repo, "worktree", "remove", "--force", w.worktree)
+	w.git(w.repo, "branch", "-m", "fix/second", "feat/renamed")
+	w.session("mer-2").Metadata.Branch = "feat/renamed"
+	w.created["mer-2"] = "feat/renamed"
+
+	w.run()
+
+	if slices.Contains(w.localBranches(), "feat/renamed") {
+		t.Errorf("branches = %v, want the renamed copy deleted", w.localBranches())
 	}
 }

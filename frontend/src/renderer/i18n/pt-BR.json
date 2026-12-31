@@ -3244,6 +3244,7 @@
 	"deleteOrchestrator.checking": "Verificando se há trabalho pendente…",
 	"deleteOrchestrator.checkFailed": "Não foi possível verificar o trabalho pendente, então nada pode ser excluído ainda. ({{reason}})",
 	"deleteOrchestrator.changed": "Surgiu trabalho novo, então nada foi excluído. Revise a lista e confirme novamente.",
+	"deleteOrchestrator.replaced": "Outro orquestrador, “{{name}}”, continua esta conversa, então nada foi excluído. Ao excluir “{{name}}”, os dois são excluídos.",
 	"deleteOrchestrator.simple_one": "O orquestrador e {{count}} worker são excluídos para sempre, com as conversas, cópias de trabalho e branches.",
 	"deleteOrchestrator.simple_many": "O orquestrador e {{count}} workers são excluídos para sempre, com as conversas, cópias de trabalho e branches.",
 	"deleteOrchestrator.simple_other": "O orquestrador e {{count}} workers são excluídos para sempre, com as conversas, cópias de trabalho e branches.",
