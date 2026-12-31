@@ -114,7 +114,7 @@ For code entry points:
 - The CLI is a thin client. Do not port old in-process TypeScript CLI behavior that bypasses daemon HTTP routes.
 - Do not store derived/display session status. Status is derived from durable facts (`activity_state`, `is_terminated`, PR/check/comment facts) at service read time.
 - Do not treat failed/unknown runtime probes as proof a session is dead.
-- Do not force-delete dirty registered worktrees.
+- Do not force-delete dirty registered worktrees. The one exception is deleting an orchestrator, and only for the sessions whose pending work the person confirmed losing.
 - Do not modify already-merged SQLite migrations. Add a new migration instead.
 - Create new SQLite migrations with `npm run migration:create -- <snake_case_name>` (UTC `YYYYMMDDHHMMSSsss` IDs); append the generated ID and filename to `shippedMigrations` in `migrate_burned_versions_test.go`.
 - Do not hand-edit `backend/internal/storage/sqlite/gen/*`; change `backend/internal/storage/sqlite/queries/*` or migrations and run `npm run sqlc`.

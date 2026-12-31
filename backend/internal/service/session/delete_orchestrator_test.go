@@ -271,6 +271,27 @@ func TestDeleteOrchestratorDeletesNothingUntilThePendingWorkIsAccepted(t *testin
 	}
 }
 
+// A worktree with changes is forced away only when the person confirmed losing
+// that session's work.
+func TestDeleteOrchestratorKeepsADirtyWorktreeNobodyConfirmed(t *testing.T) {
+	ctx := context.Background()
+	f := newOrchestratorFixture(t)
+	o := f.orchestrator(t)
+	dirty := f.worker(t, "dirty", o, domain.ActivityIdle)
+	f.commander.work[dirty] = sessionmanager.SessionWork{Dirty: true}
+
+	err := f.svc.DeleteOrchestrator(ctx, o, DeleteOrchestratorOptions{})
+	if apiCode(err) != "ORCHESTRATOR_WORK_CHANGED" {
+		t.Fatalf("err = %v, want ORCHESTRATOR_WORK_CHANGED", err)
+	}
+	if rec, found, _ := f.store.GetSession(ctx, dirty); !found || rec.IsTerminated {
+		t.Fatalf("found=%v terminated=%v; want the worker untouched", found, rec.IsTerminated)
+	}
+	if len(f.commander.released) != 0 || len(f.commander.cleaned) != 0 {
+		t.Fatalf("released = %v, cleaned = %v; want no folder touched", f.commander.released, f.commander.cleaned)
+	}
+}
+
 func TestDeleteOrchestratorDeletesItsWorkersAndNobodyElses(t *testing.T) {
 	ctx := context.Background()
 	f := newOrchestratorFixture(t)
