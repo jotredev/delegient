@@ -50,7 +50,7 @@ export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string;
 							params={{ projectId, ideaId: idea.id }}
 							className="flex items-center gap-1.5 self-start rounded-sm text-caption text-muted-foreground hover:text-foreground"
 						>
-							<FileText aria-hidden="true" className="size-3.5" />
+							<FileText aria-hidden="true" />
 							{t("planning.chat.viewDocument")}
 						</Link>
 					</li>

@@ -203,6 +203,14 @@ describe("idea wall", () => {
 		await waitFor(() => expect(screen.queryByText("Where does it run?")).not.toBeInTheDocument());
 	});
 
+	it("answers from the card with the shared button, long choices wrapping", async () => {
+		h.ideas = [asking];
+		show(<IdeasWall projectId="app" />);
+		const option = await screen.findByRole("button", { name: "Locally" });
+		expect(option).toHaveClass("bg-(--piece)", "h-auto", "min-h-8", "max-w-full", "whitespace-normal", "break-words");
+		expect(option).not.toHaveClass("whitespace-nowrap", "h-8");
+	});
+
 	it("hides done ideas behind a button and filters the rest", async () => {
 		h.ideas = [idea("Open one"), idea("Ready one", { status: "ready" }), idea("Finished one", { status: "done", doneAt: "2026-12-30T15:00:00Z" })];
 		const user = userEvent.setup();

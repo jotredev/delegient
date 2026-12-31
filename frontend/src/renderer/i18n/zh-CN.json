@@ -7026,6 +7026,8 @@
 	"planning.chat.actionFailed": "无法对文档执行此操作",
 	"planning.chat.answerPlaceholder": "你的回答",
 	"planning.chat.removeQuestion": "删除问题",
+	"planning.chat.removeQuestionTitle": "删除此问题？",
+	"planning.chat.removeQuestionDescription": "将删除该问题及其选项。此操作无法撤销。",
 	"planning.chat.addQuestion": "添加问题",
 	"planning.chat.newQuestion": "新问题",
 	"planning.chat.save": "保存",

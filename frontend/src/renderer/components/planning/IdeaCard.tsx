@@ -8,10 +8,10 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
-import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { IdeaLaunchActions } from "./IdeaLaunchActions";
 import { IdeaStatusBadge } from "./IdeaStatusBadge";
+import { AnswerOption } from "./PendingQuestions";
 import { useAnswerPlanningQuestion, useDeletePlanningIdea, useSetPlanningIdeaDone, type PlanningIdea } from "./usePlanning";
 
 /** The oldest unanswered question, answered in place. */
@@ -36,15 +36,7 @@ function PendingQuestion({ idea }: { idea: PlanningIdea }) {
 			{question.options.length > 0 ? (
 				<div className="flex flex-wrap gap-1.5">
 					{question.options.map((option) => (
-						// A choice sits a tone below its question's box, as the card does.
-						<Pressable
-							key={option}
-							disabled={answer.isPending}
-							className="min-h-8 max-w-full rounded-(--radius-control) bg-(--group) px-3 py-1 text-sm break-words text-foreground hover:bg-(--list-row-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-							onClick={() => send(option)}
-						>
-							{option}
-						</Pressable>
+						<AnswerOption key={option} option={option} disabled={answer.isPending} onSelect={send} />
 					))}
 				</div>
 			) : (

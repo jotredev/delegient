@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
-import { hasDifferentIssues, runningSession, useIssueCheck, useLaunchErrorText, useLaunchIdeas } from "./IdeaLaunch";
+import { hasDifferentIssues, runningSession, useLaunchErrorText, useLaunchIdeas } from "./IdeaLaunch";
 import { IdeaLaunchIssues } from "./IdeaLaunchIssues";
 import type { PlanningIdea } from "./usePlanning";
 
@@ -15,7 +15,6 @@ export function IdeaLaunchActions({ ideas, layout }: { ideas: PlanningIdea[]; la
 	const projectId = ideas[0]?.projectId ?? "";
 	const launch = useLaunchIdeas(projectId);
 	const [asking, setAsking] = useState(false);
-	useIssueCheck(projectId, ideas.some((idea) => idea.issue && !idea.issue.closedAt));
 	if (!ideas.length) return null;
 
 	const sessions = ideas.map(runningSession);

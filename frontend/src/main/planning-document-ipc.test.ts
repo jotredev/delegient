@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +57,42 @@ describe("planning document ipc", () => {
 	it("reveals that copy in the file manager", async () => {
 		await invoke(request("reveal"));
 		expect(showItemInFolder).toHaveBeenCalledWith(path.join(directory, "exports", "idea-1", "Dictado por voz.md"));
+	});
+
+	const folder = () => path.join(directory, "exports", "idea-1");
+
+	it.each(["open", "reveal"] as const)("never writes over the copy edited outside, on %s", async (action) => {
+		const copy = path.join(folder(), "Dictado por voz.md");
+		await invoke(request(action));
+		await writeFile(copy, "mis notas", "utf8");
+		await invoke(request(action));
+		expect((action === "open" ? openPath : showItemInFolder).mock.lastCall?.[0]).toBe(copy);
+		expect(await readFile(copy, "utf8")).toBe("mis notas");
+	});
+
+	it("puts a changed document beside a copy that differs, and then keeps to the new one", async () => {
+		const first = path.join(folder(), "Dictado por voz.md");
+		const second = path.join(folder(), "Dictado por voz (2).md");
+		await invoke(request("open"));
+		await writeFile(first, "mis notas", "utf8");
+		await invoke(request("open", { content: "otra versión" }));
+		expect(openPath.mock.lastCall?.[0]).toBe(second);
+		expect(await readFile(first, "utf8")).toBe("mis notas");
+		expect(await readFile(second, "utf8")).toBe("otra versión");
+
+		await writeFile(second, "más notas", "utf8");
+		await invoke(request("reveal", { content: "otra versión" }));
+		expect(showItemInFolder).toHaveBeenLastCalledWith(second);
+		expect(await readFile(second, "utf8")).toBe("más notas");
+	});
+
+	it("does not replace a copy it has no record of having written", async () => {
+		await invoke(request("open"));
+		await rm(path.join(folder(), ".last-export.json"), { force: true });
+		await writeFile(path.join(folder(), "Dictado por voz.md"), "mis notas", "utf8");
+		await invoke(request("open"));
+		expect(openPath.mock.lastCall?.[0]).toBe(path.join(folder(), "Dictado por voz (2).md"));
+		expect(await readFile(path.join(folder(), "Dictado por voz.md"), "utf8")).toBe("mis notas");
 	});
 
 	it("keeps a title or id with separators inside the exports folder", async () => {

@@ -107,6 +107,12 @@ describe("IdeaDocumentView", () => {
 		expect(screen.queryByText("Hablar en lugar de escribir.")).not.toBeInTheDocument();
 	});
 
+	it("says what the delete button does", async () => {
+		renderView();
+		(await screen.findByRole("button", { name: "Delete question" })).focus();
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Delete question");
+	});
+
 	it("answers, removes and adds questions", async () => {
 		const user = userEvent.setup();
 		renderView();
@@ -117,7 +123,17 @@ describe("IdeaDocumentView", () => {
 		});
 		await user.type(screen.getByRole("textbox", { name: "Your answer" }), "Guardarlo un día{Enter}");
 		expect(POST).toHaveBeenLastCalledWith(expect.stringContaining("/answer"), expect.objectContaining({ body: { answer: "Guardarlo un día" } }));
-		await user.click(screen.getByRole("button", { name: "Remove question" }));
+		const remove = screen.getByRole("button", { name: "Delete question" });
+		expect(remove).toHaveClass("hover:text-destructive");
+		await user.click(remove);
+		expect(DELETE).not.toHaveBeenCalled();
+		await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		expect(DELETE).not.toHaveBeenCalled();
+		await user.click(remove);
+		const dialog = screen.getByRole("dialog");
+		expect(dialog).toHaveTextContent("¿Qué hacemos con el audio?");
+		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 		expect(DELETE).toHaveBeenCalledWith("/api/v1/planning/ideas/{ideaId}/questions/{questionId}", {
 			params: { path: { ideaId: "idea-1", questionId: "q1" } },
 		});

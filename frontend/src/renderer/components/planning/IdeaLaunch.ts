@@ -6,7 +6,7 @@ import type { components } from "../../../api/schema";
 import { workspaceQueryKey } from "../../hooks/useWorkspaceQuery";
 import { apiClient, apiErrorCode, apiErrorMessage } from "../../lib/api-client";
 import { planningQueryRoot } from "../../lib/planning-query";
-import type { PlanningIdea } from "./usePlanning";
+import { planningIdeasQueryOptions, type PlanningIdea } from "./usePlanning";
 
 export type IssuesOutcome = components["schemas"]["CreatePlanningIssuesResponse"];
 
@@ -86,18 +86,14 @@ export function usePlanningIssues(projectId: string) {
 	});
 }
 
-/** Re-reads the ideas now and then, which makes the daemon look at their issues. */
-export function useIssueCheck(projectId: string, enabled: boolean) {
+/**
+ * Re-reads the ideas now and then while any of them has an open issue, which
+ * makes the daemon look at it. Once for all of Planning.
+ */
+export function useIssueCheck(projectId: string) {
 	useQuery({
-		queryKey: [...planningQueryRoot, "ideas", projectId],
-		queryFn: async () => {
-			const { data, error } = await apiClient.GET("/api/v1/projects/{projectId}/planning/ideas", {
-				params: { path: { projectId } },
-			});
-			if (error || !data) throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
-			return data.ideas;
-		},
-		enabled,
-		refetchInterval: ISSUE_CHECK_MS,
+		...planningIdeasQueryOptions(projectId),
+		refetchInterval: (query) => (query.state.data?.some((idea) => idea.issue && !idea.issue.closedAt) ? ISSUE_CHECK_MS : false),
+		notifyOnChangeProps: [],
 	});
 }
