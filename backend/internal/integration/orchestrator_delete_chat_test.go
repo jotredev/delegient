@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -556,5 +557,152 @@ func TestDeletingAnOrchestratorThatSwitchedModeTakesItsConversation(t *testing.T
 			}
 			c.assertGone(c.conversation, c.doomed)
 		})
+	}
+}
+
+// turnHolders returns who each turn of a conversation is filed under.
+func (l *chatLab) turnHolders(conversation domain.ConversationRecord) map[string]string {
+	l.t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(l.data, "delegient.db"))
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	rows, err := db.QueryContext(l.ctx, `SELECT id, handled_by_session_id FROM conversation_turns WHERE conversation_id = ?`, conversation.ID)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var turn, holder string
+		if err := rows.Scan(&turn, &holder); err != nil {
+			l.t.Fatal(err)
+		}
+		out[turn] = holder
+	}
+	if err := rows.Err(); err != nil {
+		l.t.Fatal(err)
+	}
+	return out
+}
+
+// restore brings a replaced orchestrator back, as the archive allows.
+func (l *chatLab) restore(id domain.SessionID) traces {
+	l.t.Helper()
+	if _, err := l.svc.Restore(l.ctx, id); err != nil {
+		l.t.Fatalf("restore %s: %v", id, err)
+	}
+	rec := l.record(id)
+	return traces{id: id, worktree: rec.Metadata.WorkspacePath, branch: rec.Metadata.Branch,
+		history: filepath.Join(l.home, ".claude", "projects", regexp.MustCompile(`[^a-zA-Z0-9]`).ReplaceAllString(rec.Metadata.WorkspacePath, "-"))}
+}
+
+// A replaced orchestrator that was brought back and lives on its own is
+// deleted on its own: its successor's chat keeps every turn.
+func TestDeletingARestoredPredecessorLeavesItsSuccessorsChat(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ownChat, stopped bool
+		failAt           int
+	}{
+		"running":                {},
+		"running with own chat":  {ownChat: true},
+		"stopped after own chat": {ownChat: true, stopped: true},
+		"fails once stopped":     {failAt: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newChain(t, 1, true)
+			id := c.predecessors[0]
+			restored := c.restore(id)
+			if tc.ownChat {
+				own, err := c.store.CreateConversation(c.ctx, "conv-own", domain.ConversationScopeProject, "mer", id, time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := c.store.AdoptProviderTurn(c.ctx, own.ID, id, "gen-own", "turn-own", "provider-turn-own", time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.stopped {
+				if _, err := c.manager.Manager.Kill(c.ctx, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			turns := c.turnHolders(c.conversation)
+
+			acknowledged := keys(c.check(id))
+			c.manager.steps, c.manager.failAt = 0, tc.failAt
+			err := c.delete(id, acknowledged)
+			if tc.failAt > 0 {
+				if err == nil {
+					t.Fatal("the injected failure did not happen")
+				}
+				c.manager.failAt = 0
+				err = c.delete(id, keys(c.check(id)))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, ok, err := c.store.GetSession(c.ctx, id); err != nil || ok {
+				t.Errorf("record %s remains (%v)", id, err)
+			}
+			for _, path := range []string{restored.worktree, restored.history} {
+				if exists(path) {
+					t.Errorf("%s remains", path)
+				}
+			}
+			for turn := range turns {
+				turns[turn] = string(c.current)
+			}
+			if got := c.turnHolders(c.conversation); !maps.Equal(got, turns) {
+				t.Errorf("turns of the successor's chat = %v, want %v", got, turns)
+			}
+			successor := c.doomed[len(c.doomed)-1]
+			c.assertUntouched(c.conversation, []traces{successor})
+			if err := c.delete(c.current, keys(c.check(c.current))); err != nil {
+				t.Fatalf("delete the successor afterwards: %v", err)
+			}
+		})
+	}
+}
+
+// Brought back and stopped again without a chat of its own, it is part of its
+// successor once more: what the refusal says, deleting that one does.
+func TestARestoredThenStoppedPredecessorGoesWithItsSuccessor(t *testing.T) {
+	c := newChain(t, 1, true)
+	id := c.predecessors[0]
+	c.restore(id)
+	if _, err := c.manager.Manager.Kill(c.ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	var apiErr *apierr.Error
+	if err := c.delete(id, nil); !errors.As(err, &apiErr) || apiErr.Code != "ORCHESTRATOR_REPLACED" {
+		t.Fatalf("delete = %v, want ORCHESTRATOR_REPLACED", err)
+	}
+	if got := apiErr.Details["successorName"]; got == nil || got == "" {
+		t.Fatalf("details = %v, want the successor's name", apiErr.Details)
+	}
+	if err := c.delete(c.current, keys(c.check(c.current))); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := c.store.GetSession(c.ctx, id); err != nil || ok {
+		t.Errorf("record %s remains (%v)", id, err)
+	}
+}
+
+// A live predecessor is not part of its successor's deletion.
+func TestDeletingTheSuccessorLeavesARestoredPredecessor(t *testing.T) {
+	c := newChain(t, 1, true)
+	id := c.predecessors[0]
+	restored := c.restore(id)
+	if err := c.delete(c.current, keys(c.check(c.current))); err != nil {
+		t.Fatal(err)
+	}
+	if c.record(id).IsTerminated || !exists(restored.worktree) {
+		t.Fatal("the restored orchestrator was touched")
+	}
+	if err := c.delete(id, keys(c.check(id))); err != nil {
+		t.Fatal(err)
 	}
 }

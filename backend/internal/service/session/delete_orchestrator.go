@@ -91,6 +91,7 @@ type orchestratorHistory interface {
 	OrchestratorSuccessor(ctx context.Context, id domain.SessionID) (domain.SessionID, bool, error)
 	SharedSessionHistory(ctx context.Context, ids []domain.SessionID) (domain.SessionID, bool, error)
 	DeleteOrchestratorConversation(ctx context.Context, id domain.SessionID, predecessors []domain.SessionID) error
+	DetachRestoredOrchestrator(ctx context.Context, id domain.SessionID) error
 }
 
 // buildCacheReclaimer frees an orchestrator's build cache.
@@ -327,6 +328,13 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
+	// It is not a replaced one, or it was refused above. One that was brought
+	// back would look replaced again once stopped.
+	if history, ok := s.store.(orchestratorHistory); ok {
+		if err := history.DetachRestoredOrchestrator(ctx, id); err != nil {
+			return toAPIError(err)
+		}
+	}
 	if !orchestrator.IsTerminated {
 		if _, err := s.kill(ctx, id); err != nil {
 			return err
@@ -545,7 +553,8 @@ func (s *Service) orchestratorFamily(ctx context.Context, orchestrator domain.Se
 func errOrchestratorReplaced(recs []domain.SessionRecord, successor domain.SessionID) error {
 	name := sessionName(recs, successor)
 	return apierr.Conflict("ORCHESTRATOR_REPLACED", fmt.Sprintf(
-		"This orchestrator was replaced and %s continues its conversation, so nothing was deleted. Delete %s to delete both.", name, name), nil)
+		"This orchestrator was replaced and %s continues its conversation, so nothing was deleted. Delete %s to delete both.", name, name),
+		map[string]any{"successorId": string(successor), "successorName": name})
 }
 
 func sessionName(recs []domain.SessionRecord, id domain.SessionID) string {

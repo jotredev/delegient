@@ -3187,6 +3187,7 @@
 	"deleteOrchestrator.checking": "Ausstehende Arbeit wird geprüft…",
 	"deleteOrchestrator.checkFailed": "Ausstehende Arbeit konnte nicht geprüft werden, daher kann noch nichts gelöscht werden. ({{reason}})",
 	"deleteOrchestrator.changed": "Es ist neue Arbeit hinzugekommen, daher wurde nichts gelöscht. Prüfe die Liste und bestätige erneut.",
+	"deleteOrchestrator.replaced": "Ein anderer Orchestrator, „{{name}}“, führt diese Unterhaltung fort, daher wurde nichts gelöscht. Wenn du „{{name}}“ löschst, werden beide gelöscht.",
 	"deleteOrchestrator.simple_one": "Der Orchestrator und {{count}} Worker werden samt Unterhaltungen, Arbeitskopien und Branches endgültig gelöscht.",
 	"deleteOrchestrator.simple_other": "Der Orchestrator und {{count}} Worker werden samt Unterhaltungen, Arbeitskopien und Branches endgültig gelöscht.",
 	"deleteOrchestrator.lossBody_one": "Wenn du „{{name}}“ und {{count}} Worker löschst, geht diese Arbeit unwiederbringlich verloren:",

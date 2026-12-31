@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
@@ -34,7 +35,8 @@ WHERE p.id IN (SELECT session_id FROM traced) AND p.id <> o.id AND p.project_id 
   AND p.kind = 'orchestrator' AND p.is_terminated = 1
   AND NOT EXISTS (
     SELECT 1 FROM conversations c
-    WHERE c.scope = 'project' AND c.current_session_id = p.id AND c.latest_sequence > 0
+    WHERE c.scope = 'project' AND c.current_session_id = p.id
+      AND (c.latest_sequence > 0 OR EXISTS (SELECT 1 FROM conversation_turns t WHERE t.conversation_id = c.id))
   )
 ORDER BY p.num`, id)
 	if err != nil {
@@ -53,7 +55,8 @@ ORDER BY p.num`, id)
 }
 
 // OrchestratorSuccessor is the orchestrator that now holds the chat id took
-// part in before it was replaced.
+// part in before it was replaced, and whose deletion takes id with it. A
+// replaced one that is running again, or has a chat of its own, has none.
 func (s *Store) OrchestratorSuccessor(ctx context.Context, id domain.SessionID) (domain.SessionID, bool, error) {
 	var successor domain.SessionID
 	err := s.readDB.QueryRowContext(ctx, `
@@ -72,6 +75,10 @@ LIMIT 1`, id).Scan(&successor)
 	}
 	if err != nil {
 		return "", false, fmt.Errorf("find successor of %s: %w", id, err)
+	}
+	predecessors, err := s.OrchestratorPredecessors(ctx, successor)
+	if err != nil || !slices.Contains(predecessors, id) {
+		return "", false, err
 	}
 	return successor, true, nil
 }
@@ -95,6 +102,11 @@ gone (id) AS (
 )
 SELECT handled_by_session_id FROM conversation_turns
 WHERE handled_by_session_id IN (SELECT id FROM doomed) AND conversation_id NOT IN (SELECT id FROM gone)
+    -- What a replaced orchestrator ran in a chat another one still holds is
+    -- handed to that one (see DetachRestoredOrchestrator).
+    AND NOT (handled_by_session_id IN (SELECT id FROM sessions WHERE kind = 'orchestrator')
+        AND conversation_id IN (SELECT id FROM conversations
+            WHERE scope = 'project' AND current_session_id NOT IN (SELECT id FROM doomed)))
 UNION ALL
 SELECT current_session_id FROM conversations
 WHERE current_session_id IN (SELECT id FROM doomed) AND id NOT IN (SELECT id FROM gone)
@@ -147,6 +159,37 @@ WHERE retry_of_turn_id IS NOT NULL AND conversation_id IN (` + doomed + `)`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, string(family)); err != nil {
 			return fmt.Errorf("delete conversation of %s: %w", id, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// DetachRestoredOrchestrator cuts what ties an orchestrator that was replaced
+// and brought back to the chat its successor holds, so that it can be deleted
+// on its own, before and after it is stopped. What it ran there stays, filed
+// under the successor: deleting its session would otherwise take those turns
+// along. It changes nothing for any other orchestrator.
+func (s *Store) DetachRestoredOrchestrator(ctx context.Context, id domain.SessionID) error {
+	const others = `SELECT c.id FROM conversations c JOIN sessions p ON p.id = ?1 AND p.kind = 'orchestrator'
+WHERE c.scope = 'project' AND c.project_id = p.project_id
+  AND c.current_session_id IS NOT NULL AND c.current_session_id <> p.id`
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("detach %s: begin: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, query := range []string{
+		`UPDATE conversation_turns SET handled_by_session_id =
+    (SELECT current_session_id FROM conversations WHERE id = conversation_turns.conversation_id)
+WHERE handled_by_session_id = ?1 AND conversation_id IN (` + others + `)`,
+		`UPDATE conversation_branches SET session_id = NULL WHERE session_id = ?1 AND conversation_id IN (` + others + `)`,
+		`UPDATE conversation_provider_events SET session_id = NULL WHERE session_id = ?1 AND conversation_id IN (` + others + `)`,
+		`DELETE FROM orchestrator_predecessors WHERE predecessor_session_id = ?1`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, id); err != nil {
+			return fmt.Errorf("detach %s: %w", id, err)
 		}
 	}
 	return tx.Commit()

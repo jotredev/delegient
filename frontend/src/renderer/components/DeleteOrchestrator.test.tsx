@@ -182,6 +182,33 @@ test("says what was missing after a failure, so the delete can be retried", asyn
 	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
+const replaced = {
+	code: "ORCHESTRATOR_REPLACED",
+	message: "daemon text",
+	details: { successorId: "p1-9", successorName: "Planner v2" },
+};
+const replacedText = "Another orchestrator, “Planner v2”, continues this conversation, so nothing was deleted. Deleting “Planner v2” deletes both.";
+
+test("says who continues the chat of a replaced orchestrator when the check refuses it", async () => {
+	h.GET.mockResolvedValue({ error: replaced });
+	renderHost();
+	act(() => requestDeleteOrchestrator(session({})));
+	const dialog = await screen.findByRole("dialog");
+	expect(await screen.findByText(replacedText)).toBeInTheDocument();
+	expect(dialog).not.toHaveTextContent("daemon text");
+	expect(dialog).not.toHaveTextContent("nothing can be deleted yet");
+	expect(dialog).not.toHaveTextContent("Checking for pending work");
+	expect(confirmButton()).toBeDisabled();
+});
+
+test("says who continues the chat when it was replaced before confirming", async () => {
+	h.POST.mockResolvedValueOnce({ error: replaced });
+	const dialog = await openDialog();
+	await userEvent.click(confirmButton());
+	expect(await screen.findByText(replacedText)).toBeInTheDocument();
+	expect(dialog).not.toHaveTextContent("daemon text");
+});
+
 test("cannot delete while the pending work is unknown", async () => {
 	h.GET.mockResolvedValue({ error: { code: "INTERNAL", message: "the database is busy" } });
 	renderHost();

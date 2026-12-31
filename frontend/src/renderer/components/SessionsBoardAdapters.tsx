@@ -966,6 +966,15 @@ function warnKeptBranches(t: TFunction, kept: KeptBranch[]) {
 }
 
 /**
+ * The orchestrator that holds the chat of a replaced one, when that is why the
+ * daemon refused to delete it.
+ */
+function successorOfReplaced(error: unknown): string | undefined {
+	const { code, details } = (error ?? {}) as { code?: string; details?: { successorName?: string } };
+	return code === "ORCHESTRATOR_REPLACED" ? details?.successorName : undefined;
+}
+
+/**
  * The one confirmation for deleting an orchestrator, running or archived, with
  * its workers. The daemon says what would be lost; what was shown is sent back,
  * so work that appeared since is asked about again.
@@ -1014,6 +1023,8 @@ export function DeleteOrchestratorDialog({
 		if (open) setError(null);
 	}
 	const data = check.isError ? undefined : check.data;
+	// A refusal to check says it all: nothing is still being checked.
+	const replacedBy = successorOfReplaced(check.error?.cause);
 	const pending = data?.pending ?? [];
 	const losing = pending.length > 0;
 	const confirmDelete = async () => {
@@ -1026,7 +1037,10 @@ export function DeleteOrchestratorDialog({
 				body: { acknowledged: pending.map((item) => item.key), ...(artifacts.keeping ? { keepArtifacts: true } : {}) },
 			});
 			if (deleteError) {
-				if ((deleteError as { code?: string }).code === "ORCHESTRATOR_WORK_CHANGED") {
+				const successor = successorOfReplaced(deleteError);
+				if (successor) {
+					setError(t("deleteOrchestrator.replaced", { name: successor }));
+				} else if ((deleteError as { code?: string }).code === "ORCHESTRATOR_WORK_CHANGED") {
 					setError(t("deleteOrchestrator.changed"));
 					await check.refetch();
 				} else {
@@ -1065,12 +1079,14 @@ export function DeleteOrchestratorDialog({
 			confirmDisabled={!data || check.isFetching}
 			confirmLabel={deleting ? t("deleteSession.deleting") : losing ? t("deleteOrchestrator.anyway") : t("deleteSession.confirm")}
 			description={
-				!data
+				replacedBy
+					? t("deleteOrchestrator.replaced", { name: replacedBy })
+					: !data
 					? t("deleteOrchestrator.checking")
 					: losing ? t("deleteOrchestrator.lossBody", summary) : t("deleteOrchestrator.simple", summary)
 			}
 			destructive
-			error={check.isError ? t("deleteOrchestrator.checkFailed", { reason: check.error.message }) : error}
+			error={check.isError ? (replacedBy ? null : t("deleteOrchestrator.checkFailed", { reason: check.error.message })) : error}
 			initialFocus="cancel"
 			onConfirm={() => void confirmDelete()}
 			onOpenChange={onOpenChange}
