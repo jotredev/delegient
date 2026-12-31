@@ -31,6 +31,7 @@ type fakeStore struct {
 	plans    map[domain.SessionID]domain.WorkflowPlan
 	prs      map[domain.SessionID][]domain.PullRequest
 	replaced map[domain.SessionID][]domain.SessionID
+	prsErr   error
 }
 
 func (f *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
@@ -73,7 +74,7 @@ func (f *fakeStore) ListSessions(context.Context, domain.ProjectID) ([]domain.Se
 func (f *fakeStore) ListPRsBySession(_ context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.prs[id], nil
+	return f.prs[id], f.prsErr
 }
 
 func (f *fakeStore) set(fn func()) {
@@ -943,12 +944,13 @@ func TestClosedPullRequestRetiresACleanCopy(t *testing.T) {
 	defer cancel()
 	changes := f.copies.Changes(ctx, orchA)
 
-	// Offline or a worker no longer listed proves nothing.
-	f.store.prs[workerA] = nil
+	// A failed read proves nothing.
+	f.store.prsErr = errors.New("database is locked")
 	f.sync(orchA)
 	if _, ok := f.dir(orchA); !ok {
 		t.Fatal("retired without proof")
 	}
+	f.store.prsErr = nil
 
 	f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha)}
 	// With changes it stays in sight.
@@ -1022,5 +1024,117 @@ func TestUpstreamPullRequestIsComparedWithItsOwnMain(t *testing.T) {
 	run(t, f.repo, "rev-parse", "--verify", "refs/remotes/upstream/main")
 	if got := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, "")); got != "" {
 		t.Fatalf("refs left: %s", got)
+	}
+}
+
+// A new issue never shows the previous one's code, whether its worker has no
+// pull request yet or its branch is missing or empty.
+func TestNewPlanWithNothingYetRetiresThePreviousIssue(t *testing.T) {
+	tests := []struct {
+		name string
+		plan domain.WorkflowPlan
+		push bool
+	}{
+		{name: "worker without a pull request", plan: domain.WorkflowPlan{IssueNumber: 2}},
+		{name: "branch not pushed yet", plan: domain.WorkflowPlan{IssueNumber: 2, IssueBranch: "feat/two"}},
+		{name: "branch with nothing on it", plan: domain.WorkflowPlan{IssueNumber: 2, IssueBranch: "feat/two"}, push: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/one", "one.txt")
+			path, ok := f.dir(orchA)
+			if !ok {
+				t.Fatal("no copy")
+			}
+			first := f.store.plans[orchA]
+			next := tt.plan
+			next.DefaultBranch = "main"
+			next.Nodes = []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerB}}
+			if tt.push {
+				run(t, f.uploader, "push", "origin", "main:refs/heads/feat/two")
+			}
+			f.store.set(func() { f.store.plans[orchA] = next })
+
+			// Changes made on the previous issue stay where they are, with the notice.
+			write(t, path, "one.txt", "mine\n")
+			f.sync(orchA)
+			if _, ok := f.dir(orchA); !ok || !f.copies.Held(orchA) {
+				t.Fatal("changes hidden")
+			}
+			wantFile(t, path, "one.txt", "mine\n")
+			write(t, path, "one.txt", "one\n")
+
+			f.sync(orchA)
+			if got, ok := f.dir(orchA); ok {
+				t.Fatalf("still shows %s", got)
+			}
+			if _, ok := f.newCopies().Dir(context.Background(), f.rec(orchA)); ok {
+				t.Fatal("shown again after a restart")
+			}
+
+			// Once the new issue delivers, the same copy shows it.
+			if next.IssueBranch != "" {
+				from := ""
+				if !tt.push {
+					from = "main"
+				}
+				f.push("feat/two", from, map[string]string{"two.txt": "two\n"})
+			} else {
+				sha := f.push("work", "main", map[string]string{"two.txt": "two\n"})
+				run(t, f.uploader, "push", "origin", "work:refs/pull/2/head")
+				f.store.set(func() { f.store.prs[workerB] = []domain.PullRequest{pull(2, sha)} })
+			}
+			f.sync(orchA)
+			got, ok := f.dir(orchA)
+			if !ok || got != path {
+				t.Fatalf("copy = %q, %v", got, ok)
+			}
+			wantFile(t, got, "two.txt", "two\n")
+			wantNoFile(t, got, "one.txt")
+
+			// Back to the first issue, the copy follows it again.
+			f.store.set(func() { f.store.plans[orchA] = first })
+			f.sync(orchA)
+			wantFile(t, path, "one.txt", "one\n")
+		})
+	}
+}
+
+// The same issue offline keeps what it has.
+func TestOfflineKeepsTheSameIssueInSight(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/one", "one.txt")
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("no copy")
+	}
+	f.unplug()
+	f.sync(orchA)
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("retired while offline")
+	}
+	wantFile(t, path, "one.txt", "one\n")
+}
+
+// Without the upstream's main at hand, the pull request's base beats the fork's.
+func TestUnreachableUpstreamComparesWithThePullRequestBase(t *testing.T) {
+	f := newFixture(t)
+	ahead := f.push("ahead", "main", map[string]string{"already.txt": "on upstream main\n"})
+	sha := f.push("work", "ahead", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.repo, "fetch", "origin", "work")
+	run(t, f.repo, "remote", "add", "upstream", "https://github.com/other/repo.git")
+	run(t, f.repo, "config", "url."+f.origin+".missing.insteadOf", "https://github.com/other/repo.git")
+	f.store.plans[orchA] = domain.WorkflowPlan{DefaultBranch: "main", Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	upstreamPull := pull(7, sha)
+	upstreamPull.Repo, upstreamPull.BaseSHA = "other/repo", ahead
+	f.store.prs[workerA] = []domain.PullRequest{upstreamPull}
+
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("no copy")
+	}
+	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
+	if got := run(t, f.repo, "rev-parse", base); got != ahead {
+		t.Fatalf("base %q = %s, want %s", base, got, ahead)
 	}
 }
