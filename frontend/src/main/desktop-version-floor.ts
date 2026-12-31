@@ -13,7 +13,7 @@ type Floor = {
 };
 
 const DEFAULT_DOWNLOAD_URL =
-  "https://github.com/jotredev/delegient/releases/latest";
+  "https://github.com/jotredev/delegient/releases";
 
 function usableVersion(v: string | null | undefined): string | null {
   const trimmed = v?.trim();
