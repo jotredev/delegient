@@ -24,6 +24,7 @@ in [gemini-cli.md](gemini-cli.md).
 | [cli/README.md](cli/README.md)                         | CLI commands and daemon control surface.                                                                              |
 | [self-hosted-remote.md](self-hosted-remote.md)         | Set up a VM as a remote host and link it to a Delegient account (by hand or as an agent over SSH), client workflow, security boundary, and current limits. |
 | [development.md](development.md)                       | Prerequisites, build steps, running tests, and troubleshooting for local development.                                 |
+| [versioning.md](versioning.md)                         | How the desktop app is numbered and how to mark the next version.                                                     |
 | [harnesses/unreal-agent.md](harnesses/unreal-agent.md) | Built-in Unreal Agent Chat setup, provider environment, persistence, and current limits.                              |
 | [harnesses/mimo-code.md](harnesses/mimo-code.md)       | MiMo Code TUI setup, permissions, activity hooks, exact restore, and current limits.                                 |
 | [harnesses/deepseek-harness.md](harnesses/deepseek-harness.md) | DeepSeek Harness Chat over ACP, headless task mode, credentials, and current limits.                        |
