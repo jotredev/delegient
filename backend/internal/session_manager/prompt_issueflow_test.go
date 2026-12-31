@@ -149,6 +149,8 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 		"no issue branch and no sub-issues",
 		"`delegient workflow plan put --file <plan.json>`",
 		"`subIssue.number` is the issue's number",
+		"Leave `issue.branch` and `finalPrUrl` out",
+		"register the plan again adding `finalPrUrl`",
 		"--issue <n>`, without `--base`",
 		"`Closes #<n>`",
 		"one review, requested as soon as the PR is ready, without waiting for CI",

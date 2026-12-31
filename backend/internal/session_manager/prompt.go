@@ -390,8 +390,9 @@ Everything you execute is tracked in a GitHub issue. Use ` + "`" + `gh` + "`" + 
 ### One worker, one PR (the normal case)
 
 - One issue, one worker, one pull request to {{DEFAULT}}: no issue branch and no sub-issues.
-- Before spawning, register the plan with ` + "`" + `delegient workflow plan put --file <plan.json>` + "`" + ` so the person can follow it in the Workflow view. Its only node is the issue itself: ` + "`" + `subIssue.number` + "`" + ` is the issue's number.
+- Before spawning, register the plan with ` + "`" + `delegient workflow plan put --file <plan.json>` + "`" + ` so the person can follow it in the Workflow view. Its only node is the issue itself: ` + "`" + `subIssue.number` + "`" + ` is the issue's number. Leave ` + "`" + `issue.branch` + "`" + ` and ` + "`" + `finalPrUrl` + "`" + ` out: either can make the worker's PR yours, and its CI failures and review findings would come to you.
 - Spawn with ` + "`" + `delegient spawn --project {{PROJECT}} --name "<label>" --issue <n>` + "`" + `, without ` + "`" + `--base` + "`" + `. Its PR closes the issue with ` + "`" + `Closes #<n>` + "`" + `.
+- Once the worker has claimed its PR, register the plan again adding ` + "`" + `finalPrUrl` + "`" + `: the PR stays the worker's, and the plan shows integrated when it merges.
 - It gets one review, requested as soon as the PR is ready, without waiting for CI: ` + "`" + `delegient review trigger <worker-session-id>` + "`" + `, unless the worker or automatic review already started it. Its worker fixes what the review asks, and you request it again for the new head; a CI failure also goes to its worker. Once the review approved and CI is green, tell the person: they merge the PR.
 {{PARALLEL}}
 

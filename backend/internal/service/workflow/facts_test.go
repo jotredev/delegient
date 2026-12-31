@@ -241,3 +241,28 @@ func TestFindWorkerByIssuePrefersThePlanOwnersWorker(t *testing.T) {
 		t.Fatalf("got %q: an ended plan owner keeps the old rule", got)
 	}
 }
+
+// A one-worker plan has no issue branch and names the worker's PR as its final
+// PR. The plan sees that PR under the worker; its node is never integrated,
+// because only PRs into an issue branch count for a node.
+func TestOneWorkerPlanFindsTheFinalPRButNeverIntegratesItsNode(t *testing.T) {
+	plan := domain.WorkflowPlan{OrchestratorSessionID: "orch", DefaultBranch: "main", FinalPRURL: "pr", Nodes: []domain.WorkflowNode{{ID: "a", WorkerSessionID: "w"}}}
+	src := &srcFake{
+		sessions: map[domain.SessionID]domain.Session{"w": workerSession("w", domain.StatusMerged)},
+		prs:      map[domain.SessionID][]domain.PRFacts{"w": {{URL: "pr", TargetBranch: "main", Merged: true}}},
+		stored:   map[string]domain.PullRequest{"pr": {URL: "pr", SessionID: "w", TargetBranch: "main", Merged: true}},
+	}
+	reader := NewSnapshotReader(src)
+	final, found, err := reader.FinalPR(context.Background(), plan)
+	if err != nil || !found || !final.Merged {
+		t.Fatalf("final PR = %+v, %v, %v", final, found, err)
+	}
+	snap, err := reader.Snapshot(context.Background(), plan.Nodes[0], plan, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.State() == domain.NodeIntegrated {
+		t.Fatal("the node is integrated: update the orchestrator's one-worker rule")
+	}
+	t.Logf("node state = %s", snap.State())
+}

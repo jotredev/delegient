@@ -314,3 +314,34 @@ func TestPoll_PastFinalPRIsAskedForAgainAfterAFailedRead(t *testing.T) {
 		t.Fatalf("writes = %+v, want the merged PR recorded on the later poll", store.writes)
 	}
 }
+
+// The orchestrator's one-worker steps: register the plan with no issue branch,
+// let the worker's PR be listed, then name it as finalPrUrl. A PR already
+// recorded is not rediscovered, so it stays with the worker.
+func TestPoll_NamingAWorkersPRAsFinalPRLaterLeavesItWithTheWorker(t *testing.T) {
+	const url = "https://github.com/o/r/pull/9"
+	store, fake := finalPRFixture("main")
+	store.sessions = append(store.sessions, domain.SessionRecord{ID: "p-1", ProjectID: "p", Kind: domain.KindWorker, Metadata: domain.SessionMetadata{Branch: "feat/19-x"}})
+	plan := domain.WorkflowPlan{ProjectID: "p", OrchestratorSessionID: "p-orch", DefaultBranch: "main"}
+	store.plans = []domain.WorkflowPlan{plan}
+	observer := newTestObserver(store, fake, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := attributedTo(store); got != "p-1" {
+		t.Fatalf("attributed to %q, want the worker", got)
+	}
+	store.prs["p-1"] = []domain.PullRequest{store.writes[len(store.writes)-1].pr}
+	plan.FinalPRURL = url
+	store.plans = []domain.WorkflowPlan{plan}
+	store.writes = nil
+	observer.store = backfillStore{store}
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, write := range store.writes {
+		if write.pr.Number == 9 && write.pr.SessionID != "p-1" {
+			t.Fatalf("PR moved to %q", write.pr.SessionID)
+		}
+	}
+}
