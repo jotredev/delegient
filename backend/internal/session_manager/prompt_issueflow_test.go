@@ -153,7 +153,7 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 		"register the plan again adding `finalPrUrl`",
 		"--issue <n>`, without `--base`",
 		"`Closes #<n>`",
-		"`Closes owner/repo#<n>` if the issue is in another repository",
+		"An issue of another repository is `owner/repo#<n>` (or its URL) in `--issue` and `Closes`, with its text in the node's `brief.body`",
 		"If the project has no CI",
 		"saying no CI ran",
 		"Pending checks are still waited for",
