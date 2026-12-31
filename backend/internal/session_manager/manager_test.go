@@ -70,7 +70,7 @@ func TestSeedRecordAutoInjectFollowsProjectDefaults(t *testing.T) {
 type fakeStore struct {
 	createdBranch                      map[domain.SessionID]string
 	cleanupMu                          sync.Mutex
-	rowsMu                             sync.RWMutex // provisioning writes against background reads
+	rowsMu                             sync.RWMutex // session writes against background reads
 	cleanupFacts                       map[domain.SessionID]domain.SessionCleanupRecord
 	sessions                           map[domain.SessionID]domain.SessionRecord
 	createdRows                        []domain.SessionRecord
@@ -135,6 +135,8 @@ func (f *fakeStore) ListWorkspaceRepos(_ context.Context, projectID string) ([]d
 }
 
 func (f *fakeStore) CreateSession(_ context.Context, rec domain.SessionRecord) (domain.SessionRecord, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	f.num++
 	prefix := string(rec.ProjectID)
 	if prefix == "" {
@@ -175,12 +177,16 @@ func (f *fakeStore) GetSessionByClientRequestID(_ context.Context, id string) (d
 	return domain.SessionRecord{}, false, nil
 }
 func (f *fakeStore) CommitClientRequestSession(_ context.Context, id domain.SessionID) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec := f.sessions[id]
 	rec.ClientRequestCommitted = true
 	f.sessions[id] = rec
 	return nil
 }
 func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.SessionID, current, name string, at time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.DisplayName != current {
 		return false, nil
@@ -191,6 +197,8 @@ func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.Sess
 }
 
 func (f *fakeStore) SetSessionTaskType(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok {
 		return nil
@@ -201,6 +209,8 @@ func (f *fakeStore) SetSessionTaskType(_ context.Context, id domain.SessionID, t
 }
 
 func (f *fakeStore) SetSessionTaskTypeIfUnset(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.TaskType != "" {
 		return false, nil
@@ -211,6 +221,8 @@ func (f *fakeStore) SetSessionTaskTypeIfUnset(_ context.Context, id domain.Sessi
 }
 
 func (f *fakeStore) UpdateSession(_ context.Context, rec domain.SessionRecord) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.updateSessionErr != nil {
 		return f.updateSessionErr
 	}
@@ -232,6 +244,8 @@ func (f *fakeStore) UpdateSession(_ context.Context, rec domain.SessionRecord) e
 	return nil
 }
 func (f *fakeStore) SetSessionHibernated(_ context.Context, id domain.SessionID, revision int64, at *time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.Revision != revision || rec.IsTerminated {
 		return false, nil
@@ -248,6 +262,8 @@ func (f *fakeStore) SetSessionHibernated(_ context.Context, id domain.SessionID,
 	return true, nil
 }
 func (f *fakeStore) UpdateSessionArtifactOutput(_ context.Context, id domain.SessionID, artifactDir string, outputType domain.SessionOutputType) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.updateSessionErr != nil {
 		return false, f.updateSessionErr
 	}
@@ -261,6 +277,8 @@ func (f *fakeStore) UpdateSessionArtifactOutput(_ context.Context, id domain.Ses
 	return true, nil
 }
 func (f *fakeStore) SetSessionRuntimeReleased(_ context.Context, id domain.SessionID, launchID string) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.Metadata.RuntimeLaunchID != launchID {
 		return false, nil
@@ -270,6 +288,8 @@ func (f *fakeStore) SetSessionRuntimeReleased(_ context.Context, id domain.Sessi
 	return true, nil
 }
 func (f *fakeStore) UpdateSessionModel(_ context.Context, id domain.SessionID, model string) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.updateSessionErr != nil {
 		return false, f.updateSessionErr
 	}
@@ -282,6 +302,8 @@ func (f *fakeStore) UpdateSessionModel(_ context.Context, id domain.SessionID, m
 	return true, nil
 }
 func (f *fakeStore) UpdateSessionEffort(_ context.Context, id domain.SessionID, effort string) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.updateSessionErr != nil {
 		return false, f.updateSessionErr
 	}
@@ -295,6 +317,8 @@ func (f *fakeStore) UpdateSessionEffort(_ context.Context, id domain.SessionID, 
 }
 
 func (f *fakeStore) SetSessionProvisionedWorkspace(_ context.Context, id domain.SessionID, branch, workspacePath, workspaceRepoPath string, now time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	canPublish := rec.ProvisionState == domain.SessionProvisionProvisioning && !rec.IsTerminated ||
 		rec.ProvisionState == domain.SessionProvisionFailed && (rec.Metadata.WorkspacePath == "" || rec.Metadata.WorkspacePath == workspacePath)
@@ -310,6 +334,8 @@ func (f *fakeStore) SetSessionProvisionedWorkspace(_ context.Context, id domain.
 }
 
 func (f *fakeStore) SetSessionTaskBranch(_ context.Context, id domain.SessionID, expectedBranch, branch string, repoBranches map[string]string, now time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.Metadata.Branch != expectedBranch {
 		return false, nil
@@ -329,6 +355,8 @@ func (f *fakeStore) SetSessionTaskBranch(_ context.Context, id domain.SessionID,
 }
 
 func (f *fakeStore) SetSessionBranchNaming(_ context.Context, id domain.SessionID, naming bool) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if rec, ok := f.sessions[id]; ok {
 		rec.BranchNaming = naming
 		f.sessions[id] = rec
@@ -337,6 +365,8 @@ func (f *fakeStore) SetSessionBranchNaming(_ context.Context, id domain.SessionI
 }
 
 func (f *fakeStore) ClearSessionBranchNaming(context.Context) error {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	for id, rec := range f.sessions {
 		rec.BranchNaming = false
 		f.sessions[id] = rec
@@ -345,6 +375,8 @@ func (f *fakeStore) ClearSessionBranchNaming(context.Context) error {
 }
 
 func (f *fakeStore) SetTaskPreparationBase(_ context.Context, id domain.SessionID, baseSHA, baseRef string) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || !rec.IsTaskPreparation || rec.IsTerminated || rec.ProvisionState != domain.SessionProvisionProvisioning {
 		return false, nil
@@ -356,6 +388,8 @@ func (f *fakeStore) SetTaskPreparationBase(_ context.Context, id domain.SessionI
 }
 
 func (f *fakeStore) SetSessionProvisionState(_ context.Context, id domain.SessionID, state domain.SessionProvisionState, message string, now time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok {
 		return false, nil
@@ -381,6 +415,8 @@ func (f *fakeStore) SetSessionProvisionSteps(_ context.Context, id domain.Sessio
 }
 
 func (f *fakeStore) PromoteTaskPreparation(_ context.Context, id domain.SessionID, rec domain.SessionRecord) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.promoteTaskErr != nil {
 		err := f.promoteTaskErr
 		f.promoteTaskErr = nil
@@ -400,6 +436,8 @@ func (f *fakeStore) PromoteTaskPreparation(_ context.Context, id domain.SessionI
 }
 
 func (f *fakeStore) SetSessionTerminateOnPRMerge(_ context.Context, id domain.SessionID, terminate bool, now time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok {
 		return false, nil
@@ -411,6 +449,8 @@ func (f *fakeStore) SetSessionTerminateOnPRMerge(_ context.Context, id domain.Se
 }
 
 func (f *fakeStore) DeleteTaskPreparation(_ context.Context, id domain.SessionID) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.deletePrepErr != nil {
 		return false, f.deletePrepErr
 	}
@@ -424,6 +464,8 @@ func (f *fakeStore) DeleteTaskPreparation(_ context.Context, id domain.SessionID
 }
 
 func (f *fakeStore) UpdateBrowserCapabilityVerifier(_ context.Context, id domain.SessionID, expected domain.SessionControllerOwner, verifier string) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.updateBrowserCapabilityVerifierErr != nil {
 		return false, f.updateBrowserCapabilityVerifierErr
 	}
@@ -436,6 +478,8 @@ func (f *fakeStore) UpdateBrowserCapabilityVerifier(_ context.Context, id domain
 	return true, nil
 }
 func (f *fakeStore) RecordSessionLatestUserPrompt(_ context.Context, id domain.SessionID, prompt string, updatedAt time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.IsTerminated || rec.UpdatedAt.After(updatedAt) {
 		return false, nil
@@ -500,6 +544,8 @@ func (f *fakeStore) ListChatHibernationCandidates(ctx context.Context) ([]domain
 	return ids, nil
 }
 func (f *fakeStore) DeleteSession(_ context.Context, id domain.SessionID) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.deleteErr != nil {
 		return false, f.deleteErr
 	}
@@ -571,6 +617,8 @@ func (l *fakeLCM) ReleaseLaunch(id domain.SessionID, launchID string) {
 	l.cancelled = append(l.cancelled, string(id)+":"+launchID)
 }
 func (l *fakeLCM) MarkSpawned(_ context.Context, id domain.SessionID, metadata domain.SessionMetadata) error {
+	l.store.rowsMu.Lock()
+	defer l.store.rowsMu.Unlock()
 	l.completed++
 	rec := l.store.sessions[id]
 	rec.IsTerminated = false
@@ -588,6 +636,8 @@ func (l *fakeLCM) MarkSpawned(_ context.Context, id domain.SessionID, metadata d
 }
 
 func (l *fakeLCM) MarkChatReconnected(_ context.Context, id domain.SessionID, metadata domain.SessionMetadata) error {
+	l.store.rowsMu.Lock()
+	defer l.store.rowsMu.Unlock()
 	rec := l.store.sessions[id]
 	rec.Metadata = metadata
 	if rec.AutomationRunID != nil {
@@ -627,6 +677,8 @@ func preserveCheckpointOnFakeMarkSpawned(
 }
 
 func (l *fakeLCM) ApplyActivitySignal(_ context.Context, id domain.SessionID, signal ports.ActivitySignal) error {
+	l.store.rowsMu.Lock()
+	defer l.store.rowsMu.Unlock()
 	rec, ok := l.store.sessions[id]
 	if !ok {
 		return ports.ErrSessionNotFound
@@ -700,6 +752,8 @@ func (l *fakeLCM) changeControllerEpoch(
 	nativeConversationID string,
 	restore bool,
 ) (bool, error) {
+	l.store.rowsMu.Lock()
+	defer l.store.rowsMu.Unlock()
 	rec, ok := l.store.sessions[id]
 	if !ok || rec.IsTerminated || domain.NormalizeSessionMode(rec.Mode) != source {
 		return false, nil
@@ -727,6 +781,8 @@ func (l *fakeLCM) changeControllerEpoch(
 // a dead context. The fake used to ignore ctx entirely, which hid the fact that
 // Kill was recording terminal intent on its own expiring teardown budget.
 func (l *fakeLCM) MarkTerminated(ctx context.Context, id domain.SessionID) error {
+	l.store.rowsMu.Lock()
+	defer l.store.rowsMu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -13756,6 +13812,8 @@ func (f *fakeStore) SetPreparedImportIdentity(ctx context.Context, id domain.Ses
 }
 
 func (f *fakeStore) SetSessionImportWorkspace(_ context.Context, id domain.SessionID, expected, next *domain.SessionImportSource, workspace domain.SessionMetadata, now time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.IsTerminated || !rec.NeedsImportResume() || *rec.Metadata.ImportSource != *expected || rec.Metadata.WorkspacePath != "" && rec.Metadata.WorkspacePath != workspace.WorkspacePath {
 		return false, nil

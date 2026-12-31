@@ -55,6 +55,8 @@ func (b *batchCleanupFactsStore) ListSessionCleanupFactsForSessions(_ context.Co
 }
 
 func (f *fakeStore) DeleteTerminatedSession(_ context.Context, id domain.SessionID) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	if f.deleteErr != nil {
 		return false, f.deleteErr
 	}
