@@ -300,6 +300,7 @@ func (s *Service) ListWorkspaceFiles(ctx context.Context, id domain.SessionID) (
 	files, err := s.listWorkspaceFiles(ctx, id)
 	if err == nil {
 		files.IssueCopyHeld = s.issueCopyHeld(id)
+		s.readOnlySummaries(ctx, id, files.Files, files.Sections)
 	}
 	return files, err
 }
@@ -440,7 +441,11 @@ func (s *Service) GetWorkspaceFile(ctx context.Context, id domain.SessionID, raw
 	}
 	if target.scratch {
 		detail, err := scratchWorkspaceFile(target.root, id, target.rel)
-		return finalizeWorkspaceFileDetail(detail), err
+		detail = finalizeWorkspaceFileDetail(detail)
+		if target.readOnly {
+			detail.Editable = false
+		}
+		return detail, err
 	}
 	detail, err := workspaceFileDetail(ctx, id, target.root, target.prefix, target.rel, section, target.compare, target.changes)
 	detail = finalizeWorkspaceFileDetail(detail)
@@ -600,7 +605,9 @@ func (s *Service) resolveWorkspaceFileTargetWithCompare(ctx context.Context, id 
 		if own, err := s.sessionOwnWorkspaceRecord(ctx, id); err == nil && own.Metadata.WorkspacePath != rec.Metadata.WorkspacePath {
 			if _, err := os.Lstat(filepath.Join(rec.Metadata.WorkspacePath, filepath.FromSlash(rel))); errors.Is(err, fs.ErrNotExist) {
 				if _, err := os.Lstat(filepath.Join(own.Metadata.WorkspacePath, filepath.FromSlash(rel))); err == nil {
-					rec = own
+					if !issueCopyKnows(ctx, rec.Metadata.WorkspacePath, rec.Metadata.DiffBaseRef, filepath.ToSlash(rel)) {
+						rec = own
+					}
 				}
 			}
 		}

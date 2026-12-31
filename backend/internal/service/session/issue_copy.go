@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -57,6 +58,32 @@ func (s *Service) IssueCopyChanges(ctx context.Context, id domain.SessionID) <-c
 
 func (s *Service) issueCopyHeld(id domain.SessionID) bool {
 	return s.issueCopies != nil && s.issueCopies.Held(id)
+}
+
+// readOnlySummaries takes the edit action off an orchestrator's files.
+func (s *Service) readOnlySummaries(ctx context.Context, id domain.SessionID, files []WorkspaceFileSummary, sections WorkspaceFileSections) {
+	if !s.isOrchestrator(ctx, id) {
+		return
+	}
+	for _, list := range [][]WorkspaceFileSummary{files, sections.Uncommitted, sections.Staged, sections.Unstaged, sections.Untracked, sections.Committed} {
+		for i := range list {
+			list[i].Editable = false
+		}
+	}
+}
+
+// issueCopyKnows reports a path the copy holds or has dropped since it left the
+// default branch, so that a deleted file is not read from somewhere else.
+func issueCopyKnows(ctx context.Context, root, baseRef, rel string) bool {
+	base, ok := gitMergeBase(ctx, root, baseRef)
+	if !ok {
+		base = "HEAD"
+	}
+	if _, err := gitWorkspaceOutput(ctx, root, "cat-file", "-e", base+":"+rel); err == nil {
+		return true
+	}
+	out, err := gitWorkspaceOutput(ctx, root, "log", "-1", "--format=%H", base+"..HEAD", "--", ":(literal)"+rel)
+	return err == nil && strings.TrimSpace(out) != ""
 }
 
 func (s *Service) isOrchestrator(ctx context.Context, id domain.SessionID) bool {

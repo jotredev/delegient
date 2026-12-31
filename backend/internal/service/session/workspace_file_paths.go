@@ -31,7 +31,7 @@ type workspacePathSource struct {
 
 // ListWorkspaceFilePaths lists the session workspace's file paths.
 func (s *Service) ListWorkspaceFilePaths(ctx context.Context, id domain.SessionID) (WorkspaceFilePaths, error) {
-	rec, sources, scratch, err := s.workspacePathSources(ctx, id)
+	rec, sources, scratch, err := s.workspacePathSources(ctx, id, s.sessionOwnWorkspaceRecord)
 	if err != nil {
 		return WorkspaceFilePaths{}, err
 	}
@@ -53,8 +53,10 @@ func (s *Service) ListWorkspaceFilePaths(ctx context.Context, id domain.SessionI
 	return WorkspaceFilePaths{SessionID: id, Paths: paths, Truncated: truncated}, nil
 }
 
-func (s *Service) workspacePathSources(ctx context.Context, id domain.SessionID) (domain.SessionRecord, []workspacePathSource, bool, error) {
-	rec, err := s.sessionOwnWorkspaceRecord(ctx, id)
+// read picks the checkout: composer mentions name the folder the agent reads,
+// Files search the one its tree shows.
+func (s *Service) workspacePathSources(ctx context.Context, id domain.SessionID, read func(context.Context, domain.SessionID) (domain.SessionRecord, error)) (domain.SessionRecord, []workspacePathSource, bool, error) {
+	rec, err := read(ctx, id)
 	if err != nil {
 		return domain.SessionRecord{}, nil, false, err
 	}

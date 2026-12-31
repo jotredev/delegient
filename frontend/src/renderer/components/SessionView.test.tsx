@@ -1857,6 +1857,19 @@ describe("SessionView", () => {
 		expect(openShellTerminalMock).toHaveBeenCalledWith({ projectId: "proj-1", sessionId: "sess-1" });
 	});
 
+	it.each([
+		["a local orchestrator", undefined, 1],
+		["a Cloud orchestrator", { orgId: "org-1" }, 0],
+	])("opens the first shell of %s from the terminal shortcut only when it is local", (_label, cloud, calls) => {
+		shellTerminalsState.data = [];
+		workerSession("sess-orch").cloud = cloud as never;
+		render(<SessionView sessionId="sess-orch" />);
+
+		act(() => appShortcutBus.emit({ id: "toggle-terminal" }));
+
+		expect(openShellTerminalMock).toHaveBeenCalledTimes(calls);
+	});
+
 	it("opens the model picker from its shortcut, and leaves a disabled picker alone", () => {
 		render(<SessionView sessionId="sess-1" />);
 		const picker = document.createElement("button");

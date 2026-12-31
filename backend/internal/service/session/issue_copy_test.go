@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,5 +164,74 @@ func TestIssueCopySignalsOnlyForOrchestrators(t *testing.T) {
 	paths, err := svc.WorkspaceWatchPaths(ctx, "ao-1")
 	if err != nil || !slices.Contains(paths, copyDir) {
 		t.Fatalf("watch paths = %v, %v", paths, err)
+	}
+}
+
+// An uncommitted change in the copy offers no edit action either.
+func TestOrchestratorSummariesOfferNoEdit(t *testing.T) {
+	svc, _, _, copyDir := orchestratorFiles(t)
+	ctx := context.Background()
+	writeWorkspaceFile(t, copyDir, "part.txt", "edited in a terminal\n")
+
+	editable := func(id domain.SessionID) (bool, bool) {
+		t.Helper()
+		list, err := svc.ListWorkspaceFiles(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifest, err := svc.RefreshWorkspaceManifest(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		canEdit := func(f WorkspaceFileSummary) bool { return f.Editable }
+		return slices.ContainsFunc(list.Files, canEdit) || slices.ContainsFunc(list.Sections.Uncommitted, canEdit) || slices.ContainsFunc(list.Sections.Unstaged, canEdit),
+			slices.ContainsFunc(manifest.Files, canEdit) || slices.ContainsFunc(manifest.Sections.Uncommitted, canEdit) || slices.ContainsFunc(manifest.Sections.Unstaged, canEdit)
+	}
+	if list, manifest := editable("ao-1"); list || manifest {
+		t.Fatalf("orchestrator editable: list=%v manifest=%v", list, manifest)
+	}
+	if list, manifest := editable("ao-2"); !list || !manifest {
+		t.Fatalf("worker editable: list=%v manifest=%v", list, manifest)
+	}
+}
+
+// Files search looks where the tree does; composer mentions where the agent reads.
+func TestSearchAndMentionsReadTheirOwnCheckout(t *testing.T) {
+	svc, _, _, _ := orchestratorFiles(t)
+	ctx := context.Background()
+	search := func(query string) int {
+		t.Helper()
+		got, err := svc.SearchWorkspaceFiles(ctx, "ao-1", query, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Results)
+	}
+	if search("part.txt") != 1 || search("plan.md") != 0 {
+		t.Fatal("search does not read the copy")
+	}
+	mentions, err := svc.ListWorkspaceFilePaths(ctx, "ao-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(mentions.Paths, "plan.md") || slices.Contains(mentions.Paths, "part.txt") {
+		t.Fatalf("mention paths = %v", mentions.Paths)
+	}
+}
+
+// A file the issue deleted is shown deleted, not read from the own folder.
+func TestDeletedFileStaysInTheCopy(t *testing.T) {
+	svc, _, _, copyDir := orchestratorFiles(t)
+	ctx := context.Background()
+	runGit(t, copyDir, "rm", "README.md")
+	runGit(t, copyDir, "commit", "-m", "drop")
+
+	detail, err := svc.GetWorkspaceFile(ctx, "ao-1", "README.md", "")
+	if err != nil || !detail.Deleted {
+		t.Fatalf("detail deleted=%v err=%v", detail.Deleted, err)
+	}
+	diffs, err := svc.GetWorkspaceDiffs(ctx, "ao-1", WorkspaceDiffInput{Scope: WorkspaceDiffCombined, Paths: []string{"README.md"}})
+	if err != nil || len(diffs.Groups) != 1 || !strings.Contains(diffs.Groups[0].Patch, "deleted file") {
+		t.Fatalf("diffs = %+v, %v", diffs.Groups, err)
 	}
 }

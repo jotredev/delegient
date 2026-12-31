@@ -6190,7 +6190,11 @@ func TestSessionsAPI_StreamWorkspaceChangesReportsIssueCopyUpdates(t *testing.T)
 	svc.issueCopyChanges <- struct{}{}
 	scanner := bufio.NewScanner(resp.Body)
 	for scanner.Scan() {
-		if scanner.Text() == "event: workspace_changed" {
+		if line := scanner.Text(); strings.Contains(line, `"kind":"version"`) {
+			// Without a version the client always re-reads its file list.
+			if strings.Contains(line, "workspaceVersion") {
+				t.Fatalf("copy event names a version: %s", line)
+			}
 			return
 		}
 	}

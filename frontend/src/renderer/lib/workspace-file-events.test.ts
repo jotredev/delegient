@@ -371,6 +371,22 @@ describe("subscribeWorkspaceFileChanges", () => {
 		unsubscribe();
 	});
 
+	// An issue copy that only became held changes no file, so its event names no version.
+	it("re-reads the file list on a version event without a version", () => {
+		vi.useFakeTimers();
+		const queryClient = fakeQueryClient();
+		vi.mocked(queryClient.getQueryData).mockReturnValue({ workspaceVersion: "v2" });
+		const unsubscribe = subscribeWorkspaceFileChanges("sess-held", queryClient);
+		const source = EventSourceStub.instances[0];
+
+		source.dispatch("workspace_changed", JSON.stringify({ kind: "version", workspaceVersion: "v2" }));
+		source.dispatch("workspace_changed", JSON.stringify({ kind: "version" }));
+		vi.advanceTimersByTime(INVALIDATE_TEST_WINDOW_MS);
+
+		expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["session-workspace-files", "sess-held"] });
+		unsubscribe();
+	});
+
 	it("does not postpone invalidation while workspace events continue", () => {
 		vi.useFakeTimers();
 		const queryClient = fakeQueryClient();

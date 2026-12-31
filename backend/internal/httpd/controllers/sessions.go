@@ -1851,7 +1851,9 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 	flusher.Flush()
 
 	// send re-reads the workspace and tells the client; false ends the stream.
-	send := func() bool {
+	// A copy update carries no version: one that only became held changes no
+	// file, and the client skips a version it already has.
+	send := func(fromCopy bool) bool {
 		c.Svc.InvalidateWorkspaceCache(sessionID(r))
 		payload := struct {
 			Kind             string `json:"kind"`
@@ -1866,7 +1868,9 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 		flusher.Flush()
 		if manifest, refreshErr := c.Svc.RefreshWorkspaceManifest(r.Context(), sessionID(r)); refreshErr == nil {
 			payload.Kind = "version"
-			payload.WorkspaceVersion = manifest.WorkspaceVersion
+			if !fromCopy {
+				payload.WorkspaceVersion = manifest.WorkspaceVersion
+			}
 			payload.Refreshing = false
 			data, _ = json.Marshal(payload)
 			if _, err := fmt.Fprintf(w, "event: workspace_changed\ndata: %s\n\n", data); err != nil {
@@ -1893,11 +1897,11 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 			if !ok {
 				return
 			}
-			if !send() {
+			if !send(false) {
 				return
 			}
 		case <-copyChanges:
-			if !send() {
+			if !send(true) {
 				return
 			}
 		case <-keepAlive.C:

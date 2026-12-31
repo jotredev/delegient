@@ -647,7 +647,7 @@ func (s *Service) SearchWorkspaceFiles(ctx context.Context, id domain.SessionID,
 		}
 		offset = parsed
 	}
-	rec, sources, scratch, err := s.workspacePathSources(ctx, id)
+	rec, sources, scratch, err := s.workspacePathSources(ctx, id, s.sessionWorkspaceRecord)
 	if err != nil {
 		return WorkspaceFileSearch{}, err
 	}

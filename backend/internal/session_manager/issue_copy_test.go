@@ -110,3 +110,26 @@ func TestWorkersNeverTouchIssueCopies(t *testing.T) {
 		t.Fatalf("removed = %v", copies.removed)
 	}
 }
+
+// Cleanup reclaims a clean copy and leaves one with unsaved changes.
+func TestCleanupRemovesOnlyACleanIssueCopy(t *testing.T) {
+	for _, unsaved := range []bool{false, true} {
+		copies := &fakeIssueCopies{unsaved: unsaved}
+		m, st := issueCopyManager(t, copies)
+		rec := st.sessions["mer-1"]
+		rec.Metadata.WorkspacePath = "/ws/mer-1"
+		st.sessions["mer-1"] = rec
+
+		res, err := m.Cleanup(context.Background(), "mer")
+		if err != nil || len(res.Cleaned) != 1 || len(res.Skipped) != 0 {
+			t.Fatalf("cleanup = %+v, %v", res, err)
+		}
+		want := []string{"mer-1:false"}
+		if unsaved {
+			want = nil
+		}
+		if !slices.Equal(copies.removed, want) {
+			t.Fatalf("unsaved=%v removed = %v", unsaved, copies.removed)
+		}
+	}
+}

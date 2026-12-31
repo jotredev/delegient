@@ -402,7 +402,13 @@ func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 // tip fetches the source and returns its commit. Without a connection, or after
 // its branch was deleted, it is the last one this computer knows.
 func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from source) (string, bool) {
+	// A pull request keeps its own ref: what was fetched of one says nothing
+	// about another.
+	pull := strings.HasPrefix(from.remoteRef, "refs/pull/") || strings.HasPrefix(from.remoteRef, "refs/merge-requests/")
 	target := refPrefix + string(id) + "/target"
+	if pull {
+		target = refPrefix + string(id) + "/pull-" + strings.Split(from.remoteRef, "/")[2]
+	}
 	if _, err := git(ctx, repo, "check-ref-format", from.remoteRef); err != nil {
 		return "", false
 	}
@@ -410,9 +416,14 @@ func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from
 	defer cancel()
 	candidates := append([]string{target}, from.localRefs...)
 	if _, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", "origin", "+"+from.remoteRef+":"+target); err != nil {
-		// A pull request's observed head is newer than what an earlier fetch kept.
-		if strings.HasPrefix(from.remoteRef, "refs/pull/") || strings.HasPrefix(from.remoteRef, "refs/merge-requests/") {
-			candidates = append(slices.Clone(from.localRefs), target)
+		// A pull request's observed head wins over what an earlier fetch kept only
+		// when it is known to come after it, so a copy never goes back.
+		if pull {
+			for _, observed := range from.localRefs {
+				if _, err := git(ctx, repo, "merge-base", "--is-ancestor", target, observed); err == nil {
+					candidates = append([]string{observed}, candidates...)
+				}
+			}
 		}
 	}
 	for _, ref := range candidates {
@@ -466,11 +477,15 @@ func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, planned, 
 	return err == nil && parseErr == nil && n > 0
 }
 
-// complete reports a checkout that finished being created: one cut short by a
-// stop has no head ref and nobody was ever shown it.
+// complete reports a checkout that may hold someone's work. Only one known to be
+// cut short while being created, so never shown to anyone, does not: a lost head
+// ref alone proves nothing and the folder stays protected.
 func (c *Copies) complete(ctx context.Context, rec domain.SessionRecord, path string) bool {
-	_, ok := commit(ctx, path, refPrefix+string(rec.ID)+"/head")
-	return ok
+	if _, ok := commit(ctx, path, refPrefix+string(rec.ID)+"/head"); ok {
+		return true
+	}
+	_, creating := commit(ctx, path, refPrefix+string(rec.ID)+"/creating")
+	return !creating
 }
 
 func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, path, sha string) error {
@@ -482,12 +497,20 @@ func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, p
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
+	// Marks the folder as ours to redo until the checkout is whole.
+	creating := refPrefix + string(id) + "/creating"
+	if _, err := git(ctx, repo, "update-ref", creating, sha); err != nil {
+		return err
+	}
 	// --force only re-registers a path whose folder went missing. Hooks are off
 	// so that nothing is installed on its own.
 	if _, err := git(ctx, repo, "-c", "core.hooksPath="+os.DevNull, "worktree", "add", "--force", "--detach", path, sha); err != nil {
 		return err
 	}
-	_, err := git(ctx, repo, "update-ref", refPrefix+string(id)+"/head", sha)
+	if _, err := git(ctx, repo, "update-ref", refPrefix+string(id)+"/head", sha); err != nil {
+		return err
+	}
+	_, err := git(ctx, repo, "update-ref", "-d", creating)
 	return err
 }
 
@@ -527,8 +550,10 @@ func (c *Copies) unsaved(ctx context.Context, repo string, id domain.SessionID, 
 		return dirty, err
 	}
 	current, ok := commit(ctx, path, "HEAD")
-	placed, placedOK := commit(ctx, repo, refPrefix+string(id)+"/head")
-	if !ok || !placedOK || current == placed {
+	if !ok {
+		return true, nil
+	}
+	if placed, ok := commit(ctx, repo, refPrefix+string(id)+"/head"); ok && current == placed {
 		return false, nil
 	}
 	// Moved onto something a ref already holds, nothing is lost with the folder.
@@ -581,12 +606,13 @@ func (c *Copies) Remove(ctx context.Context, rec domain.SessionRecord, force boo
 			return err
 		}
 	}
-	for _, name := range []string{"/head", "/target"} {
-		ref := refPrefix + string(rec.ID) + name
-		if _, ok := commit(ctx, project.Path, ref); ok {
-			if _, err := git(ctx, project.Path, "update-ref", "-d", ref); err != nil {
-				return err
-			}
+	refs, err := git(ctx, project.Path, "for-each-ref", "--format=%(refname)", refPrefix+string(rec.ID))
+	if err != nil {
+		return err
+	}
+	for _, ref := range strings.Fields(refs) {
+		if _, err := git(ctx, project.Path, "update-ref", "-d", ref); err != nil {
+			return err
 		}
 	}
 	return nil

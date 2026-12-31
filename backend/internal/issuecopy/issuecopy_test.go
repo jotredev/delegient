@@ -398,6 +398,11 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 			run(t, f.uploader, "push", "origin", "work:"+tt.ref)
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
+
+			// Offline, the older head observed before must not win.
+			run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+			f.sync(orchA)
+			wantFile(t, path, "w.txt", "again\n")
 		})
 	}
 }
@@ -580,5 +585,55 @@ func TestWaitingRequestsShareOneLook(t *testing.T) {
 	f.copies.sync(context.Background(), orchA, asked.Add(time.Second))
 	if _, err := os.Stat(filepath.Join(f.data, "issue-copies")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A lost head ref proves nothing about the folder: it is left as it is.
+func TestCopyWithoutItsHeadRefIsNeverForcedAway(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	write(t, path, "a.txt", "mine\n")
+	run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/head")
+
+	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
+	f.sync(orchA)
+	wantFile(t, path, "a.txt", "mine\n")
+	if !f.copies.Held(orchA) {
+		t.Fatal("not held")
+	}
+	if got, ok := f.dir(orchA); !ok || got != path {
+		t.Fatalf("copy = %q, %v", got, ok)
+	}
+	if err := f.copies.Remove(context.Background(), f.rec(orchA), false); !errors.Is(err, ports.ErrWorkspaceDirty) {
+		t.Fatalf("remove = %v", err)
+	}
+	wantFile(t, path, "a.txt", "mine\n")
+}
+
+func TestInterruptedCreationIsRedone(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	ref := "refs/delegient/issue-copy/" + string(orchA)
+	run(t, f.repo, "update-ref", ref+"/creating", ref+"/head")
+	run(t, f.repo, "update-ref", "-d", ref+"/head")
+	if err := os.Remove(filepath.Join(path, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	f.sync(orchA)
+	wantFile(t, path, "a.txt", "one\n")
+	if f.copies.Held(orchA) {
+		t.Fatal("held")
+	}
+	if got := run(t, f.repo, "for-each-ref", "--format=%(refname)", ref+"/creating"); got != "" {
+		t.Fatalf("marker left: %s", got)
 	}
 }

@@ -233,6 +233,7 @@ func (s *Service) refreshWorkspaceManifestOnce(ctx context.Context, id domain.Se
 			s.workspaceManifests.fail(id)
 			return refreshResult{}, err
 		}
+		s.readOnlySummaries(ctx, id, manifest.Files, manifest.Sections)
 		return refreshResult{manifest: manifest, fresh: s.workspaceManifests.publish(id, manifest, generation)}, nil
 	})
 	if err != nil {
