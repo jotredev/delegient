@@ -7066,7 +7066,7 @@
 	"planning.launch.retry": "重试",
 	"planning.launch.created": "已创建 #{{number}}",
 	"planning.launch.already": "已有 #{{number}}",
-	"planning.launch.changed": "部分想法已更改，因此未发布任何内容。请检查列表后重新确认。",
+	"planning.launch.changed": "想法或发布目标已更改，因此未发布任何内容。请检查列表后重新确认。",
 	"planning.launch.rejected": "未创建：{{reason}}",
 	"planning.launch.unconfirmed": "未得到确认。重试时会先检查是否已存在。"
 }

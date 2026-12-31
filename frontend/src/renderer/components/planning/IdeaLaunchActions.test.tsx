@@ -148,10 +148,10 @@ describe("IdeaLaunchActions", () => {
 
 	it("confirms repository and titles, then says which issue failed and retries", async () => {
 		const results = (second: object) => ({
-			data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha", version: 1, issue: issue(7) }, { ideaId: "b", title: "Beta", version: 1, ...second }] },
+			data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha", issue: issue(7) }, { ideaId: "b", title: "Beta", fingerprint: "b1", ...second }] },
 		});
 		postMock
-			.mockResolvedValueOnce({ data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha", version: 3 }, { ideaId: "b", title: "Beta", version: 1 }] } })
+			.mockResolvedValueOnce({ data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha", fingerprint: "a1" }, { ideaId: "b", title: "Beta", fingerprint: "b1" }] } })
 			.mockResolvedValueOnce(results({ error: "403 forbidden", errorCode: "PLANNING_ISSUE_REJECTED" }))
 			.mockResolvedValueOnce(results({ issue: issue(8) }));
 		show([idea(), idea({ id: "b", title: "Beta" })]);
@@ -169,18 +169,18 @@ describe("IdeaLaunchActions", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(sent(1)).toEqual({ ideaIds: ["a", "b"], preview: false, versions: { a: 3, b: 1 } });
-		expect(sent(2)).toEqual({ ideaIds: ["a", "b"], preview: false, versions: { a: 1, b: 1 } });
+		expect(sent(1)).toEqual({ ideaIds: ["a", "b"], preview: false, fingerprints: { a: "a1", b: "b1" } });
+		expect(sent(2)).toEqual({ ideaIds: ["a", "b"], preview: false, fingerprints: { b: "b1" } });
 	});
 
-	it("shows the new preview and asks again when an idea changed", async () => {
-		const answer = (title: string, version: number, extra: object = {}) => ({
-			data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title, version }], ...extra },
+	it("shows the new preview and asks again when what would be published changed", async () => {
+		const answer = (title: string, fingerprint: string, extra: object = {}) => ({
+			data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title, fingerprint }], ...extra },
 		});
 		postMock
-			.mockResolvedValueOnce(answer("Alpha", 1))
-			.mockResolvedValueOnce(answer("Alpha, rewritten", 2, { changed: true }))
-			.mockResolvedValueOnce({ data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha, rewritten", version: 2, issue: issue(7) }] } });
+			.mockResolvedValueOnce(answer("Alpha", "old"))
+			.mockResolvedValueOnce(answer("Alpha, rewritten", "new", { changed: true }))
+			.mockResolvedValueOnce({ data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha, rewritten", fingerprint: "f2", issue: issue(7) }] } });
 		show([idea()]);
 
 		await userEvent.click(screen.getByRole("button", { name: "Create issue" }));
@@ -192,7 +192,7 @@ describe("IdeaLaunchActions", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(sent(2)).toEqual({ ideaIds: ["a"], preview: false, versions: { a: 2 } });
+		expect(sent(2)).toEqual({ ideaIds: ["a"], preview: false, fingerprints: { a: "new" } });
 	});
 
 	it("shows why issues cannot be created", async () => {

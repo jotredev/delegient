@@ -229,7 +229,7 @@ func (c *PlanningController) createIssues(w http.ResponseWriter, r *http.Request
 	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
 		return
 	}
-	out, err := c.Svc.CreateIssues(r.Context(), planningProject(r), planning.IssuesInput{IdeaIDs: req.IdeaIDs, Preview: req.Preview, Versions: req.Versions})
+	out, err := c.Svc.CreateIssues(r.Context(), planningProject(r), planning.IssuesInput{IdeaIDs: req.IdeaIDs, Preview: req.Preview, Fingerprints: req.Fingerprints})
 	writePlanning(w, r, http.StatusOK, CreatePlanningIssuesResponse(out), err)
 }
 

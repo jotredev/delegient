@@ -28,7 +28,9 @@ export function IdeaLaunchIssues({
 				ideaIds: ideas.map((idea) => idea.id),
 				preview,
 				// Confirming covers only what the dialog shows.
-				versions: preview ? undefined : Object.fromEntries(outcome?.data.results.map((r) => [r.ideaId, r.version]) ?? []),
+				fingerprints: preview
+					? undefined
+					: Object.fromEntries(outcome?.data.results.flatMap((r) => (r.fingerprint ? [[r.ideaId, r.fingerprint]] : [])) ?? []),
 			},
 			{
 				onSuccess: (data) => {

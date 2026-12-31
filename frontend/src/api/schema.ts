@@ -8543,11 +8543,11 @@ export interface components {
             title: string;
         };
         CreatePlanningIssuesRequest: {
+            fingerprints?: {
+                [key: string]: string;
+            };
             ideaIds: string[];
             preview?: boolean;
-            versions?: {
-                [key: string]: number;
-            };
         };
         CreatePlanningIssuesResponse: {
             changed?: boolean;
@@ -9784,10 +9784,10 @@ export interface components {
         PlanningIssueResult: {
             error?: string;
             errorCode?: string;
+            fingerprint?: string;
             ideaId: string;
             issue?: components["schemas"]["PlanningIssueRef"];
             title: string;
-            version: number;
         };
         PlanningLaunch: {
             /** Format: date-time */

@@ -38,13 +38,16 @@ type launchWorld struct {
 	remote map[string]ports.SCMPRObservation
 	plans  map[domain.SessionID]workflowsvc.PlanView
 	byID   map[string]workflowsvc.PlanView
+	// repo is the tracker the project is configured with.
+	repo domain.TrackerRepo
 }
 
 func newLaunchWorld(t *testing.T) *launchWorld {
 	t.Helper()
 	w := &launchWorld{
 		f: newFixture(t), requests: map[string]domain.SessionID{}, createErr: map[string]error{},
-		states: map[string]domain.NormalizedIssueState{}, remote: map[string]ports.SCMPRObservation{},
+		states: map[string]domain.NormalizedIssueState{},
+		repo:   domain.TrackerRepo{Provider: domain.TrackerProviderGitHub, Native: "o/r"}, remote: map[string]ports.SCMPRObservation{},
 		plans: map[domain.SessionID]workflowsvc.PlanView{}, byID: map[string]workflowsvc.PlanView{},
 	}
 	w.build()
@@ -82,7 +85,7 @@ func (w *launchWorld) SpawnOrchestrator(ctx context.Context, in sessionsvc.Spawn
 }
 
 func (w *launchWorld) ProjectTrackerRepo(context.Context, domain.ProjectID) (domain.TrackerRepo, error) {
-	return domain.TrackerRepo{Provider: domain.TrackerProviderGitHub, Native: "o/r"}, nil
+	return w.repo, nil
 }
 
 func (w *launchWorld) CreateIssue(_ context.Context, _ domain.TrackerRepo, title, body string) (domain.Issue, error) {
