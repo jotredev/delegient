@@ -7044,6 +7044,8 @@
 	"planning.chat.actionFailed": "문서로 해당 작업을 할 수 없습니다",
 	"planning.chat.answerPlaceholder": "답변",
 	"planning.chat.removeQuestion": "질문 삭제",
+	"planning.chat.removeQuestionTitle": "이 질문을 삭제할까요?",
+	"planning.chat.removeQuestionDescription": "질문과 선택지가 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
 	"planning.chat.addQuestion": "질문 추가",
 	"planning.chat.newQuestion": "새 질문",
 	"planning.chat.save": "저장",

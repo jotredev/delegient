@@ -7044,6 +7044,8 @@
 	"planning.chat.actionFailed": "ドキュメントの操作に失敗しました",
 	"planning.chat.answerPlaceholder": "回答",
 	"planning.chat.removeQuestion": "質問を削除",
+	"planning.chat.removeQuestionTitle": "この質問を削除しますか？",
+	"planning.chat.removeQuestionDescription": "質問とその選択肢が削除されます。この操作は元に戻せません。",
 	"planning.chat.addQuestion": "質問を追加",
 	"planning.chat.newQuestion": "新しい質問",
 	"planning.chat.save": "保存",

@@ -344,10 +344,10 @@ describe("dragging ideas with the pointer", () => {
 	});
 
 	it("never picks a card up from one of its buttons, even if the pointer slips", async () => {
-		h.ideas = [idea("A", { status: "ready" }), idea("B")];
+		h.ideas = [idea("A", { status: "ready", questions: [{ id: "q1", text: "Where?", options: ["Here"] }] }), idea("B")];
 		show();
 		await screen.findByRole("group", { name: "A" });
-		for (const name of ["Open the document of A", "Options for A", "Create issue", "Launch"]) {
+		for (const name of ["Here", "Open the document of A", "Options for A", "Create issue", "Launch"]) {
 			pointer("pointerdown", screen.getByRole("button", { name }), 40);
 			pointer("pointermove", document, 240);
 			await tick();

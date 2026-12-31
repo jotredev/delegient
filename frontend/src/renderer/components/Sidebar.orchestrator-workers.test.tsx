@@ -46,7 +46,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ buildEnabled: false, cloudEnabled: false, localEnabled: true }) }));
 
-import { useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
+import { useWorkspaceQuery, workspaceQueryKey } from "../hooks/useWorkspaceQuery";
+import { apiClient } from "../lib/api-client";
 import { createEventTransport } from "../lib/event-transport";
 import { useSidebarOrderStore } from "../stores/sidebar-order-store";
 import { Sidebar } from "./Sidebar";
@@ -135,6 +136,7 @@ function start(openProjects = ["alpha"]) {
 			</TooltipProvider>
 		</QueryClientProvider>,
 	);
+	return client;
 }
 
 const chevron = () => screen.findByRole("button", { name: "Toggle lead workers" });
@@ -269,6 +271,22 @@ describe("orchestrator chevron", () => {
 
 		expect(await workerRow("missed")).toBeInTheDocument();
 		expect(screen.queryByText("No workers yet")).not.toBeInTheDocument();
+	});
+
+	it("reads the lists once for five open orchestrators", async () => {
+		const ids = [1, 2, 3, 4, 5].map((n) => `alpha-${n}`);
+		h.sessions = ids.map((id) => record(id, "orchestrator", { displayName: id }));
+		useSidebarOrderStore.setState({ expandedOrchestratorIds: ids });
+		const client = start();
+		await waitFor(() => expect(screen.getAllByText("No workers yet")).toHaveLength(5));
+		const get = vi.mocked(apiClient.GET);
+		get.mockClear();
+
+		await act(() => client.invalidateQueries({ queryKey: workspaceQueryKey }));
+		await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+		const asked = (get.mock.calls as unknown as Array<[string]>).map(([path]) => path).filter((path) => path === "/api/v1/projects" || path === "/api/v1/sessions");
+		expect(asked.sort()).toEqual(["/api/v1/projects", "/api/v1/sessions"]);
 	});
 
 	it("says nothing about workers when the daemon cannot be asked", async () => {

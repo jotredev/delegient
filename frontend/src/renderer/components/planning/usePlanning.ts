@@ -35,12 +35,16 @@ export function usePlanningChats(projectId: string, { enabled = true }: { enable
 
 const ideasKey = (projectId: string) => [...planningQueryRoot, "ideas", projectId];
 
-export function usePlanningIdeas(projectId: string) {
-	return useQuery({
+export function planningIdeasQueryOptions(projectId: string) {
+	return {
 		queryKey: ideasKey(projectId),
 		queryFn: async () =>
 			unwrap(await apiClient.GET("/api/v1/projects/{projectId}/planning/ideas", { params: { path: { projectId } } })).ideas,
-	});
+	};
+}
+
+export function usePlanningIdeas(projectId: string) {
+	return useQuery(planningIdeasQueryOptions(projectId));
 }
 
 export function usePlanningIdea(ideaId: string) {

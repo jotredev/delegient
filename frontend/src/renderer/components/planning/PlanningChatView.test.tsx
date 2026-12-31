@@ -82,6 +82,12 @@ describe("PlanningChatView", () => {
 		expect(within(panel).getAllByRole("link", { name: /View document/ })[0]).toHaveAttribute("href", "/projects/p1/planning/ideas/a");
 	});
 
+	it("sizes the document link icon with its text", async () => {
+		renderView();
+		const [link] = await screen.findAllByRole("link", { name: /View document/ });
+		expect(link.querySelector("svg")).not.toHaveClass("size-3.5");
+	});
+
 	it("lists the ideas in the order they came up", async () => {
 		ideas = [idea("b", "Buscar", "p1-1"), idea("a", "Dictado", "p1-1")];
 		renderView();
