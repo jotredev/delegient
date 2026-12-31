@@ -176,7 +176,7 @@ func (f *fixture) issuePlan(orch, worker domain.SessionID, branch, file string) 
 	f.push(branch, "main", map[string]string{file: "one\n"})
 	f.store.set(func() {
 		f.store.plans[orch] = domain.WorkflowPlan{IssueBranch: branch, DefaultBranch: "main",
-			Nodes: []domain.WorkflowNode{{WorkerSessionID: worker}}}
+			Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: worker}}}
 		f.store.prs[worker] = []domain.PullRequest{{Number: 1, Merged: true, TargetBranch: branch}}
 	})
 }
@@ -223,15 +223,15 @@ func TestNothingToShowKeepsTheOrchestratorFolder(t *testing.T) {
 			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/none", DefaultBranch: "main"}
 		}},
 		{"single worker without a pull request", func(f *fixture) {
-			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
 		}},
 		{"single worker whose pull request was closed", func(f *fixture) {
-			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
 			f.store.prs[workerA] = []domain.PullRequest{{Number: 1, Closed: true}}
 		}},
 		{"several parts without an issue branch", func(f *fixture) {
 			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{
-				{WorkerSessionID: workerA}, {WorkerSessionID: workerB}}}
+				{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}, {Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerB}}}
 			f.store.prs[workerA] = []domain.PullRequest{{Number: 1}}
 		}},
 		{"workspace project", func(f *fixture) {
@@ -385,7 +385,7 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 			sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
 			run(t, f.uploader, "push", "origin", "work:"+tt.ref)
 			run(t, f.uploader, "push", "origin", ":work")
-			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{WorkerSessionID: workerA}}}
+			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
 			f.store.prs[workerA] = []domain.PullRequest{{Number: 7, Provider: tt.provider, HeadSHA: sha, SourceBranch: "work"}}
 
 			path, ok := f.dir(orchA)
@@ -404,7 +404,7 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
 			// Nor when that head is all that is left to read.
-			run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/pull-7")
+			run(t, f.repo, "update-ref", "-d", f.copies.ref(orchA, "pull-7-"+shortHash("")))
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
 		})
@@ -416,7 +416,7 @@ func TestSingleWorkerWithoutBoundNodeAndReplacedOrchestrator(t *testing.T) {
 	sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
 	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
 	// The plan and the worker belong to the orchestrator this one replaced.
-	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{}}}
+	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker}}}
 	f.store.prs[workerB] = []domain.PullRequest{{Number: 1, HeadSHA: sha}}
 	f.store.replaced[orchA] = []domain.SessionID{orchB}
 	rec := f.store.sessions[workerA]
@@ -601,7 +601,7 @@ func TestCopyWithoutItsHeadRefIsNeverForcedAway(t *testing.T) {
 		t.Fatal("no copy")
 	}
 	write(t, path, "a.txt", "mine\n")
-	run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/head")
+	run(t, f.repo, "update-ref", "-d", f.copies.ref(orchA, "head"))
 
 	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
 	f.sync(orchA)
@@ -625,7 +625,7 @@ func TestInterruptedCreationIsRedone(t *testing.T) {
 	if !ok {
 		t.Fatal("no copy")
 	}
-	ref := "refs/delegient/issue-copy/" + string(orchA)
+	ref := strings.TrimSuffix(f.copies.ref(orchA, ""), "/")
 	run(t, f.repo, "update-ref", ref+"/creating", ref+"/head")
 	run(t, f.repo, "update-ref", "-d", ref+"/head")
 	if err := os.Remove(filepath.Join(path, "a.txt")); err != nil {
@@ -654,7 +654,7 @@ func TestOfflineIssueBranchNeverGoesBack(t *testing.T) {
 	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
 	f.sync(orchA)
 
-	run(t, f.repo, "update-ref", "refs/delegient/issue-copy/"+string(orchA)+"/target", old)
+	run(t, f.repo, "update-ref", f.copies.ref(orchA, "target"), old)
 	run(t, f.repo, "update-ref", "refs/remotes/origin/feat/1", old)
 	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
 	f.sync(orchA)
@@ -672,7 +672,7 @@ func TestUnverifiableCleanCopyNeedsConfirmation(t *testing.T) {
 	if !ok {
 		t.Fatal("no copy")
 	}
-	run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/head")
+	run(t, f.repo, "update-ref", "-d", f.copies.ref(orchA, "head"))
 	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
 	f.sync(orchA)
 	wantNoFile(t, path, "b.txt")
@@ -737,6 +737,102 @@ func TestHeldAloneSignalsAChange(t *testing.T) {
 		}
 		if f.copies.Held(orchA) != tt.held {
 			t.Fatalf("held = %v", !tt.held)
+		}
+	}
+}
+
+// Another installation on the same clone numbers its sessions alike.
+func TestSecondInstallationCannotTouchTheFirstCopy(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	write(t, path, "a.txt", "mine\n")
+	other := New(f.store, filepath.Join(t.TempDir(), "dev"), nil)
+	// Its creation of the same session was cut short.
+	run(t, f.repo, "update-ref", other.ref(orchA, "creating"), "HEAD")
+
+	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
+	f.sync(orchA)
+	wantFile(t, path, "a.txt", "mine\n")
+	if err := other.Remove(context.Background(), f.rec(orchA), true); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, path, "a.txt", "mine\n")
+	if got := run(t, f.repo, "for-each-ref", "--format=%(refname)", f.copies.ref(orchA, "head")); got == "" {
+		t.Fatal("the other installation removed this one's refs")
+	}
+}
+
+// origin is a fork with its own #7; the worker's #7 belongs to the upstream.
+func TestPullRequestIsReadFromItsOwnRepository(t *testing.T) {
+	f := newFixture(t)
+	sha := f.push("work", "main", map[string]string{"w.txt": "upstream\n"})
+	upstream := filepath.Join(filepath.Dir(f.origin), "upstream.git")
+	run(t, f.uploader, "init", "--bare", "-b", "main", upstream)
+	run(t, f.uploader, "push", upstream, "work:refs/pull/7/head")
+	f.push("other", "main", map[string]string{"w.txt": "fork\n"})
+	run(t, f.uploader, "push", "origin", "other:refs/pull/7/head")
+	run(t, f.repo, "remote", "add", "upstream", "https://github.com/acme/repo.git")
+	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/acme/repo.git")
+	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	f.store.prs[workerA] = []domain.PullRequest{{Number: 7, Provider: "github", Host: "github.com", Repo: "acme/repo", HeadSHA: sha}}
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	wantFile(t, path, "w.txt", "upstream\n")
+
+	// With no remote for it, nothing is read from the fork instead.
+	run(t, f.repo, "remote", "remove", "upstream")
+	f.sync(orchA)
+	wantFile(t, path, "w.txt", "upstream\n")
+}
+
+func TestSyncStepDoesNotCountAsAPart(t *testing.T) {
+	f := newFixture(t)
+	sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
+	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{
+		{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}, {Kind: domain.WorkflowNodeSync}}}
+	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: sha}}
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	wantFile(t, path, "w.txt", "uploaded\n")
+}
+
+// Offline, a newer head already on this computer is still followed.
+func TestOfflineAdvancesToANewerObservedHead(t *testing.T) {
+	f := newFixture(t)
+	old := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
+	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
+	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: old}}
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	newer := f.push("work", "", map[string]string{"w.txt": "newer\n"})
+	run(t, f.repo, "fetch", "origin", "work")
+	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: newer}}
+	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+	f.sync(orchA)
+	wantFile(t, path, "w.txt", "newer\n")
+}
+
+// A scratch project is a plain folder: removing must not ask git about it.
+func TestRemoveOfAScratchProjectRunsNoGit(t *testing.T) {
+	f := newFixture(t)
+	f.store.project = domain.ProjectRecord{ID: string(projectID), Path: t.TempDir(), Kind: domain.ProjectKindScratch}
+	for _, force := range []bool{false, true} {
+		if err := f.copies.Remove(context.Background(), f.rec(orchA), force); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

@@ -8,6 +8,8 @@ package issuecopy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,8 +28,9 @@ import (
 
 const (
 	rootName = "issue-copies"
-	// refPrefix holds, per orchestrator, the tip last read (target) and the one
-	// the checkout was put on (head). Neither is a branch.
+	// refPrefix holds, per installation and orchestrator, the tips last read
+	// (target, pull-*), the one the checkout was put on (head) and the mark of
+	// one being created. None is a branch.
 	refPrefix = "refs/delegient/issue-copy/"
 
 	// UpdateInterval is how often a copy is brought up to date.
@@ -51,8 +54,10 @@ type Store interface {
 
 // Copies owns every orchestrator's checkout.
 type Copies struct {
-	store    Store
-	root     string
+	store Store
+	root  string
+	// refs prefixes this installation's private refs.
+	refs     string
 	log      *slog.Logger
 	now      func() time.Time
 	onChange func(domain.SessionID)
@@ -78,7 +83,7 @@ func New(store Store, dataDir string, log *slog.Logger) *Copies {
 		log = slog.Default()
 	}
 	return &Copies{
-		store: store, root: filepath.Join(dataDir, rootName), log: log,
+		store: store, root: filepath.Join(dataDir, rootName), refs: refPrefix + shortHash(filepath.Clean(dataDir)) + "/", log: log,
 		now: time.Now, entries: map[domain.SessionID]*entry{},
 	}
 }
@@ -271,7 +276,7 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		}
 		return false, held, err
 	}
-	sha, fetched, ok := c.tip(ctx, repo, rec.ID, source)
+	sha, fetched, ok := c.tip(ctx, project, rec.ID, source)
 	if !ok {
 		if complete {
 			held, _ = c.unsaved(ctx, repo, rec.ID, path)
@@ -291,6 +296,9 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 type source struct {
 	// remoteRef is what is fetched from origin.
 	remoteRef string
+	// repository is the key of the repository a pull request belongs to; empty
+	// reads from origin.
+	repository string
 	// localRefs are read when origin cannot answer, the first that exists.
 	localRefs []string
 	// delivered says there is something to show even when the tip adds nothing
@@ -328,12 +336,18 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 		return source{}, false, fmt.Errorf("list sessions: %w", err)
 	}
 	var workers []domain.SessionID
+	// Sync steps run no worker and do not count as parts.
+	parts := 0
 	for _, node := range plan.Nodes {
+		if !node.Kind.RunsWorker() {
+			continue
+		}
+		parts++
 		if node.WorkerSessionID != "" && !slices.Contains(workers, node.WorkerSessionID) {
 			workers = append(workers, node.WorkerSessionID)
 		}
 	}
-	if len(workers) == 0 && len(plan.Nodes) <= 1 {
+	if len(workers) == 0 && parts <= 1 {
 		for _, session := range sessions {
 			if session.Kind == domain.KindWorker && slices.Contains(family, session.OrchestratorSessionID) {
 				workers = append(workers, session.ID)
@@ -358,7 +372,7 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	}
 
 	// Without an issue branch only a single worker has one thing to follow.
-	if len(workers) != 1 || len(plan.Nodes) > 1 {
+	if len(workers) != 1 || parts > 1 {
 		return source{}, false, nil
 	}
 	prs, err := c.store.ListPRsBySession(ctx, workers[0])
@@ -368,6 +382,9 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	pr, ok := followedPR(prs)
 	if !ok {
 		return source{}, false, nil
+	}
+	if pr.Host != "" && pr.Repo != "" {
+		out.repository = domain.RepositoryKey("https://" + pr.Host + "/" + pr.Repo)
 	}
 	// The provider's ref of the pull request, not its branch name: it also
 	// reaches a fork's head and outlives a deleted branch.
@@ -401,13 +418,14 @@ func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 
 // tip fetches the source and returns its commit. Without a connection, or after
 // its branch was deleted, it is the last one this computer knows.
-func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from source) (sha string, fetched, ok bool) {
+func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) (sha string, fetched, ok bool) {
+	repo := project.Path
 	// A pull request keeps its own ref: what was fetched of one says nothing
 	// about another.
 	pull := strings.HasPrefix(from.remoteRef, "refs/pull/") || strings.HasPrefix(from.remoteRef, "refs/merge-requests/")
-	target := refPrefix + string(id) + "/target"
+	target := c.ref(id, "target")
 	if pull {
-		target = refPrefix + string(id) + "/pull-" + strings.Split(from.remoteRef, "/")[2]
+		target = c.ref(id, "pull-"+strings.Split(from.remoteRef, "/")[2]+"-"+shortHash(from.repository))
 	}
 	if _, err := git(ctx, repo, "check-ref-format", from.remoteRef); err != nil {
 		return "", false, false
@@ -415,8 +433,10 @@ func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from
 	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	candidates := append([]string{target}, from.localRefs...)
-	_, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", "origin", "+"+from.remoteRef+":"+target)
-	fetched = err == nil
+	if remote, ok := remoteOf(ctx, project, from.repository); ok {
+		_, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+"+from.remoteRef+":"+target)
+		fetched = err == nil
+	}
 	if !fetched {
 		// A pull request's observed head wins over what an earlier fetch kept only
 		// when it is known to come after it, so a copy never goes back.
@@ -434,6 +454,29 @@ func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from
 		}
 	}
 	return "", fetched, false
+}
+
+// remoteOf is where repository is fetched from: the remote registered for it,
+// as a pull request can belong to an upstream while origin is a fork, or else
+// the project's canonical URL. Another repository's same number is other code.
+func remoteOf(ctx context.Context, project domain.ProjectRecord, repository string) (string, bool) {
+	if repository == "" {
+		return "origin", true
+	}
+	names, err := git(ctx, project.Path, "remote")
+	if err != nil {
+		return "", false
+	}
+	for _, name := range strings.Fields(names) {
+		url, err := git(ctx, project.Path, "config", "--get", "remote."+name+".url")
+		if err == nil && domain.RepositoryKey(url) == repository {
+			return name, true
+		}
+	}
+	if url := project.Config.CanonicalRepoURL; url != "" && domain.RepositoryKey(url) == repository {
+		return url, true
+	}
+	return "", false
 }
 
 // DefaultRef names the default branch a copy's changes are read against, or ""
@@ -483,7 +526,7 @@ func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, planned, 
 // written before creating it, and dropped before anyone is shown it, proves it
 // was cut short. A missing or unreadable ref proves nothing.
 func (c *Copies) complete(ctx context.Context, rec domain.SessionRecord, path string) bool {
-	_, creating := commit(ctx, path, refPrefix+string(rec.ID)+"/creating")
+	_, creating := commit(ctx, path, c.ref(rec.ID, "creating"))
 	return !creating
 }
 
@@ -497,7 +540,7 @@ func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, p
 		return err
 	}
 	// Marks the folder as ours to redo until the checkout is whole.
-	creating := refPrefix + string(id) + "/creating"
+	creating := c.ref(id, "creating")
 	if _, err := git(ctx, repo, "update-ref", creating, sha); err != nil {
 		return err
 	}
@@ -506,7 +549,7 @@ func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, p
 	if _, err := git(ctx, repo, "-c", "core.hooksPath="+os.DevNull, "worktree", "add", "--force", "--detach", path, sha); err != nil {
 		return err
 	}
-	if _, err := git(ctx, repo, "update-ref", refPrefix+string(id)+"/head", sha); err != nil {
+	if _, err := git(ctx, repo, "update-ref", c.ref(id, "head"), sha); err != nil {
 		return err
 	}
 	_, err := git(ctx, repo, "update-ref", "-d", creating)
@@ -519,7 +562,7 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	if !ok {
 		return false, true, fmt.Errorf("read the checked out commit of %s", path)
 	}
-	head := refPrefix + string(id) + "/head"
+	head := c.ref(id, "head")
 	placed, ok := commit(ctx, repo, head)
 	if !ok {
 		return false, true, nil
@@ -561,7 +604,7 @@ func (c *Copies) unsaved(ctx context.Context, repo string, id domain.SessionID, 
 		return true, err
 	}
 	current, ok := commit(ctx, path, "HEAD")
-	placed, placedOK := commit(ctx, repo, refPrefix+string(id)+"/head")
+	placed, placedOK := commit(ctx, repo, c.ref(id, "head"))
 	if !ok || !placedOK {
 		return true, nil
 	}
@@ -605,7 +648,8 @@ func (c *Copies) Remove(ctx context.Context, rec domain.SessionRecord, force boo
 	if err != nil {
 		return err
 	}
-	if !ok {
+	// Only a single repository ever has a copy or its refs.
+	if !ok || project.Kind.WithDefault() != domain.ProjectKindSingleRepo {
 		return nil
 	}
 	if isDir(path) {
@@ -623,7 +667,7 @@ func (c *Copies) Remove(ctx context.Context, rec domain.SessionRecord, force boo
 			return err
 		}
 	}
-	refs, err := git(ctx, project.Path, "for-each-ref", "--format=%(refname)", refPrefix+string(rec.ID))
+	refs, err := git(ctx, project.Path, "for-each-ref", "--format=%(refname)", c.ref(rec.ID, ""))
 	if err != nil {
 		return err
 	}
@@ -665,6 +709,17 @@ func (c *Copies) path(rec domain.SessionRecord) (string, bool) {
 		}
 	}
 	return filepath.Join(c.root, string(rec.ProjectID), string(rec.ID)), true
+}
+
+// ref names one of an orchestrator's private refs. Installations can share a
+// clone and number their sessions alike, so each data dir has its own.
+func (c *Copies) ref(id domain.SessionID, name string) string {
+	return c.refs + string(id) + "/" + name
+}
+
+func shortHash(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:6])
 }
 
 func (c *Copies) entry(id domain.SessionID) *entry {

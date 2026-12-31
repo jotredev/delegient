@@ -235,3 +235,20 @@ func TestDeletedFileStaysInTheCopy(t *testing.T) {
 		t.Fatalf("diffs = %+v, %v", diffs.Groups, err)
 	}
 }
+
+func TestScratchOrchestratorFileOffersNoEdit(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "note.txt", "note\n")
+	st := newFakeStore()
+	st.projects["proj"] = domain.ProjectRecord{ID: "proj", Path: dir, Kind: domain.ProjectKindScratch}
+	for id, kind := range map[domain.SessionID]domain.SessionKind{"ao-1": domain.KindOrchestrator, "ao-2": domain.KindWorker} {
+		st.sessions[id] = domain.SessionRecord{ID: id, ProjectID: "proj", Kind: kind, Metadata: domain.SessionMetadata{WorkspacePath: dir}}
+	}
+	svc := &Service{store: st, workspaceCache: newWorkspaceCache(workspaceCacheTTL, time.Now)}
+	for id, editable := range map[domain.SessionID]bool{"ao-1": false, "ao-2": true} {
+		detail, err := svc.GetWorkspaceFile(context.Background(), id, "note.txt", "")
+		if err != nil || detail.Editable != editable {
+			t.Fatalf("%s editable=%v err=%v", id, detail.Editable, err)
+		}
+	}
+}
