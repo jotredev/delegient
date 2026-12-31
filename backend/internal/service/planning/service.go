@@ -484,7 +484,7 @@ func (s *Service) Ideas(ctx context.Context, projectID domain.ProjectID) ([]Idea
 func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questions []domain.PlanningQuestion, launches []domain.PlanningLaunch) (IdeaView, error) {
 	view := IdeaView{
 		ID: idea.ID, ProjectID: string(idea.ProjectID), Title: idea.Title, Summary: idea.Summary,
-		Complete: idea.Complete, Author: string(idea.Author), Version: idea.Version, DoneAt: idea.DoneAt,
+		Complete: idea.Complete, Author: string(idea.Author), Version: idea.Version,
 		Questions: []QuestionView{}, Launches: []LaunchView{}, CreatedAt: idea.CreatedAt, UpdatedAt: idea.UpdatedAt,
 	}
 	if idea.ChatSessionID != "" {
@@ -503,9 +503,11 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 			view.PendingQuestions++
 		}
 	}
+	latest := latestLaunch(launches)
+	view.DoneAt = sinceLaunch(idea.DoneAt, latest)
 	facts := domain.PlanningIdeaFacts{
-		DoneByPerson: idea.DoneAt != nil, PendingQuestions: view.PendingQuestions, Complete: idea.Complete,
-		IssueCompleted: idea.Issue != nil && idea.Issue.ClosedAt != nil,
+		DoneByPerson: view.DoneAt != nil, PendingQuestions: view.PendingQuestions, Complete: idea.Complete,
+		IssueCompleted: idea.Issue != nil && sinceLaunch(idea.Issue.ClosedAt, latest) != nil,
 		LastActivity:   idea.UpdatedAt, Now: s.now(),
 	}
 	if idea.Issue != nil {
@@ -514,15 +516,10 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 			URL: idea.Issue.URL, ClosedAt: idea.Issue.ClosedAt,
 		}
 	}
-	var latest *domain.PlanningLaunch
-	for i := range launches {
-		l := launches[i]
+	for _, l := range launches {
 		view.Launches = append(view.Launches, LaunchView{
 			ID: l.ID, OrchestratorSessionID: string(l.OrchestratorSessionID), IntegratedAt: l.IntegratedAt, CreatedAt: l.CreatedAt,
 		})
-		if latest == nil || !l.CreatedAt.Before(latest.CreatedAt) {
-			latest = &launches[i]
-		}
 	}
 	if latest != nil {
 		facts.HasLaunch = true
@@ -591,14 +588,36 @@ func (s *Service) Versions(ctx context.Context, id string) ([]VersionView, error
 	return out, nil
 }
 
+// latestLaunch is the newest of an idea's launches, listed oldest first.
+func latestLaunch(launches []domain.PlanningLaunch) *domain.PlanningLaunch {
+	if len(launches) == 0 {
+		return nil
+	}
+	return &launches[len(launches)-1]
+}
+
+// sinceLaunch drops a completion mark, the person's or the closed issue's, made
+// before the latest launch: the idea follows its new work.
+func sinceLaunch(at *time.Time, latest *domain.PlanningLaunch) *time.Time {
+	if at != nil && latest != nil && at.Before(latest.CreatedAt) {
+		return nil
+	}
+	return at
+}
+
 // SetDone marks an idea done by the person, or clears the mark.
 func (s *Service) SetDone(ctx context.Context, id string, done bool) (IdeaDetailView, error) {
 	idea, err := s.idea(ctx, id)
 	if err != nil {
 		return IdeaDetailView{}, err
 	}
-	// Marking twice keeps the first date and is not new activity.
-	if done == (idea.DoneAt == nil) {
+	launches, err := s.store.ListPlanningIdeaLaunches(ctx, id)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	// Marking twice keeps the first date and is not new activity. A mark from
+	// before the latest launch no longer counts.
+	if done == (sinceLaunch(idea.DoneAt, latestLaunch(launches)) == nil) {
 		now := s.now()
 		var at *time.Time
 		if done {

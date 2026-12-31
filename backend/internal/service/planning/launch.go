@@ -130,9 +130,7 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 				return session, l.record(ctx, ideas, session, requestID)
 			}
 		}
-		if len(launches) > 0 {
-			latest[i] = &launches[len(launches)-1]
-		}
+		latest[i] = latestLaunch(launches)
 	}
 	if session, err := l.running(ctx, ideas, latest); session != "" || err != nil {
 		return session, err
@@ -188,8 +186,8 @@ func (l *Launcher) running(ctx context.Context, ideas []domain.PlanningIdea, lat
 	same := true
 	for i, idea := range ideas {
 		launch := latest[i]
-		if launch == nil || launch.IntegratedAt != nil || idea.DoneAt != nil ||
-			(idea.Issue != nil && idea.Issue.ClosedAt != nil) {
+		if launch == nil || launch.IntegratedAt != nil || sinceLaunch(idea.DoneAt, launch) != nil ||
+			(idea.Issue != nil && sinceLaunch(idea.Issue.ClosedAt, launch) != nil) {
 			same = false
 			continue
 		}

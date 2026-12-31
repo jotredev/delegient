@@ -318,3 +318,54 @@ func TestIdeaOfADeletedOrchestratorLaunchesAgain(t *testing.T) {
 		t.Fatalf("status = %s, want running", got)
 	}
 }
+
+func TestRelaunchingAFinishedIdeaFollowsTheNewLaunch(t *testing.T) {
+	ctx := context.Background()
+	for name, finish := range map[string]func(*launchWorld, string){
+		"marked done by the person": func(w *launchWorld, id string) {
+			if _, err := w.f.svc.SetDone(ctx, id, true); err != nil {
+				w.f.t.Fatal(err)
+			}
+		},
+		"its issue was closed": func(w *launchWorld, id string) {
+			issue := domain.PlanningIssue{Provider: "github", Repo: "o/r", Number: 3, URL: "https://github.com/o/r/issues/3"}
+			if err := w.f.store.SetPlanningIdeaIssue(ctx, id, issue, w.f.now); err != nil {
+				w.f.t.Fatal(err)
+			}
+			now := w.f.now
+			if err := w.f.store.SetPlanningIdeaIssueClosed(ctx, id, &now); err != nil {
+				w.f.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a := w.newIdea("Alpha", "a")
+			finish(w, a)
+			if got := w.view(a).Status; got != "done" {
+				t.Fatalf("before launching: status = %s, want done", got)
+			}
+			w.f.now = w.f.now.Add(time.Minute)
+
+			first, err := w.launch("r1", a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := w.view(a); got.Status != "running" || got.DoneAt != nil {
+				t.Fatalf("after launching: status = %s, doneAt = %v; want running", got.Status, got.DoneAt)
+			}
+			again, err := w.launch("r2", a)
+			if err != nil || again != first || len(w.spawns) != 1 {
+				t.Fatalf("second launch = %s, %v, %d spawns; want the running one", again, err, len(w.spawns))
+			}
+			// The person can still mark the new launch done.
+			w.f.now = w.f.now.Add(time.Minute)
+			if _, err := w.f.svc.SetDone(ctx, a, true); err != nil {
+				t.Fatal(err)
+			}
+			if got := w.view(a).Status; got != "done" {
+				t.Fatalf("marked again: status = %s, want done", got)
+			}
+		})
+	}
+}
