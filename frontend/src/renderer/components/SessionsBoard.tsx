@@ -505,7 +505,10 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 			data-project-id={projectId}
 		>
 			{embedded ? (
-				<div className="flex shrink-0 justify-end px-3.5 pt-2">{search}</div>
+				<div className="flex shrink-0 items-center justify-end gap-2 px-3.5 pt-2">
+					{search}
+					{hostOffline && workspace ? <HostOfflineStatus host={savedHost} label={hostLabel ?? ""} updatedAt={remoteProjectQuery.dataUpdatedAt} /> : null}
+				</div>
 			) : (
 			<PageTopbar
 				lead={showWelcome ? undefined : terminals.shells.length > 0 ? (
