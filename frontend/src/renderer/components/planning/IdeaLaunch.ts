@@ -37,8 +37,13 @@ export function runningSession(idea: PlanningIdea): string | undefined {
 	return idea.status === "running" ? idea.launches.at(-1)?.orchestratorSessionId : undefined;
 }
 
+/** A repository and number repeat from one server to another; `host` is lowercase, with any port its scheme does not imply. */
+function issueKey({ provider, repo, number, url }: NonNullable<PlanningIdea["issue"]>): string {
+	return `${provider}/${URL.canParse(url) ? new URL(url).host : ""}/${repo}#${number}`;
+}
+
 export function hasDifferentIssues(ideas: PlanningIdea[]): boolean {
-	return new Set(ideas.flatMap(({ issue }) => (issue ? [`${issue.provider}/${issue.repo}#${issue.number}`] : []))).size > 1;
+	return new Set(ideas.flatMap(({ issue }) => (issue ? [issueKey(issue)] : []))).size > 1;
 }
 
 export function useLaunchIdeas(projectId: string) {
