@@ -5546,6 +5546,18 @@ describe("Sidebar project filters", () => {
 		expect(screen.queryByRole("menu")).toBeNull();
 	});
 
+	it("returns to the search from Show all when nothing matches it", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const menu = await openFilters(user);
+		const search = within(menu).getByRole("textbox", { name: "Search projects" });
+		await user.type(search, "zzz");
+		await user.keyboard("{ArrowDown}");
+		expect(within(menu).getByRole("menuitem", { name: "Show all" })).toHaveFocus();
+		await user.keyboard("{ArrowUp}");
+		expect(search).toHaveFocus();
+	});
+
 	it.each([
 		["Only what awaits my reply", ["bravo"]],
 		["Hide projects with no active sessions", ["bravo"]],

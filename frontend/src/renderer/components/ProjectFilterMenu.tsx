@@ -58,6 +58,13 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 		.filter((group) => group.projects.length > 0);
 	const firstKey = shownGroups[0] && projectKey(shownGroups[0].projects[0]);
 
+	// Arrows move between rows only, so the first row under the search has to lead back to it.
+	const backToSearch = (event: KeyboardEvent) => {
+		if (event.key !== "ArrowUp") return;
+		event.preventDefault();
+		event.stopPropagation();
+		searchRef.current?.focus();
+	};
 	const setShown = (key: string, shown: boolean) =>
 		setHiddenKeys(shown ? hiddenKeys.filter((item) => item !== key) : [...hiddenKeys, key]);
 	// Keys of projects not listed now (a computer not loaded yet) stay hidden.
@@ -120,12 +127,7 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 											checked={!hidden.has(key)}
 											className="min-w-0"
 											onCheckedChange={(shown) => setShown(key, shown === true)}
-											onKeyDown={(event) => {
-												if (key !== firstKey || event.key !== "ArrowUp") return;
-												event.preventDefault();
-												event.stopPropagation();
-												searchRef.current?.focus();
-											}}
+											onKeyDown={key === firstKey ? backToSearch : undefined}
 											onSelect={(event) => event.preventDefault()}
 										>
 											<span className="truncate">{project.name}</span>
@@ -147,6 +149,7 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 					))}
 				</div>
 				<DropdownMenuItem
+					onKeyDown={firstKey === undefined ? backToSearch : undefined}
 					onSelect={(event) => {
 						event.preventDefault();
 						setHiddenKeys([]);
