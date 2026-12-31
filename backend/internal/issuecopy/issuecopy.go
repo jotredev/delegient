@@ -73,7 +73,9 @@ type entry struct {
 	work sync.Mutex
 
 	// The rest is guarded by Copies.mu.
-	held        bool
+	held bool
+	// base is the commit Files last compared the copy with.
+	base        string
 	syncedAt    time.Time
 	syncing     bool
 	subscribers map[chan struct{}]struct{}
@@ -245,9 +247,19 @@ func (c *Copies) sync(ctx context.Context, id domain.SessionID, asked time.Time)
 	if err != nil {
 		c.log.Warn("issue copy: update failed", "session", id, "error", err)
 	}
+	// The comparison can move under a copy that stays put.
+	var base string
+	if isDir(path) {
+		if ref := c.DefaultRef(ctx, rec); ref != "" {
+			base, _ = commit(ctx, path, ref)
+		}
+	}
 	c.mu.Lock()
-	changed = changed || held != e.held
+	changed = changed || held != e.held || (e.base != "" && base != "" && base != e.base)
 	e.held, e.syncedAt = held, c.now()
+	if base != "" {
+		e.base = base
+	}
 	var listeners []chan struct{}
 	if changed {
 		for ch := range e.subscribers {

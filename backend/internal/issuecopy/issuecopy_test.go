@@ -819,10 +819,12 @@ func TestPullRequestIsReadFromItsOwnRepository(t *testing.T) {
 	run(t, f.uploader, "push", "origin", "other:refs/pull/7/head")
 	run(t, f.repo, "remote", "add", "upstream", "https://github.com/other/repo.git")
 	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/other/repo.git")
-	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	f.store.set(func() {
+		f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	})
 	upstreamPull := pull(7, sha)
 	upstreamPull.Repo = "other/repo"
-	f.store.prs[workerA] = []domain.PullRequest{upstreamPull}
+	f.store.set(func() { f.store.prs[workerA] = []domain.PullRequest{upstreamPull} })
 
 	path, ok := f.dir(orchA)
 	if !ok {
@@ -836,10 +838,12 @@ func TestPullRequestIsReadFromItsOwnRepository(t *testing.T) {
 	wantFile(t, path, "w.txt", "upstream\n")
 
 	// Nor for a new orchestrator: without the known commit it has its own folder.
-	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerB}}}
+	f.store.set(func() {
+		f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerB}}}
+	})
 	unknown := pull(7, "")
 	unknown.Repo = "other/repo"
-	f.store.prs[workerB] = []domain.PullRequest{unknown}
+	f.store.set(func() { f.store.prs[workerB] = []domain.PullRequest{unknown} })
 	if got, ok := f.dir(orchB); ok {
 		t.Fatalf("read the fork's pull request into %s", got)
 	}
@@ -873,7 +877,7 @@ func TestOfflineAdvancesToANewerObservedHead(t *testing.T) {
 	}
 	newer := f.push("work", "", map[string]string{"w.txt": "newer\n"})
 	run(t, f.repo, "fetch", "origin", "work")
-	f.store.prs[workerA] = []domain.PullRequest{pull(1, newer)}
+	f.store.set(func() { f.store.prs[workerA] = []domain.PullRequest{pull(1, newer)} })
 	f.unplug()
 	f.sync(orchA)
 	wantFile(t, path, "w.txt", "newer\n")
@@ -952,14 +956,14 @@ func TestClosedPullRequestRetiresACleanCopy(t *testing.T) {
 	changes := f.copies.Changes(ctx, orchA)
 
 	// A failed read proves nothing.
-	f.store.prsErr = errors.New("database is locked")
+	f.store.set(func() { f.store.prsErr = errors.New("database is locked") })
 	f.sync(orchA)
 	if _, ok := f.dir(orchA); !ok {
 		t.Fatal("retired without proof")
 	}
-	f.store.prsErr = nil
+	f.store.set(func() { f.store.prsErr = nil })
 
-	f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha)}
+	f.store.set(func() { f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha)} })
 	// With changes it stays in sight.
 	write(t, path, "w.txt", "mine\n")
 	f.sync(orchA)
@@ -988,7 +992,7 @@ func TestClosedPullRequestRetiresACleanCopy(t *testing.T) {
 	// A new pull request brings it back with its content.
 	next := f.push("next", "main", map[string]string{"n.txt": "next\n"})
 	run(t, f.uploader, "push", "origin", "next:refs/pull/2/head")
-	f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha), pull(2, next)}
+	f.store.set(func() { f.store.prs[workerA] = []domain.PullRequest{closedPull(1, sha), pull(2, next)} })
 	f.sync(orchA)
 	got, ok := f.dir(orchA)
 	if !ok {
@@ -1008,10 +1012,12 @@ func TestUpstreamPullRequestIsComparedWithItsOwnMain(t *testing.T) {
 	run(t, f.uploader, "push", upstream, "work:refs/pull/7/head")
 	run(t, f.repo, "remote", "add", "upstream", "https://github.com/other/repo.git")
 	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/other/repo.git")
-	f.store.plans[orchA] = domain.WorkflowPlan{DefaultBranch: "main", Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	f.store.set(func() {
+		f.store.plans[orchA] = domain.WorkflowPlan{DefaultBranch: "main", Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
+	})
 	upstreamPull := pull(7, sha)
 	upstreamPull.Repo = "other/repo"
-	f.store.prs[workerA] = []domain.PullRequest{upstreamPull}
+	f.store.set(func() { f.store.prs[workerA] = []domain.PullRequest{upstreamPull} })
 
 	path, ok := f.dir(orchA)
 	if !ok {
@@ -1299,8 +1305,33 @@ func TestIssueMergedIntoMain(t *testing.T) {
 	if !ok {
 		t.Fatal("no copy")
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changes := f.copies.Changes(ctx, orchA)
+	f.sync(orchA)
+	select {
+	case <-changes:
+		t.Fatal("signal with nothing new")
+	default:
+	}
+	// Only main moves: the list of changes empties while the checkout stays put.
 	run(t, f.uploader, "push", "origin", "feat/1:main")
 	f.sync(orchA)
+	select {
+	case <-changes:
+	default:
+		t.Fatal("no signal")
+	}
+	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
+	if changed := run(t, path, "diff", "--name-only", base, "HEAD"); changed != "" {
+		t.Fatalf("changed = %q", changed)
+	}
+	f.sync(orchA)
+	select {
+	case <-changes:
+		t.Fatal("signal with nothing new")
+	default:
+	}
 	if _, ok := f.dir(orchA); !ok {
 		t.Fatal("copy retired")
 	}
