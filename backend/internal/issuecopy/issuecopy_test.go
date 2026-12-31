@@ -448,7 +448,10 @@ func TestSingleWorkerWithoutBoundNodeAndReplacedOrchestrator(t *testing.T) {
 	sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
 	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
 	// The plan and the worker belong to the orchestrator this one replaced.
-	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker}}}
+	f.store.plans[orchB] = domain.WorkflowPlan{IssueNumber: 1, Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker}}}
+	worker := f.store.sessions[workerB]
+	worker.IssueID = "1"
+	f.store.sessions[workerB] = worker
 	f.store.prs[workerB] = []domain.PullRequest{pull(1, sha)}
 	f.store.replaced[orchA] = []domain.SessionID{orchB}
 	rec := f.store.sessions[workerA]
@@ -1136,5 +1139,57 @@ func TestUnreachableUpstreamComparesWithThePullRequestBase(t *testing.T) {
 	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
 	if got := run(t, f.repo, "rev-parse", base); got != ahead {
 		t.Fatalf("base %q = %s, want %s", base, got, ahead)
+	}
+}
+
+// An unbound worker left from the previous issue is not the new one's.
+func TestUnboundWorkerOfAnEarlierIssueIsNotFollowed(t *testing.T) {
+	f := newFixture(t)
+	sha := f.push("work", "main", map[string]string{"one.txt": "one\n"})
+	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
+	worker := f.store.sessions[workerA]
+	worker.IssueID = "1"
+	f.store.sessions[workerA] = worker
+	merged := pull(1, sha)
+	merged.Merged = true
+	f.store.prs[workerA] = []domain.PullRequest{merged}
+	plan := func(number int) domain.WorkflowPlan {
+		return domain.WorkflowPlan{IssueNumber: number, Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, SubIssueNumber: number}}}
+	}
+	f.store.plans[orchA] = plan(1)
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("no copy")
+	}
+
+	for name, next := range map[string]domain.WorkflowPlan{"one node": plan(2), "no nodes": {IssueNumber: 2}} {
+		f.store.set(func() { f.store.plans[orchA] = next })
+		f.sync(orchA)
+		if got, ok := f.dir(orchA); ok {
+			t.Fatalf("%s: still shows %s", name, got)
+		}
+	}
+}
+
+// An issue branch cut from a main this clone has not seen yet delivers nothing,
+// and once a part arrives only that part is a change.
+func TestIssueBranchAheadOfAStaleMainIsNotDelivery(t *testing.T) {
+	f := newFixture(t)
+	f.push("main", "", map[string]string{"elsewhere.txt": "on main\n"})
+	run(t, f.uploader, "push", "origin", "main:refs/heads/feat/one")
+	f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/one", DefaultBranch: "main",
+		Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker}}}
+	if got, ok := f.dir(orchA); ok {
+		t.Fatalf("shows %s", got)
+	}
+
+	f.push("main", "", map[string]string{"later.txt": "on main too\n"})
+	f.push("feat/one", "main", map[string]string{"part.txt": "part\n"})
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
+	if changed := run(t, path, "diff", "--name-only", run(t, path, "merge-base", base, "HEAD"), "HEAD"); changed != "part.txt" {
+		t.Fatalf("changed = %q against %q", changed, base)
 	}
 }

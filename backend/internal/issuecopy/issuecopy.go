@@ -301,12 +301,14 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		held, _ = c.unsaved(ctx, repo, rec.ID, path)
 		return false, held, nil
 	}
-	nothing := !source.delivered && !aheadOfDefault(ctx, project, source.defaultBranch, sha)
+	// Read once, so what counts as delivered and what Files compares with agree.
+	tracking := fetchDefault(ctx, project, source)
+	nothing := !source.delivered && !aheadOfDefault(ctx, project, tracking, source.defaultBranch, sha)
 	if !complete {
 		if nothing {
 			return false, false, nil
 		}
-		c.setBase(ctx, project, rec.ID, source)
+		c.setBase(ctx, project, rec.ID, source, tracking)
 		if err := c.create(ctx, repo, rec.ID, path, sha); err != nil {
 			return true, false, err
 		}
@@ -330,7 +332,7 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 	}
 	// Changes kept from another issue are still read against what they came from.
 	if there || !other {
-		c.setBase(ctx, project, rec.ID, source)
+		c.setBase(ctx, project, rec.ID, source, tracking)
 	}
 	// Shown again only once it holds the new source, or the person's changes.
 	if inactive && (held || there) {
@@ -388,41 +390,45 @@ func (c *Copies) setInactive(ctx context.Context, repo string, id domain.Session
 	return err == nil, err
 }
 
-// setBase records what a pull request copy is compared with: the default branch
-// of the repository it belongs to, which a fork's origin can lag behind. An issue
-// branch needs none, the project's default serves.
-func (c *Copies) setBase(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) {
+// fetchDefault refreshes the default branch of the repository the source is in,
+// which this clone or a fork's origin can lag behind, and returns its tracking
+// ref. Offline, whatever an earlier fetch left there still serves.
+func fetchDefault(ctx context.Context, project domain.ProjectRecord, from source) string {
+	planned := from.defaultBranch
+	if planned == "" && from.pull != nil {
+		planned = from.pull.TargetBranch
+	}
+	remote, ok := remoteOf(ctx, project.Path, from.pull)
+	if !ok {
+		return ""
+	}
+	branch := defaultBranchName(ctx, project, planned)
+	tracking := "refs/remotes/" + remote + "/" + branch
+	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	_, _ = git(fetchCtx, project.Path, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+refs/heads/"+branch+":"+tracking)
+	if _, ok := commit(ctx, project.Path, tracking); !ok {
+		return ""
+	}
+	return tracking
+}
+
+// setBase records what the copy is compared with. Without tracking, a pull
+// request has the base commit it was observed on and an issue branch leaves it
+// to the project's default.
+func (c *Copies) setBase(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source, tracking string) {
 	repo, base := project.Path, c.ref(id, "base")
-	if from.pull == nil {
+	switch {
+	case tracking != "":
+		_, _ = git(ctx, repo, "symbolic-ref", base, tracking)
+	case from.pull != nil:
+		if sha, ok := commit(ctx, repo, from.pull.BaseSHA); ok {
+			_, _ = git(ctx, repo, "update-ref", "--no-deref", base, sha)
+		}
+	default:
 		if _, ok := commit(ctx, repo, base); ok {
 			_, _ = git(ctx, repo, "update-ref", "--no-deref", "-d", base)
 		}
-		return
-	}
-	branch := from.defaultBranch
-	if branch == "" {
-		branch = from.pull.TargetBranch
-	}
-	if branch == "" {
-		branch = project.Config.WorktreeBaseBranch()
-	}
-	if branch == "" {
-		branch = "main"
-	}
-	branch = strings.TrimPrefix(branch, "origin/")
-	if remote, ok := remoteOf(ctx, repo, from.pull); ok {
-		tracking := "refs/remotes/" + remote + "/" + branch
-		fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
-		defer cancel()
-		// Offline, whatever an earlier fetch left there still serves.
-		_, _ = git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+refs/heads/"+branch+":"+tracking)
-		if _, ok := commit(ctx, repo, tracking); ok {
-			_, _ = git(ctx, repo, "symbolic-ref", base, tracking)
-			return
-		}
-	}
-	if sha, ok := commit(ctx, repo, from.pull.BaseSHA); ok {
-		_, _ = git(ctx, repo, "update-ref", "--no-deref", base, sha)
 	}
 }
 
@@ -473,18 +479,26 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	var workers []domain.SessionID
 	// Sync steps run no worker and do not count as parts.
 	parts := 0
+	planned := plan.IssueNumber
 	for _, node := range plan.Nodes {
 		if !node.Kind.RunsWorker() {
 			continue
 		}
 		parts++
+		if node.SubIssueNumber != 0 {
+			planned = node.SubIssueNumber
+		}
 		if node.WorkerSessionID != "" && !slices.Contains(workers, node.WorkerSessionID) {
 			workers = append(workers, node.WorkerSessionID)
 		}
 	}
 	if len(workers) == 0 && parts <= 1 {
 		for _, session := range sessions {
-			if session.Kind == domain.KindWorker && slices.Contains(family, session.OrchestratorSessionID) {
+			// An earlier issue's worker stays with the orchestrator, so only
+			// the planned issue's counts.
+			n, ok := domain.ParseIssueNumber(session.IssueID)
+			if ok && n == planned && session.Kind == domain.KindWorker && !session.IsTaskPreparation &&
+				slices.Contains(family, session.OrchestratorSessionID) {
 				workers = append(workers, session.ID)
 			}
 		}
@@ -645,9 +659,9 @@ func (c *Copies) DefaultRef(ctx context.Context, rec domain.SessionRecord) strin
 	return defaultRef(ctx, project, "")
 }
 
-// defaultRef prefers planned, the branch a plan recorded, then the project's
-// configured one, then the remote's.
-func defaultRef(ctx context.Context, project domain.ProjectRecord, planned string) string {
+// defaultBranchName prefers planned, the branch a plan recorded, then the
+// project's configured one, then the remote's.
+func defaultBranchName(ctx context.Context, project domain.ProjectRecord, planned string) string {
 	branch := planned
 	if branch == "" {
 		branch = project.Config.WorktreeBaseBranch()
@@ -659,7 +673,12 @@ func defaultRef(ctx context.Context, project domain.ProjectRecord, planned strin
 		}
 		branch = head
 	}
-	branch = strings.TrimPrefix(branch, "origin/")
+	return strings.TrimPrefix(branch, "origin/")
+}
+
+// defaultRef is the default branch as origin or this clone last had it.
+func defaultRef(ctx context.Context, project domain.ProjectRecord, planned string) string {
+	branch := defaultBranchName(ctx, project, planned)
 	for _, ref := range []string{"refs/remotes/origin/" + branch, "refs/heads/" + branch} {
 		if _, ok := commit(ctx, project.Path, ref); ok {
 			return ref
@@ -668,8 +687,11 @@ func defaultRef(ctx context.Context, project domain.ProjectRecord, planned strin
 	return ""
 }
 
-func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, planned, sha string) bool {
-	base := defaultRef(ctx, project, planned)
+func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, tracking, planned, sha string) bool {
+	base := tracking
+	if base == "" {
+		base = defaultRef(ctx, project, planned)
+	}
 	if base == "" {
 		return false
 	}
