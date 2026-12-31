@@ -453,9 +453,13 @@ function leadingPinnedCount(sessions: readonly WorkspaceSession[]): number {
 
 /** A group's saved drag order. When a listed session gains or loses its pin,
  *  it leaves the saved part it was in, so a repin sorts by pin time again. */
-function useGroupOrder(visibleSessions: readonly WorkspaceSession[]) {
-	const [order, setOrder] = useState<GroupOrder>(EMPTY_GROUP_ORDER);
-	useEffect(() => setOrder((current) => pruneGroupOrder(current, visibleSessions)), [visibleSessions]);
+function useGroupOrder(groupKey: string, visibleSessions: readonly WorkspaceSession[]) {
+	const order = useSidebarOrderStore((state) => state.groupOrders[groupKey] ?? EMPTY_GROUP_ORDER);
+	const setOrder = useCallback((next: GroupOrder) => useSidebarOrderStore.getState().setGroupOrder(groupKey, next), [groupKey]);
+	useEffect(() => {
+		const pruned = pruneGroupOrder(order, visibleSessions);
+		if (pruned !== order) setOrder(pruned);
+	}, [order, setOrder, visibleSessions]);
 	return [order, setOrder] as const;
 }
 
@@ -1986,7 +1990,7 @@ const ProjectItem = memo(function ProjectItem({
 			: projectHasUnread
 				? ("unread" as const)
 				: null;
-	const [sessionOrder, setSessionOrder] = useGroupOrder(visibleSessions);
+	const [sessionOrder, setSessionOrder] = useGroupOrder(projectKey, visibleSessions);
 	// Pinned sessions lead the project's own list; the rest float attention
 	// until the user drags an order of their own.
 	const sessions = useMemo(
@@ -2748,13 +2752,13 @@ function OrchestratorSessions({
 	const { orchestrator, workers, hasListedWorkers } = group;
 	const expanded = useSidebarOrderStore((state) => state.expandedOrchestratorIds.includes(orchestrator.id));
 	const setExpanded = useSidebarOrderStore((state) => state.setOrchestratorExpanded);
-	const [sessionOrder, setSessionOrder] = useGroupOrder(workers);
+	const orderKey = orchestratorOrderKey(orchestrator.id, workspace.hostId);
+	const [sessionOrder, setSessionOrder] = useGroupOrder(orderKey, workers);
 	const sessions = useMemo(
 		() => orderGroupSessions(workers, sessionOrder, (rest) => floatAttention(rest, sessionOrder.pinned.length + sessionOrder.rest.length > 0)),
 		[sessionOrder, workers],
 	);
 	// Publish the order shown here so keyboard navigation follows it.
-	const orderKey = orchestratorOrderKey(orchestrator.id, workspace.hostId);
 	useEffect(() => {
 		useSidebarOrderStore.getState().setSessionOrder(orderKey, sessions.map((session) => session.id));
 		return () => useSidebarOrderStore.getState().clearSessionOrder(orderKey);
@@ -2928,12 +2932,12 @@ function ScratchpadSection({
 		() => sortedWorkerSessions(workspace.sessions).filter(scratchpadListsSession),
 		[workspace.sessions],
 	);
-	const [sessionOrder, setSessionOrder] = useGroupOrder(visibleSessions);
+	const scratchpadKey = sessionUiKey(workspace.id, workspace.hostId);
+	const [sessionOrder, setSessionOrder] = useGroupOrder(scratchpadKey, visibleSessions);
 	// Projectless pinned sessions lead this list, as a project's lead its own.
 	const sessions = useMemo(() => orderGroupSessions(visibleSessions, sessionOrder), [sessionOrder, visibleSessions]);
 	const pinnedCount = leadingPinnedCount(sessions);
 	// Publish the order shown here so keyboard navigation follows it.
-	const scratchpadKey = sessionUiKey(workspace.id, workspace.hostId);
 	useEffect(() => {
 		const sessionIds = sessions.map((session) => session.id);
 		useSidebarOrderStore.getState().setSessionOrder(scratchpadKey, sessionIds);
@@ -4333,13 +4337,12 @@ function HiddenProjectsRow({ projects, hosts }: { projects: readonly WorkspaceSu
 	return (
 		// w-0 with min-w-full: a long name truncates here instead of widening the whole column.
 		<div className="flex min-h-0 w-0 min-w-full shrink-0 flex-col">
-			<button
+			<Pressable
 				aria-expanded={open}
 				aria-label={marker ? `${label}, ${markerLabel(marker)}` : label}
 				className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 text-left text-muted-foreground")}
 				data-hidden-projects-row=""
 				onClick={() => setOpen(!open)}
-				type="button"
 			>
 				<NavRowHighlight />
 				<span className="relative z-[1] min-w-0 flex-1 truncate">{label}</span>
@@ -4348,7 +4351,7 @@ function HiddenProjectsRow({ projects, hosts }: { projects: readonly WorkspaceSu
 						<SessionMarkerIcon marker={marker} />
 					</span>
 				) : null}
-			</button>
+			</Pressable>
 			{open ? (
 				<ul aria-label={label} className="mb-1 flex max-h-40 flex-col overflow-y-auto">
 					{projects.map((project, index) => {

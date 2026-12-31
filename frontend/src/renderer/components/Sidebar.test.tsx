@@ -581,7 +581,7 @@ function fireDrag(
 beforeEach(() => {
 	window.localStorage.clear();
 	useSessionReadStore.setState({ baseline: Date.now(), readAt: {} });
-	useSidebarOrderStore.setState({ projectOrder: [], pendingCreatedProjectIds: [], pinnedProjectIds: [], sessionOrders: {} });
+	useSidebarOrderStore.setState({ projectOrder: [], pendingCreatedProjectIds: [], pinnedProjectIds: [], sessionOrders: {}, groupOrders: {} });
 	useSessionImportStore.setState({ importedCounts: {} });
 	dragEnds.clear();
 	dragOvers.clear();
@@ -5544,6 +5544,61 @@ describe("Sidebar project filters", () => {
 		expect(within(menu).getByRole("textbox", { name: "Search projects" })).toHaveFocus();
 		await user.keyboard("{Escape}");
 		expect(screen.queryByRole("menu")).toBeNull();
+	});
+
+	const workerTitles = (list: string) => Array.from(document.querySelectorAll(`[data-testid="${list}"] button[aria-label^="Open "]`), (node) => node.getAttribute("aria-label"));
+	const twoWorkers = (projectId: string): WorkspaceSession[] => [
+		{ ...session, id: `${projectId}-first`, workspaceId: projectId, title: "First", updatedAt: "2026-06-30T01:00:00Z" },
+		{ ...session, id: `${projectId}-second`, workspaceId: projectId, title: "Second", updatedAt: "2026-06-30T00:00:00Z" },
+	];
+
+	it.each([
+		["a quick filter", { projectFilters: { needsReply: true, activeOnly: false } }],
+		["a hand-picked hide", { hiddenProjectKeys: ["alpha"] }],
+	])("keeps the dragged worker order of a project taken out by %s", (_name, hide) => {
+		renderSidebar({ workspaces: [named("alpha", "Alpha", twoWorkers("alpha"))] });
+		act(() => dragEnds.get(workerDnd("alpha"))?.({ active: { id: "alpha-second" }, over: { id: "alpha-first" } }));
+		expect(workerTitles(workerList("alpha"))).toEqual(["Open Second", "Open First"]);
+		act(() => useSidebarOrderStore.setState(hide));
+		expect(shownProjects()).toEqual([]);
+		act(() => reset());
+		expect(workerTitles(workerList("alpha"))).toEqual(["Open Second", "Open First"]);
+	});
+
+	it("keeps the dragged session order of another computer's project while it is hidden", () => {
+		const host: RemoteHost = { hostId: "box", label: "Box", url: "https://box.test", status: "connected" };
+		const remote = { ...named("alpha", "Remote Alpha", twoWorkers("alpha").map((item) => ({ ...item, hostId: "box" }))), hostId: "box" };
+		renderSidebar({ workspaces: [], remoteHosts: [host], remoteWorkspaces: [remote] });
+		const key = sessionUiKey("alpha", "box");
+		act(() => dragEnds.get(`sidebar-sessions-${key}`)?.({ active: { id: "alpha-second" }, over: { id: "alpha-first" } }));
+		expect(workerTitles(`session-list-${key}`)).toEqual(["Open Second", "Open First"]);
+		act(() => useSidebarOrderStore.setState({ hiddenProjectKeys: [key] }));
+		act(() => reset());
+		expect(workerTitles(`session-list-${key}`)).toEqual(["Open Second", "Open First"]);
+	});
+
+	it("holds the menu's order while it is open", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const names = (menu: HTMLElement) => within(menu).getAllByRole("menuitemcheckbox").slice(0, 3).map((item) => item.textContent);
+		const menu = await openFilters(user);
+		act(() => useSidebarOrderStore.getState().setProjectOrder(["bravo", "alpha", "charlie"]));
+		expect(names(menu)).toEqual(["Charlie", "Alpha", "Bravo"]);
+		await user.keyboard("{Escape}");
+		expect(names(await openFilters(user))).toEqual(["Bravo", "Alpha", "Charlie"]);
+	});
+
+	it("shows everything with Remove filters when all are hidden by hand, and one checkbox restores only its project", async () => {
+		const user = userEvent.setup();
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["charlie", "alpha", "bravo"] });
+		renderSidebar({ workspaces: three() });
+		await user.click(within(await openFilters(user)).getByRole("menuitemcheckbox", { name: "Alpha" }));
+		expect(shownProjects()).toEqual(["alpha"]);
+		await user.click(screen.getByRole("menuitemcheckbox", { name: "Alpha" }));
+		await user.keyboard("{Escape}");
+		await user.click(screen.getByRole("button", { name: "Remove filters" }));
+		expect(useSidebarOrderStore.getState().hiddenProjectKeys).toEqual([]);
+		expect(shownProjects()).toEqual(["charlie", "alpha", "bravo"]);
 	});
 
 	it("returns to the search from Show all when nothing matches it", async () => {

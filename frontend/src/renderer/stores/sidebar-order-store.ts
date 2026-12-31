@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { NO_PROJECT_FILTERS, type ProjectFilters, type ProjectSort } from "../lib/sidebar-order";
+import { type GroupOrder, NO_PROJECT_FILTERS, type ProjectFilters, type ProjectSort } from "../lib/sidebar-order";
 
 export const PROJECT_ORDER_STORAGE_KEY = "ao.sidebar.project-order";
 const PENDING_CREATED_PROJECTS_STORAGE_KEY = "ao.sidebar.pending-created-projects";
@@ -50,6 +50,9 @@ type SidebarOrderState = {
 	pinnedProjectIds: string[];
 	/** Display order of each mounted project's sessions, keyed by `sessionUiKey(projectId, hostId)`. */
 	sessionOrders: Record<string, string[]>;
+	/** Each group's drag order, kept while its rows are not mounted (a filtered or hidden project). */
+	groupOrders: Record<string, GroupOrder>;
+	setGroupOrder: (groupKey: string, order: GroupOrder) => void;
 	/** Orchestrators whose workers are shown; all start collapsed. */
 	expandedOrchestratorIds: string[];
 	setOrchestratorExpanded: (orchestratorId: string, expanded: boolean) => void;
@@ -66,6 +69,8 @@ type SidebarOrderState = {
 	setProjectFilters: (filters: ProjectFilters) => void;
 	projectSort: ProjectSort;
 	setProjectSort: (sort: ProjectSort) => void;
+	/** A project just added shows, even under an id that was hidden before. */
+	unhideProject: (key: string) => void;
 	reconcileProjectOrder: (projectIds: readonly string[]) => void;
 	setSessionOrder: (projectKey: string, order: readonly string[]) => void;
 	clearSessionOrder: (projectKey: string) => void;
@@ -80,6 +85,8 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 	pendingCreatedProjectIds: readStoredOrder(PENDING_CREATED_PROJECTS_STORAGE_KEY),
 	pinnedProjectIds: readStoredOrder(PINNED_PROJECTS_STORAGE_KEY),
 	sessionOrders: {},
+	groupOrders: {},
+	setGroupOrder: (groupKey, order) => set((state) => ({ groupOrders: { ...state.groupOrders, [groupKey]: order } })),
 	expandedOrchestratorIds: readStoredOrder(EXPANDED_ORCHESTRATORS_STORAGE_KEY),
 	setOrchestratorExpanded: (orchestratorId, expanded) => {
 		const current = get().expandedOrchestratorIds;
@@ -125,6 +132,10 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 		store(HIDDEN_PROJECTS_STORAGE_KEY, keys);
 		set({ hiddenProjectKeys: [...keys] });
 	},
+	unhideProject: (key) => {
+		const { hiddenProjectKeys, setHiddenProjectKeys } = get();
+		if (hiddenProjectKeys.includes(key)) setHiddenProjectKeys(hiddenProjectKeys.filter((item) => item !== key));
+	},
 	projectFilters: readStoredFilters(),
 	setProjectFilters: (filters) => {
 		store(PROJECT_FILTERS_STORAGE_KEY, filters);
@@ -136,9 +147,8 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 		set({ projectSort: sort });
 	},
 	moveProjectToTop: (projectId) => {
-		const { projectOrder, pendingCreatedProjectIds, setProjectOrder, hiddenProjectKeys, setHiddenProjectKeys } = get();
-		// A project created again under an id that was hidden shows like any new one.
-		if (hiddenProjectKeys.includes(projectId)) setHiddenProjectKeys(hiddenProjectKeys.filter((key) => key !== projectId));
+		const { projectOrder, pendingCreatedProjectIds, setProjectOrder, unhideProject } = get();
+		unhideProject(projectId);
 		setProjectOrder(
 			[projectId, ...projectOrder.filter((id) => id !== projectId)],
 			[projectId, ...pendingCreatedProjectIds.filter((id) => id !== projectId)],

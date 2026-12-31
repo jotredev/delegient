@@ -1160,6 +1160,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 		}
 		if (!projectId) throw Object.assign(apiErrorException(error, "Could not add project on this host."), { code: apiErrorCode(error) });
 		clearOptimisticProjectRemoval(projectId, hostId);
+		useSidebarOrderStore.getState().unhideProject(sessionUiKey(projectId, hostId));
 		const showProject = (sessionId?: string) => {
 			void queryClient.invalidateQueries({ queryKey: remoteWorkspaceQueryKey(hostId) });
 			void navigate(sessionId ? sessionNavigateTarget(projectId, sessionId, hostId) : projectNavigateTarget(projectId, hostId));

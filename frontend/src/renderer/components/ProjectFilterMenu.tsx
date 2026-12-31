@@ -46,6 +46,12 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 	const setSort = useSidebarOrderStore((state) => state.setProjectSort);
 	const [query, setQuery] = useState("");
 	const searchRef = useRef<HTMLInputElement>(null);
+	// Rows stay where they were when the menu opened, so activity never moves one under the pointer.
+	const [openOrder, setOpenOrder] = useState<readonly string[]>([]);
+	const place = (project: WorkspaceSummary) => {
+		const index = openOrder.indexOf(projectKey(project));
+		return index === -1 ? openOrder.length : index;
+	};
 
 	const hidden = new Set(hiddenKeys);
 	const keys = groups.flatMap((group) => group.projects.map(projectKey));
@@ -54,7 +60,10 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 
 	const needle = query.trim().toLocaleLowerCase();
 	const shownGroups = groups
-		.map((group) => ({ ...group, projects: group.projects.filter((project) => project.name.toLocaleLowerCase().includes(needle)) }))
+		.map((group) => ({
+			...group,
+			projects: group.projects.filter((project) => project.name.toLocaleLowerCase().includes(needle)).sort((a, b) => place(a) - place(b)),
+		}))
 		.filter((group) => group.projects.length > 0);
 	const firstKey = shownGroups[0] && projectKey(shownGroups[0].projects[0]);
 
@@ -80,13 +89,19 @@ export function ProjectFilterMenu({ groups }: { groups: readonly ProjectFilterGr
 	};
 
 	return (
-		<DropdownMenu onOpenChange={(open) => open && setQuery("")}>
+		<DropdownMenu
+			onOpenChange={(open) => {
+				if (!open) return;
+				setQuery("");
+				setOpenOrder(keys);
+			}}
+		>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<DropdownMenuTrigger asChild>
 						<Button
 							aria-label={label}
-							className={cn(activeCount > 0 && "relative bg-interactive-active text-foreground")}
+							className={cn(activeCount > 0 && "relative")}
 							data-active={activeCount > 0 || undefined}
 							size="icon-xs"
 							type="button"
