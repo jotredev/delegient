@@ -256,6 +256,33 @@ func TestLaunchRefusesDifferentIssues(t *testing.T) {
 	}
 }
 
+func TestTheSameIssueIsOnTheSameServer(t *testing.T) {
+	first := "https://gitlab.com/org/app/-/issues/7"
+	for second, same := range map[string]bool{
+		"https://GitLab.com:443/org/app/-/issues/7":  true,
+		"https://git.example.com/org/app/-/issues/7": false,
+		"https://gitlab.com:8443/org/app/-/issues/7": false,
+	} {
+		t.Run(second, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
+			for id, address := range map[string]string{a: first, b: second} {
+				issue := domain.PlanningIssue{Provider: "gitlab", Repo: "org/app", Number: 7, URL: address}
+				if err := w.f.store.SetPlanningIdeaIssue(context.Background(), id, issue, w.f.now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := w.launch("r1", a, b)
+			if same && err != nil {
+				t.Fatal(err)
+			}
+			if !same && (errCode(t, err) != "PLANNING_DIFFERENT_ISSUES" || len(w.spawns) != 0) {
+				t.Fatalf("err = %v, spawns = %d", err, len(w.spawns))
+			}
+		})
+	}
+}
+
 func TestLaunchTwiceOrAfterALostAnswerKeepsOneOrchestrator(t *testing.T) {
 	w := newLaunchWorld(t)
 	a := w.newIdea("Alpha", "a")

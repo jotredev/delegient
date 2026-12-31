@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -240,6 +241,22 @@ func (l *Launcher) running(ctx context.Context, ideas []domain.PlanningIdea, lat
 	}
 }
 
+// sameIssue says whether two references name one issue. A repository and number
+// repeat from one server to another.
+func sameIssue(a, b domain.PlanningIssue) bool {
+	return a.Provider == b.Provider && a.Repo == b.Repo && a.Number == b.Number && serverOf(a.URL) == serverOf(b.URL)
+}
+
+// serverOf is an address's host and port, without the port its scheme implies.
+func serverOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	implied := map[string]string{"http": ":80", "https": ":443"}[u.Scheme]
+	return strings.TrimSuffix(strings.ToLower(u.Host), implied)
+}
+
 // sharedIssue is the one issue the ideas are tied to, if any.
 func sharedIssue(ideas []domain.PlanningIdea) (*domain.PlanningIssue, error) {
 	var shared *domain.PlanningIssue
@@ -248,7 +265,7 @@ func sharedIssue(ideas []domain.PlanningIdea) (*domain.PlanningIssue, error) {
 		if issue == nil {
 			continue
 		}
-		if shared != nil && (shared.Repo != issue.Repo || shared.Number != issue.Number || shared.Provider != issue.Provider) {
+		if shared != nil && !sameIssue(*shared, *issue) {
 			return nil, apierr.Conflict("PLANNING_DIFFERENT_ISSUES", "These ideas have different issues; launch them separately", nil)
 		}
 		shared = issue

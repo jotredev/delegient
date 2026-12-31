@@ -146,6 +146,18 @@ describe("IdeaLaunchActions", () => {
 		expect(screen.queryByRole("button", { name: "Create issues" })).toBeNull();
 	});
 
+	it("takes the same number on another server for a different issue", () => {
+		const on = (host: string) => ({ ...issue(7), provider: "gitlab", repo: "org/app", url: `https://${host}/org/app/-/issues/7` });
+
+		const { unmount } = show([idea({ issue: on("gitlab.com") }), idea({ id: "b", issue: on("GitLab.com:443") })]);
+		expect(screen.getByRole("button", { name: "Launch" })).toBeEnabled();
+		unmount();
+
+		show([idea({ issue: on("gitlab.com") }), idea({ id: "b", issue: on("git.example.com") })]);
+		expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
+		expect(screen.getByText(/different issues/)).toBeInTheDocument();
+	});
+
 	it("confirms repository and titles, then says which issue failed and retries", async () => {
 		const results = (second: object) => ({
 			data: { provider: "github", repo: "o/r", results: [{ ideaId: "a", title: "Alpha", issue: issue(7) }, { ideaId: "b", title: "Beta", fingerprint: "b1", ...second }] },
