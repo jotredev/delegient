@@ -801,7 +801,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 	// user's drag order, scratchpad), not the daemon's raw list, so "next" always
 	// means the row below the current one on screen.
 	const sidebarSessionOrder = useCallback(() => {
-		const { projectOrder, pinnedProjectIds, sessionOrders, expandedOrchestratorIds } = useSidebarOrderStore.getState();
+		const { projectOrder, pinnedProjectIds, sessionOrders, expandedOrchestratorIds, hiddenProjectKeys, projectFilters, projectSort } = useSidebarOrderStore.getState();
+		const { hostId, projectId } = routeParamsRef.current;
 		return buildSidebarSessionOrder({
 			workspaces: workspacesRef.current,
 			remoteWorkspaces: remoteWorkspacesRef.current,
@@ -809,6 +810,10 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 			pinnedProjectIds,
 			sessionOrders,
 			expandedOrchestratorIds,
+			hiddenProjectKeys,
+			filters: projectFilters,
+			sort: projectSort,
+			openProjectKey: projectId ? sessionUiKey(projectId, hostId) : undefined,
 		});
 	}, []);
 	const openNavSession = useCallback(
@@ -1155,6 +1160,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 		}
 		if (!projectId) throw Object.assign(apiErrorException(error, "Could not add project on this host."), { code: apiErrorCode(error) });
 		clearOptimisticProjectRemoval(projectId, hostId);
+		useSidebarOrderStore.getState().unhideProject(sessionUiKey(projectId, hostId));
 		const showProject = (sessionId?: string) => {
 			void queryClient.invalidateQueries({ queryKey: remoteWorkspaceQueryKey(hostId) });
 			void navigate(sessionId ? sessionNavigateTarget(projectId, sessionId, hostId) : projectNavigateTarget(projectId, hostId));

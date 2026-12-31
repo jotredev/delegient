@@ -31,6 +31,7 @@ const shellMocks = vi.hoisted(() => {
 		remoteWorkspaces: [] as WorkspaceSummary[],
 		remoteFailedHostIds: [] as string[],
 		removeRemoteProject: undefined as ((hostId: string, projectId: string) => void) | undefined,
+		createRemoteProject: undefined as ((hostId: string, input: { path: string; workerAgent: string; orchestratorAgent: string }) => Promise<void>) | undefined,
 		configureRemoteProject: undefined as ((hostId: string, projectId: string) => void) | undefined,
 		workspaceQuery: {
 			data: [] as WorkspaceSummary[],
@@ -137,6 +138,7 @@ const shellMocks = vi.hoisted(() => {
 			setQueriesData: vi.fn(),
 		},
 		remoteDelete: vi.fn(),
+		remotePost: vi.fn(),
 		listRemoteHosts: vi.fn(async () => []),
 		state,
 	};
@@ -231,7 +233,7 @@ vi.mock("../hooks/useWorkspaceQuery", () => ({
 }));
 
 vi.mock("../lib/host-clients", () => ({
-	clientForHost: () => ({ DELETE: shellMocks.remoteDelete }),
+	clientForHost: () => ({ DELETE: shellMocks.remoteDelete, POST: shellMocks.remotePost }),
 	connectHost: vi.fn(),
 	connectedHosts: () => [],
 	disconnectHost: vi.fn(),
@@ -419,13 +421,15 @@ vi.mock("../components/Sidebar", async () => {
 	const { useUiStore: useStore } = await vi.importActual<typeof import("../stores/ui-store")>("../stores/ui-store");
 	return {
 		SIDEBAR_DEFAULT_WIDTH: 240,
-		Sidebar: ({ topbarOffset, onRemoveRemoteProject, onConfigureRemoteProject }: {
+		Sidebar: ({ topbarOffset, onRemoveRemoteProject, onConfigureRemoteProject, onCreateRemoteProject }: {
+			onCreateRemoteProject: (hostId: string, input: { path: string; workerAgent: string; orchestratorAgent: string }) => Promise<void>;
 			topbarOffset?: string;
 			onRemoveRemoteProject: (hostId: string, projectId: string) => void;
 			onConfigureRemoteProject: (hostId: string, projectId: string) => void;
 		}) => {
 			shellMocks.state.removeRemoteProject = onRemoveRemoteProject;
 			shellMocks.state.configureRemoteProject = onConfigureRemoteProject;
+			shellMocks.state.createRemoteProject = onCreateRemoteProject;
 			const nonce = useStore((state) => state.createProjectNonce);
 			const folderDropRequest = useStore((state) => state.folderDropRequest);
 			return (
@@ -634,6 +638,19 @@ describe("shell workspace startup", () => {
 
 		act(() => shellMocks.state.configureRemoteProject?.("box-b", "shared"));
 		expect(useUiStore.getState().settingsModal).toEqual({ scope: "project", projectId: "shared", hostId: "box-b" });
+	});
+
+	it("shows another computer's folder that is added again after being hidden", async () => {
+		shellMocks.state.remoteHostsState = { hosts: [{ hostId: "box-a", status: "connected" }], listed: true, settled: true, refresh: async () => undefined };
+		shellMocks.remotePost.mockReset().mockImplementation(async (path: string) =>
+			path === "/api/v1/projects" ? { data: { project: { id: "alpha" } } } : { data: { orchestrator: { id: "alpha-1" } } });
+		useSidebarOrderStore.getState().setHiddenProjectKeys(["alpha", "remote:box-a:alpha", "remote:box-b:alpha"]);
+		render(<TooltipProvider><ShellRouteComponent /></TooltipProvider>);
+		await act(async () => {
+			await shellMocks.state.createRemoteProject?.("box-a", { path: "/repo/alpha", workerAgent: "codex", orchestratorAgent: "claude-code" });
+		});
+		expect(useSidebarOrderStore.getState().hiddenProjectKeys).toEqual(["alpha", "remote:box-b:alpha"]);
+		useSidebarOrderStore.getState().setHiddenProjectKeys([]);
 	});
 
 	it("leaves a remote session only when removing its project on the same host", async () => {

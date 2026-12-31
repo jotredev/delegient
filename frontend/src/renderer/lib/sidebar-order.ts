@@ -11,6 +11,7 @@ import {
 	type WorkspaceSummary,
 } from "../types/workspace";
 import { sessionUiKey } from "./hosts";
+import { getSessionRowIndicator, sessionNeedsInput } from "./session-presentation";
 
 /**
  * Items listed in `order` keep that order; items it has never seen are placed
@@ -138,6 +139,123 @@ export function orchestratorOrderKey(orchestratorId: string, hostId?: string): s
 	return sessionUiKey(`orchestrator:${orchestratorId}`, hostId);
 }
 
+export type ProjectSort = "manual" | "activity" | "name";
+export type ProjectFilters = { readonly needsReply: boolean; readonly activeOnly: boolean };
+
+export const NO_PROJECT_FILTERS: ProjectFilters = { needsReply: false, activeOnly: false };
+
+/** How the person narrows and orders the project list. */
+export type ProjectView = {
+	/** Saved drag order of the local project list. */
+	projectOrder?: readonly string[];
+	/** Projects pinned to the top of the local list. */
+	pinnedProjectIds?: readonly string[];
+	/** Projects hidden by hand, keyed by `sessionUiKey(projectId, hostId)`. */
+	hiddenProjectKeys?: readonly string[];
+	filters?: ProjectFilters;
+	sort?: ProjectSort;
+	/** The project on screen, by the same key: it is listed whatever the rest says. */
+	openProjectKey?: string;
+};
+
+type ArrangedProjects = { all: WorkspaceSummary[]; listed: WorkspaceSummary[] };
+
+export function projectKey(workspace: WorkspaceSummary): string {
+	return sessionUiKey(workspace.id, workspace.hostId);
+}
+
+/**
+ * What a project asks of the person, over every live session, workers included:
+ * a question outranks a red alert, as on a collapsed project's row.
+ */
+export function projectMarker(workspace: WorkspaceSummary): "input" | "attention" | null {
+	const live = workspace.sessions.filter((session) => session.isTerminated !== true);
+	if (live.some(sessionNeedsInput)) return "input";
+	return live.some((session) => getSessionRowIndicator(session) === "attention") ? "attention" : null;
+}
+
+/**
+ * When something last happened in a project: a message, or the agent changing
+ * what it is doing. Renames, pins and pull request polling also touch
+ * `updatedAt`, so it is left out, and so is the stamp a teardown writes.
+ */
+function projectActivityTime(workspace: WorkspaceSummary): number {
+	let latest = 0;
+	for (const session of workspace.sessions) {
+		for (const value of [
+			session.createdAt,
+			session.lastUserMessageAt,
+			session.lastInteractionAt,
+			session.activity?.state === "exited" ? undefined : session.activity?.lastActivityAt,
+		]) {
+			const time = value ? Date.parse(value) : NaN;
+			if (time > latest) latest = time;
+		}
+	}
+	return latest;
+}
+
+/** Stable, so ties keep the saved order. */
+function sortProjects(projects: WorkspaceSummary[], sort: ProjectSort): WorkspaceSummary[] {
+	if (sort === "name") return [...projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+	if (sort === "activity") {
+		const times = new Map(projects.map((project) => [project, projectActivityTime(project)]));
+		return [...projects].sort((a, b) => times.get(b)! - times.get(a)!);
+	}
+	return projects;
+}
+
+/**
+ * The one place the project list is filtered and ordered: the local list, the
+ * other computers' lists and the keyboard shortcuts all read it, so they agree.
+ * `projects` are the local projects, without the Sessions section's.
+ */
+export function arrangeSidebarProjects({
+	projects,
+	remoteWorkspaces = [],
+	projectOrder = [],
+	pinnedProjectIds = [],
+	hiddenProjectKeys = [],
+	filters = NO_PROJECT_FILTERS,
+	sort = "manual",
+	openProjectKey,
+}: ProjectView & { projects: readonly WorkspaceSummary[]; remoteWorkspaces?: readonly WorkspaceSummary[] }): {
+	local: ArrangedProjects;
+	remote: ArrangedProjects;
+	hidden: WorkspaceSummary[];
+} {
+	const idOf = (workspace: WorkspaceSummary) => workspace.id;
+	const local = pinnedFirst(sortProjects(applyOrder(projects, idOf, projectOrder, "start"), sort), idOf, pinnedProjectIds);
+	// Another computer's projects stay under it and are ordered among themselves.
+	const hosts = [...new Set(remoteWorkspaces.map((workspace) => workspace.hostId))];
+	const remote = hosts.flatMap((hostId) => sortProjects(remoteWorkspaces.filter((workspace) => workspace.hostId === hostId), sort));
+
+	const hiddenKeys = new Set(hiddenProjectKeys);
+	const passes = (workspace: WorkspaceSummary) => {
+		const key = projectKey(workspace);
+		if (key === openProjectKey) return true;
+		if (hiddenKeys.has(key)) return false;
+		if (filters.needsReply && projectMarker(workspace) !== "input") return false;
+		return !filters.activeOnly || workspace.sessions.some((session) => session.isTerminated !== true);
+	};
+	const arranged = (all: WorkspaceSummary[]) => ({ all, listed: all.filter(passes) });
+	return {
+		local: arranged(local),
+		remote: arranged(remote),
+		hidden: [...local, ...remote].filter((workspace) => !passes(workspace)),
+	};
+}
+
+/**
+ * The full order after a drag among the listed ids: they are written back into
+ * the slots listed ids held, so the others keep their exact place.
+ */
+export function mergeVisibleOrder(full: readonly string[], listed: readonly string[]): string[] {
+	const moved = new Set(listed);
+	let next = 0;
+	return full.map((id) => (moved.has(id) ? listed[next++] : id));
+}
+
 export type SidebarNavSession = {
 	sessionId: string;
 	projectId: string;
@@ -145,13 +263,9 @@ export type SidebarNavSession = {
 	session: WorkspaceSession;
 };
 
-export type SidebarOrderInput = {
+export type SidebarOrderInput = ProjectView & {
 	workspaces: readonly WorkspaceSummary[];
 	remoteWorkspaces?: readonly WorkspaceSummary[];
-	/** Saved drag order of the project list. */
-	projectOrder?: readonly string[];
-	/** Projects pinned to the top of the list. */
-	pinnedProjectIds?: readonly string[];
 	/** Drag order of each project's sessions, keyed by `sessionUiKey(projectId, hostId)`. */
 	sessionOrders?: Readonly<Record<string, readonly string[]>>;
 	/** Orchestrators whose workers are shown. */
@@ -194,10 +308,9 @@ function listedSessions(
 export function buildSidebarSessionOrder({
 	workspaces,
 	remoteWorkspaces = [],
-	projectOrder = [],
-	pinnedProjectIds = [],
 	sessionOrders,
 	expandedOrchestratorIds = [],
+	...view
 }: SidebarOrderInput): SidebarNavSession[] {
 	const entries: SidebarNavSession[] = [];
 	const seen = new Set<string>();
@@ -225,11 +338,8 @@ export function buildSidebarSessionOrder({
 	};
 	for (const session of listedSessions(scratchpad, sessionOrders, expandedOrchestratorIds)) add(session, scratchpadOf.get(session.id) ?? scratchpad);
 	const projects = workspaces.filter((workspace) => !scratchpads.includes(workspace));
-	const orderedProjects = pinnedFirst(applyOrder(projects, (item) => item.id, projectOrder, "start"), (item) => item.id, pinnedProjectIds);
-	for (const workspace of orderedProjects) {
-		for (const session of listedSessions(workspace, sessionOrders, expandedOrchestratorIds)) add(session, workspace);
-	}
-	for (const workspace of remoteWorkspaces) {
+	const arranged = arrangeSidebarProjects({ ...view, projects, remoteWorkspaces });
+	for (const workspace of [...arranged.local.listed, ...arranged.remote.listed]) {
 		for (const session of listedSessions(workspace, sessionOrders, expandedOrchestratorIds)) add(session, workspace);
 	}
 	return entries;

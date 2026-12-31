@@ -581,7 +581,7 @@ function fireDrag(
 beforeEach(() => {
 	window.localStorage.clear();
 	useSessionReadStore.setState({ baseline: Date.now(), readAt: {} });
-	useSidebarOrderStore.setState({ projectOrder: [], pendingCreatedProjectIds: [], pinnedProjectIds: [], sessionOrders: {} });
+	useSidebarOrderStore.setState({ projectOrder: [], pendingCreatedProjectIds: [], pinnedProjectIds: [], sessionOrders: {}, groupOrders: {} });
 	useSessionImportStore.setState({ importedCounts: {} });
 	dragEnds.clear();
 	dragOvers.clear();
@@ -5484,5 +5484,230 @@ describe("Sidebar pins in their home group", () => {
 		mount([scratchpad([worker("adhoc-1", "loose note", 9), worker("adhoc-2", "pinned note", 1, 1)])], []);
 		expect(screen.queryByTestId(`session-list-${STANDALONE_WORKSPACE_ID}`)).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Open pinned note" })).not.toBeInTheDocument();
+	});
+});
+
+describe("Sidebar project filters", () => {
+	const reset = () => useSidebarOrderStore.setState({
+		hiddenProjectKeys: [],
+		projectFilters: { needsReply: false, activeOnly: false },
+		projectSort: "manual",
+	});
+	beforeEach(reset);
+	afterEach(reset);
+
+	const named = (id: string, name: string, sessions: WorkspaceSession[] = []): WorkspaceSummary => ({ ...workspace, id, name, sessions });
+	const asking: WorkspaceSession = { ...session, id: "ask", workspaceId: "bravo", status: "needs_input" };
+	const three = () => [named("charlie", "Charlie"), named("alpha", "Alpha"), named("bravo", "Bravo", [asking])];
+	const shownProjects = () => Array.from(document.querySelectorAll("[data-project-drop-target][data-project-id]"), (row) => row.getAttribute("data-project-id"));
+	const hiddenRow = () => document.querySelector<HTMLElement>("[data-hidden-projects-row]");
+	const openFilters = async (user: ReturnType<typeof userEvent.setup>) => {
+		await user.click(screen.getByRole("button", { name: /^Filter projects/ }));
+		return screen.findByRole("menu");
+	};
+
+	it("renders a project whose id is also an inherited object property", () => {
+		renderSidebar({ workspaces: [named("constructor", "constructor")] });
+		expect(shownProjects()).toEqual(["constructor"]);
+	});
+
+	it("hides a project from the menu and gives it back its place with Show all", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const menu = await openFilters(user);
+		await user.click(within(menu).getByRole("menuitemcheckbox", { name: "Alpha" }));
+		expect(shownProjects()).toEqual(["charlie", "bravo"]);
+		expect(hiddenRow()).toHaveTextContent("1 hidden project");
+		expect(screen.getByRole("button", { name: "Filter projects, 1 filter on", hidden: true })).toBeInTheDocument();
+		await user.click(within(menu).getByRole("menuitem", { name: "Show all" }));
+		expect(shownProjects()).toEqual(["charlie", "alpha", "bravo"]);
+		expect(hiddenRow()).toBeNull();
+	});
+
+	it("shows only the chosen project, and searches the menu's list", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const menu = await openFilters(user);
+		await user.type(within(menu).getByRole("textbox", { name: "Search projects" }), "alp");
+		expect(within(menu).queryByRole("menuitemcheckbox", { name: "Bravo" })).toBeNull();
+		await user.click(within(menu).getByRole("menuitem", { name: "Show only Alpha" }));
+		expect(shownProjects()).toEqual(["alpha"]);
+	});
+
+	it("is operated with the keyboard", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		screen.getByRole("button", { name: "Filter projects" }).focus();
+		await user.keyboard("{Enter}");
+		const menu = await screen.findByRole("menu");
+		within(menu).getByRole("textbox", { name: "Search projects" }).focus();
+		await user.keyboard("{ArrowDown}");
+		expect(within(menu).getByRole("menuitemcheckbox", { name: "Charlie" })).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(shownProjects()).toEqual(["alpha", "bravo"]);
+		await user.keyboard("{ArrowUp}");
+		expect(within(menu).getByRole("textbox", { name: "Search projects" })).toHaveFocus();
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("menu")).toBeNull();
+	});
+
+	const workerTitles = (list: string) => Array.from(document.querySelectorAll(`[data-testid="${list}"] button[aria-label^="Open "]`), (node) => node.getAttribute("aria-label"));
+	const twoWorkers = (projectId: string): WorkspaceSession[] => [
+		{ ...session, id: `${projectId}-first`, workspaceId: projectId, title: "First", updatedAt: "2026-06-30T01:00:00Z" },
+		{ ...session, id: `${projectId}-second`, workspaceId: projectId, title: "Second", updatedAt: "2026-06-30T00:00:00Z" },
+	];
+
+	it.each([
+		["a quick filter", { projectFilters: { needsReply: true, activeOnly: false } }],
+		["a hand-picked hide", { hiddenProjectKeys: ["alpha"] }],
+	])("keeps the dragged worker order of a project taken out by %s", (_name, hide) => {
+		renderSidebar({ workspaces: [named("alpha", "Alpha", twoWorkers("alpha"))] });
+		act(() => dragEnds.get(workerDnd("alpha"))?.({ active: { id: "alpha-second" }, over: { id: "alpha-first" } }));
+		expect(workerTitles(workerList("alpha"))).toEqual(["Open Second", "Open First"]);
+		act(() => useSidebarOrderStore.setState(hide));
+		expect(shownProjects()).toEqual([]);
+		act(() => reset());
+		expect(workerTitles(workerList("alpha"))).toEqual(["Open Second", "Open First"]);
+	});
+
+	it("keeps the dragged session order of another computer's project while it is hidden", () => {
+		const host: RemoteHost = { hostId: "box", label: "Box", url: "https://box.test", status: "connected" };
+		const remote = { ...named("alpha", "Remote Alpha", twoWorkers("alpha").map((item) => ({ ...item, hostId: "box" }))), hostId: "box" };
+		renderSidebar({ workspaces: [], remoteHosts: [host], remoteWorkspaces: [remote] });
+		const key = sessionUiKey("alpha", "box");
+		act(() => dragEnds.get(`sidebar-sessions-${key}`)?.({ active: { id: "alpha-second" }, over: { id: "alpha-first" } }));
+		expect(workerTitles(`session-list-${key}`)).toEqual(["Open Second", "Open First"]);
+		act(() => useSidebarOrderStore.setState({ hiddenProjectKeys: [key] }));
+		act(() => reset());
+		expect(workerTitles(`session-list-${key}`)).toEqual(["Open Second", "Open First"]);
+	});
+
+	it("holds the menu's order while it is open", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const names = (menu: HTMLElement) => within(menu).getAllByRole("menuitemcheckbox").slice(0, 3).map((item) => item.textContent);
+		const menu = await openFilters(user);
+		act(() => useSidebarOrderStore.getState().setProjectOrder(["bravo", "alpha", "charlie"]));
+		expect(names(menu)).toEqual(["Charlie", "Alpha", "Bravo"]);
+		await user.keyboard("{Escape}");
+		expect(names(await openFilters(user))).toEqual(["Bravo", "Alpha", "Charlie"]);
+	});
+
+	it("shows everything with Remove filters when all are hidden by hand, and one checkbox restores only its project", async () => {
+		const user = userEvent.setup();
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["charlie", "alpha", "bravo"] });
+		renderSidebar({ workspaces: three() });
+		await user.click(within(await openFilters(user)).getByRole("menuitemcheckbox", { name: "Alpha" }));
+		expect(shownProjects()).toEqual(["alpha"]);
+		await user.click(screen.getByRole("menuitemcheckbox", { name: "Alpha" }));
+		await user.keyboard("{Escape}");
+		await user.click(screen.getByRole("button", { name: "Remove filters" }));
+		expect(useSidebarOrderStore.getState().hiddenProjectKeys).toEqual([]);
+		expect(shownProjects()).toEqual(["charlie", "alpha", "bravo"]);
+	});
+
+	it("returns to the search from Show all when nothing matches it", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const menu = await openFilters(user);
+		const search = within(menu).getByRole("textbox", { name: "Search projects" });
+		await user.type(search, "zzz");
+		await user.keyboard("{ArrowDown}");
+		expect(within(menu).getByRole("menuitem", { name: "Show all" })).toHaveFocus();
+		await user.keyboard("{ArrowUp}");
+		expect(search).toHaveFocus();
+	});
+
+	it.each([
+		["Only what awaits my reply", ["bravo"]],
+		["Hide projects with no active sessions", ["bravo"]],
+	])("applies the quick filter %s and restores the list when it is removed", async (filter, expected) => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const menu = await openFilters(user);
+		await user.click(within(menu).getByRole("menuitemcheckbox", { name: filter }));
+		expect(shownProjects()).toEqual(expected);
+		await user.click(within(menu).getByRole("menuitemcheckbox", { name: filter }));
+		expect(shownProjects()).toEqual(["charlie", "alpha", "bravo"]);
+	});
+
+	it("keeps the open project listed while it is hidden", () => {
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["alpha"] });
+		mockParams.projectId = "alpha";
+		renderSidebar({ workspaces: three() });
+		expect(shownProjects()).toContain("alpha");
+	});
+
+	it("lists a new project while others are hidden", () => {
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["charlie", "alpha", "bravo"] });
+		renderSidebar({ workspaces: [...three(), named("delta", "Delta")] });
+		expect(shownProjects()).toEqual(["delta"]);
+	});
+
+	it("restores the saved order after sorting by name, and drags only in manual", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: three() });
+		const draggable = () => document.querySelector('[data-project-drag-row]')!.getAttribute("draggable");
+		await user.click(within(await openFilters(user)).getByRole("menuitemradio", { name: "Name" }));
+		expect(shownProjects()).toEqual(["alpha", "bravo", "charlie"]);
+		expect(draggable()).toBe("false");
+		await user.click(within(await openFilters(user)).getByRole("menuitemradio", { name: "Manual" }));
+		expect(shownProjects()).toEqual(["charlie", "alpha", "bravo"]);
+		expect(draggable()).toBe("true");
+	});
+
+	it("leaves hidden projects in their place when another is dragged", () => {
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["alpha"] });
+		renderSidebar({ workspaces: three() });
+		const bravoRow = document.querySelector('[data-project-drag-row][data-project-id="bravo"]')!;
+		const charlieTarget = document.querySelector('li[data-project-drop-target][data-project-id="charlie"]')!;
+		fireDrag("dragStart", bravoRow, {});
+		fireDrag("dragOver", charlieTarget, { clientY: 0 });
+		fireDrag("drop", charlieTarget, {});
+		expect(useSidebarOrderStore.getState().projectOrder).toEqual(["bravo", "alpha", "charlie"]);
+	});
+
+	it("warns on the hidden row when a hidden project asks, and names it when pressed", async () => {
+		const user = userEvent.setup();
+		useSidebarOrderStore.setState({ hiddenProjectKeys: ["alpha", "bravo"] });
+		renderSidebar({ workspaces: three() });
+		const row = screen.getByRole("button", { name: "2 hidden projects, Needs a reply or is blocked" });
+		await user.click(row);
+		const items = within(screen.getByRole("list", { name: "2 hidden projects" })).getAllByRole("listitem");
+		expect(items.map((item) => item.textContent)).toEqual(["Alpha", "Bravo"]);
+		expect(within(items[1]).getByRole("img", { name: "Needs a reply or is blocked" })).toBeInTheDocument();
+		expect(within(items[0]).queryByRole("img")).toBeNull();
+	});
+
+	it("says nothing matches and recovers the list with Remove filters", async () => {
+		const user = userEvent.setup();
+		useSidebarOrderStore.setState({ projectFilters: { needsReply: true, activeOnly: false }, hiddenProjectKeys: ["alpha"] });
+		renderSidebar({ workspaces: [named("charlie", "Charlie"), named("alpha", "Alpha")] });
+		expect(screen.getByText("No project matches the filters.")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Remove filters" }));
+		expect(shownProjects()).toEqual(["charlie"]);
+	});
+
+	it("hides another computer's project without hiding the local one with the same id, offline or not", async () => {
+		const user = userEvent.setup();
+		const remote = { ...named("alpha", "Remote Alpha"), hostId: "box", sessions: [] };
+		const host: RemoteHost = { hostId: "box", label: "Box", url: "https://box.test", status: "connected" };
+		renderSidebar({ workspaces: [named("alpha", "Alpha")], remoteHosts: [host], remoteWorkspaces: [remote] });
+		const menu = await openFilters(user);
+		expect(within(menu).getByRole("group", { name: "This computer" })).toBeInTheDocument();
+		await user.click(within(within(menu).getByRole("group", { name: "Box" })).getByRole("menuitemcheckbox", { name: "Remote Alpha" }));
+		expect(shownProjects()).toEqual(["alpha"]);
+		expect(document.querySelector("[data-remote-project-row]")).toBeNull();
+		expect(useSidebarOrderStore.getState().hiddenProjectKeys).toEqual([sessionUiKey("alpha", "box")]);
+
+		cleanup();
+		renderSidebar({ workspaces: [named("alpha", "Alpha")], remoteHosts: [{ ...host, status: "offline" }], remoteWorkspaces: [remote] });
+		expect(screen.getByRole("button", { name: "Retry Box" })).toBeInTheDocument();
+		expect(document.querySelector("[data-remote-project-row]")).toBeNull();
+		expect(hiddenRow()).toHaveTextContent("1 hidden project");
+
+		cleanup();
+		renderSidebar({ workspaces: [named("alpha", "Alpha")], remoteHosts: [host], remoteWorkspaces: [remote] });
+		expect(document.querySelector("[data-remote-project-row]")).toBeNull();
 	});
 });

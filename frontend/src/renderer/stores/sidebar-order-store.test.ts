@@ -85,3 +85,24 @@ it("pins projects to the top and restores the pins after a renderer restart", as
 	const restarted = await import("./sidebar-order-store");
 	expect(restarted.useSidebarOrderStore.getState().pinnedProjectIds).toEqual(["delta"]);
 });
+
+it("restores hidden projects, quick filters and the order choice after a restart", async () => {
+	const { useSidebarOrderStore } = await import("./sidebar-order-store");
+	const store = useSidebarOrderStore.getState();
+	store.setHiddenProjectKeys(["alpha", "remote:box:alpha"]);
+	store.setProjectFilters({ needsReply: true, activeOnly: false });
+	store.setProjectSort("activity");
+
+	vi.resetModules();
+	const restarted = (await import("./sidebar-order-store")).useSidebarOrderStore.getState();
+	expect(restarted.hiddenProjectKeys).toEqual(["alpha", "remote:box:alpha"]);
+	expect(restarted.projectFilters).toEqual({ needsReply: true, activeOnly: false });
+	expect(restarted.projectSort).toBe("activity");
+});
+
+it("shows a project created again under an id that was hidden", async () => {
+	const { useSidebarOrderStore } = await import("./sidebar-order-store");
+	useSidebarOrderStore.getState().setHiddenProjectKeys(["alpha", "beta"]);
+	useSidebarOrderStore.getState().moveProjectToTop("alpha");
+	expect(useSidebarOrderStore.getState().hiddenProjectKeys).toEqual(["beta"]);
+});
