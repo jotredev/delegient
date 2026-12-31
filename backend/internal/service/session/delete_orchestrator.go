@@ -292,6 +292,15 @@ func uncovered(check DeletionCheck, acknowledged []string) bool {
 var errOrchestratorWorkChanged = apierr.Conflict("ORCHESTRATOR_WORK_CHANGED",
 	"There is pending work you have not confirmed, so it was not deleted.", nil)
 
+// launchKeeper records what an orchestrator's launched ideas produced while its
+// records still exist.
+type launchKeeper interface {
+	KeepLaunchWork(ctx context.Context, orchestrator domain.SessionID) error
+}
+
+// SetLaunchKeeper supplies Planning's keeper. Call it before serving.
+func (s *Service) SetLaunchKeeper(k launchKeeper) { s.launchKeeper = k }
+
 // DeleteOrchestrator is the single place that deletes an orchestrator and all
 // it owns: itself, its chat, the orchestrators it replaced in that chat, its
 // workers and reviewers, everything they take up on this computer, and the
@@ -326,6 +335,10 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 		return nil
 	}
 	if err := confirm(ctx); err != nil {
+		return err
+	}
+	// Read before stopping, while it can still be told who was working.
+	if err := s.keepLaunchWork(ctx, id); err != nil {
 		return err
 	}
 	// It is not a replaced one, or it was refused above. One that was brought
@@ -363,6 +376,10 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
+	// Purging deletes the pull request records.
+	if err := s.keepLaunchWork(ctx, id); err != nil {
+		return err
+	}
 	others := append(slices.Clone(predecessors), workers...)
 	if err := s.discardBranches(ctx, orchestrator, others, branches, opts); err != nil {
 		return err
@@ -385,6 +402,16 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	s.reclaimBuildCache(ctx, id)
 	if err := s.purgeSession(ctx, id, opts); err != nil {
 		return incompleteDeletion(orchestrator, err)
+	}
+	return nil
+}
+
+func (s *Service) keepLaunchWork(ctx context.Context, orchestrator domain.SessionID) error {
+	if s.launchKeeper == nil {
+		return nil
+	}
+	if err := s.launchKeeper.KeepLaunchWork(ctx, orchestrator); err != nil {
+		return fmt.Errorf("keep the launched ideas' pull requests: %w", err)
 	}
 	return nil
 }

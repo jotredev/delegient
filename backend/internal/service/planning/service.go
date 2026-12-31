@@ -617,18 +617,32 @@ func (s *Service) DeleteIdea(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	questions, err := s.store.ListPlanningQuestions(ctx, id)
+	if err != nil {
+		return err
+	}
 	if err := s.store.DeletePlanningIdea(ctx, id); err != nil {
 		return apiError(err)
 	}
+	s.releaseQuestions(ctx, []domain.PlanningIdea{idea}, questions)
 	s.removeFile(idea)
 	return nil
 }
 
 // DeleteProject removes everything planned for a project being removed.
 func (s *Service) DeleteProject(ctx context.Context, projectID domain.ProjectID) error {
+	ideas, err := s.store.ListPlanningIdeas(ctx, projectID)
+	if err != nil {
+		return fmt.Errorf("planning: list ideas of %s: %w", projectID, err)
+	}
+	questions, err := s.store.ListPlanningProjectQuestions(ctx, projectID)
+	if err != nil {
+		return fmt.Errorf("planning: list questions of %s: %w", projectID, err)
+	}
 	if err := s.store.DeletePlanningProjectIdeas(ctx, projectID); err != nil {
 		return fmt.Errorf("planning: delete ideas of %s: %w", projectID, err)
 	}
+	s.releaseQuestions(ctx, ideas, questions)
 	s.removeProjectFiles(projectID)
 	return nil
 }

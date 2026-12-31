@@ -311,6 +311,7 @@ type Service struct {
 	// artifactDeleter deletes a session's artifact files and version rows. Nil
 	// makes DeleteArtifacts fail rather than delete outside the capture lock.
 	artifactDeleter artifactDeleter
+	launchKeeper    launchKeeper
 	// artifactTracker lists artifact files with their identity. Nil lists them
 	// by path alone.
 	artifactTracker artifactTracker

@@ -181,3 +181,28 @@ func TestStoppingTheTurnEndsTheWait(t *testing.T) {
 		t.Fatal("the card stayed open")
 	}
 }
+
+func TestDeletingAnIdeaReleasesTheAgentWaitingOnIt(t *testing.T) {
+	for name, remove := range map[string]func(*fixture, string) error{
+		"the idea":    func(f *fixture, id string) error { return f.svc.DeleteIdea(context.Background(), id) },
+		"its project": func(f *fixture, _ string) error { return f.svc.DeleteProject(context.Background(), "p") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			idea := f.idea()
+			cards, requestID, out := f.ask(context.Background(), idea.ID)
+
+			if err := remove(f, idea.ID); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-out:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the agent is still waiting")
+			}
+			if answer, closed := cards.closedWith(requestID); !closed || answer != "" {
+				t.Fatalf("card closed = %v with %q, want closed with no answer", closed, answer)
+			}
+		})
+	}
+}
