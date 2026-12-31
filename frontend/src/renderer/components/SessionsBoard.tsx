@@ -318,7 +318,8 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 			if (focused.closest(BOARD_FIND_YIELDS_TO)) return false;
 			if (boardRef.current?.contains(focused)) return true;
 		}
-		return !Array.from(document.querySelectorAll("[data-chat-find-surface]")).some((surface) => surface.getClientRects().length > 0);
+		// A chat behind a tab stays laid out but inert, and takes no shortcut.
+		return !Array.from(document.querySelectorAll("[data-chat-find-surface]")).some((surface) => !surface.closest("[inert]") && surface.getClientRects().length > 0);
 	}, []);
 	useAppShortcut("find-in-chat", () => {
 		searchInputRef.current?.focus();

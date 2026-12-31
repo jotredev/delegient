@@ -2465,6 +2465,27 @@ describe("SessionsBoard search", () => {
 		other.remove();
 	});
 
+	it("takes Cmd/Ctrl+F from a chat behind an inert tab, and leaves it to one on screen", async () => {
+		searchableBoard();
+		renderBoard("p1");
+		const mac = isMacPlatform();
+		const laidOut = () => [{ top: 0, bottom: 30 }];
+		Object.defineProperty(searchField(), "getClientRects", { configurable: true, value: laidOut });
+		const chat = document.createElement("div");
+		chat.dataset.chatFindSurface = "";
+		chat.getClientRects = laidOut as unknown as typeof chat.getClientRects;
+		document.body.append(chat);
+		const press = () => fireEvent.keyDown(window, { key: "f", code: "KeyF", metaKey: mac, ctrlKey: !mac });
+
+		press();
+		expect(searchField()).not.toHaveFocus();
+
+		chat.setAttribute("inert", "");
+		press();
+		await waitFor(() => expect(searchField()).toHaveFocus());
+		chat.remove();
+	});
+
 	it("clears on Escape", async () => {
 		searchableBoard();
 		renderBoard("p1");
