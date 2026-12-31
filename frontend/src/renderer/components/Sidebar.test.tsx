@@ -5506,6 +5506,11 @@ describe("Sidebar project filters", () => {
 		return screen.findByRole("menu");
 	};
 
+	it("renders a project whose id is also an inherited object property", () => {
+		renderSidebar({ workspaces: [named("constructor", "constructor")] });
+		expect(shownProjects()).toEqual(["constructor"]);
+	});
+
 	it("hides a project from the menu and gives it back its place with Show all", async () => {
 		const user = userEvent.setup();
 		renderSidebar({ workspaces: three() });

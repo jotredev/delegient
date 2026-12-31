@@ -454,7 +454,8 @@ function leadingPinnedCount(sessions: readonly WorkspaceSession[]): number {
 /** A group's saved drag order. When a listed session gains or loses its pin,
  *  it leaves the saved part it was in, so a repin sorts by pin time again. */
 function useGroupOrder(groupKey: string, visibleSessions: readonly WorkspaceSession[]) {
-	const order = useSidebarOrderStore((state) => state.groupOrders[groupKey] ?? EMPTY_GROUP_ORDER);
+	// A project id like "constructor" names a property every object inherits.
+	const order = useSidebarOrderStore((state) => (Object.hasOwn(state.groupOrders, groupKey) ? state.groupOrders[groupKey] : EMPTY_GROUP_ORDER));
 	const setOrder = useCallback((next: GroupOrder) => useSidebarOrderStore.getState().setGroupOrder(groupKey, next), [groupKey]);
 	useEffect(() => {
 		const pruned = pruneGroupOrder(order, visibleSessions);
