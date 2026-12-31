@@ -3691,6 +3691,7 @@
 	"deleteOrchestrator.checking": "Bekleyen iş kontrol ediliyor…",
 	"deleteOrchestrator.checkFailed": "Bekleyen iş kontrol edilemediği için henüz hiçbir şey silinemiyor. ({{reason}})",
 	"deleteOrchestrator.changed": "Yeni iş ortaya çıktığı için hiçbir şey silinmedi. Listeyi kontrol edip yeniden onaylayın.",
+	"deleteOrchestrator.replaced": "Bu konuşmayı başka bir orkestratör, “{{name}}”, sürdürüyor; bu yüzden hiçbir şey silinmedi. “{{name}}” silinirse ikisi de silinir.",
 	"deleteOrchestrator.simple_one": "Orkestratör ve {{count}} worker, sohbetleri, çalışma kopyaları ve dallarıyla birlikte kalıcı olarak silinir.",
 	"deleteOrchestrator.simple_other": "Orkestratör ve {{count}} worker, sohbetleri, çalışma kopyaları ve dallarıyla birlikte kalıcı olarak silinir.",
 	"deleteOrchestrator.lossBody_one": "“{{name}}” ve {{count}} worker silinirse şu iş kaybolur ve geri getirilemez:",

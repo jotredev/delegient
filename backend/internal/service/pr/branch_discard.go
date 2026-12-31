@@ -28,6 +28,7 @@ type BranchDiscardStore interface {
 	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
 	ListReportedPRURLs(ctx context.Context, id domain.SessionID) ([]string, error)
 	GetSessionCreatedBranch(ctx context.Context, id domain.SessionID) (string, error)
+	GetSessionRenamedBranch(ctx context.Context, id domain.SessionID) (string, error)
 }
 
 // BranchDiscard deletes, when an orchestrator is deleted, the branches that it
@@ -69,6 +70,9 @@ type discardTarget struct {
 	localOnly bool // a local copy under another name; the provider is left alone
 	blocked   string
 	blockedBy string
+	// keptRemote is a copy at the provider that nothing shows the session
+	// pushed: it stays and is named.
+	keptRemote bool
 }
 
 // PlanDiscard settles which branches go, and which unmerged commits go with
@@ -105,11 +109,15 @@ func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.Ses
 	}
 	family := append([]domain.SessionRecord{orchestrator}, workers...)
 	reported, created := map[domain.SessionID][]string{}, map[domain.SessionID]string{}
+	renamed := map[domain.SessionID]string{}
 	for _, rec := range family {
 		if reported[rec.ID], err = d.Store.ListReportedPRURLs(ctx, rec.ID); err != nil {
 			return none, err
 		}
 		if created[rec.ID], err = d.Store.GetSessionCreatedBranch(ctx, rec.ID); err != nil {
+			return none, err
+		}
+		if renamed[rec.ID], err = d.Store.GetSessionRenamedBranch(ctx, rec.ID); err != nil {
 			return none, err
 		}
 	}
@@ -121,7 +129,7 @@ func (d *BranchDiscard) PlanDiscard(ctx context.Context, orchestrator domain.Ses
 	var targets []discardTarget
 	var unread []domain.KeptBranch
 	for _, repo := range repos {
-		found, err := d.planRepo(ctx, state, repo, family, reported, created, merged)
+		found, err := d.planRepo(ctx, state, repo, family, reported, created, renamed, merged)
 		if err != nil {
 			d.Logger.Warn("branch discard: repository not read", "path", repo.path, "err", err)
 			unread = append(unread, domain.KeptBranch{Repo: repo.name, Reason: domain.KeptFailed, Detail: err.Error()})
@@ -165,12 +173,16 @@ func (d *BranchDiscard) repos(ctx context.Context, project domain.ProjectRecord)
 	return repos, nil
 }
 
-func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo discardRepo, family []domain.SessionRecord, reported map[domain.SessionID][]string, created map[domain.SessionID]string, merged []string) ([]discardTarget, error) {
+func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo discardRepo, family []domain.SessionRecord, reported map[domain.SessionID][]string, created, renamed map[domain.SessionID]string, merged []string) ([]discardTarget, error) {
 	upstreams, err := d.Git.LocalBranches(ctx, repo.path)
 	if err != nil {
 		return nil, err
 	}
 	local, origin, err := d.Git.BranchTips(ctx, repo.path)
+	if err != nil {
+		return nil, err
+	}
+	origins, err := d.Git.BranchOrigins(ctx, repo.path)
 	if err != nil {
 		return nil, err
 	}
@@ -196,6 +208,8 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 	orchestrator := family[0].ID
 	owned, others, issue := map[string]bool{}, map[string]domain.SessionID{}, map[string]bool{}
 	owners, bases := map[string]domain.SessionID{}, map[domain.SessionID]string{}
+	// taskNamed are the branches Delegient renamed from a session's temporary one.
+	taskNamed := map[string]bool{}
 	for _, rec := range family {
 		bases[rec.ID] = rec.Metadata.DiffBaseSHA
 		for _, generated := range d.SessionBranches(state.project, rec) {
@@ -210,6 +224,16 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 			}
 			for _, branch := range rest {
 				others[branch] = rec.ID
+			}
+			for branch := range local {
+				fromOwn := slices.ContainsFunc(origins.RenamedFrom[branch], func(from string) bool { return namedAfter(from, generated) })
+				// Once the log of the rename expired, only the record tells. A
+				// branch made again under that name has a log of its own.
+				recorded := branch == created[rec.ID] && namedAfter(renamed[rec.ID], generated) &&
+					!origins.Created[branch] && len(origins.RenamedFrom[branch]) == 0
+				if fromOwn || recorded {
+					owned[branch], taskNamed[branch], owners[branch] = true, true, rec.ID
+				}
 			}
 		}
 	}
@@ -233,6 +257,13 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 			others[branch] = rec.ID
 		}
 	}
+	// A session's own branch that nothing shows it created is named, never left
+	// in silence.
+	for _, rec := range family {
+		if branch := rec.Metadata.Branch; branch != "" && !owned[branch] && !copies[branch] {
+			others[branch] = rec.ID
+		}
+	}
 
 	blocked := state.discardBlocked(repo, family)
 	headsOf := map[string][]string{}
@@ -249,6 +280,12 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 		t := discardTarget{repo: repo, scm: scm, hasSCM: hasSCM, branch: branch, localTip: local[branch], localOnly: localOnly,
 			owner: owners[branch], merged: merged, base: bases[owners[branch]]}
 		t.onRemote = !localOnly && (origin[branch] != "" || len(headsOf[branch]) > 0)
+		// A renamed branch's copy at the provider goes only with proof that it
+		// was pushed from here.
+		if taskNamed[branch] && t.onRemote && len(headsOf[branch]) == 0 && !origins.Pushed[branch] {
+			targets = append(targets, discardTarget{repo: repo, branch: branch, keptRemote: true})
+			t.onRemote, t.localOnly = false, true
+		}
 		if t.localTip == "" && !t.onRemote {
 			return
 		}
@@ -280,6 +317,18 @@ func (d *BranchDiscard) planRepo(ctx context.Context, state cleanupState, repo d
 	}
 	for _, branch := range slices.Sorted(maps.Keys(issue)) {
 		add(branch, false)
+	}
+	// A renamed branch pushed under another name leaves that copy behind.
+	for _, name := range slices.Sorted(maps.Keys(origin)) {
+		if _, used := blocked[name]; used || owned[name] || others[name] != "" || !origins.Pushed[name] {
+			continue
+		}
+		for branch := range taskNamed {
+			if upstreams[branch] == name || origin[name] == local[branch] {
+				targets = append(targets, discardTarget{repo: repo, branch: name, keptRemote: true})
+				break
+			}
+		}
 	}
 	for _, branch := range slices.Sorted(maps.Keys(others)) {
 		if _, used := blocked[branch]; owned[branch] || used {
@@ -396,6 +445,10 @@ func (d *BranchDiscard) run(ctx context.Context, targets []discardTarget) []doma
 		local, _, err := d.Git.BranchTips(ctx, t.repo.path)
 		if err != nil {
 			keep(false, domain.KeptFailed, err.Error())
+			continue
+		}
+		if t.keptRemote {
+			keep(true, domain.KeptNotCreated, "")
 			continue
 		}
 		tip := local[t.branch]

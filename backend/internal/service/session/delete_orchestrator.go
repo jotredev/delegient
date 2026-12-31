@@ -84,6 +84,16 @@ type sessionWorkInspector interface {
 	InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (sessionmanager.SessionWork, error)
 }
 
+// orchestratorHistory reads and deletes the chat an orchestrator shares with
+// those it replaced. Optional, like the interfaces above.
+type orchestratorHistory interface {
+	OrchestratorPredecessors(ctx context.Context, id domain.SessionID) ([]domain.SessionID, error)
+	OrchestratorSuccessor(ctx context.Context, id domain.SessionID) (domain.SessionID, bool, error)
+	SharedSessionHistory(ctx context.Context, ids []domain.SessionID) (domain.SessionID, bool, error)
+	DeleteOrchestratorConversation(ctx context.Context, id domain.SessionID, predecessors []domain.SessionID) error
+	DetachRestoredOrchestrator(ctx context.Context, id domain.SessionID) error
+}
+
 // buildCacheReclaimer frees an orchestrator's build cache.
 type buildCacheReclaimer interface {
 	ReclaimBuildCache(ctx context.Context, orchestrator domain.SessionID)
@@ -126,7 +136,7 @@ func (s *Service) checkDeletion(ctx context.Context, id domain.SessionID, queued
 	if err != nil {
 		return DeletionCheck{}, plan, err
 	}
-	workers, err := s.orchestratorWorkers(ctx, orchestrator)
+	predecessors, workers, err := s.orchestratorFamily(ctx, orchestrator)
 	if err != nil {
 		return DeletionCheck{}, plan, err
 	}
@@ -137,7 +147,9 @@ func (s *Service) checkDeletion(ctx context.Context, id domain.SessionID, queued
 	defaultBranch := strings.TrimPrefix(project.Config.WorktreeBaseBranch(), "origin/")
 
 	check := DeletionCheck{Workers: len(workers), Pending: []DeletionItem{}}
-	family := append([]domain.SessionRecord{orchestrator}, workers...)
+	// The orchestrator, then everything that goes with it.
+	others := append(slices.Clone(predecessors), workers...)
+	family := append([]domain.SessionRecord{orchestrator}, others...)
 	// A worker's commits can reach the default branch inside another's pull
 	// request, so every one's merged pull requests count for all of them.
 	prs := make([][]domain.PullRequest, len(family))
@@ -161,7 +173,7 @@ func (s *Service) checkDeletion(ctx context.Context, id domain.SessionID, queued
 		check.Pending = append(check.Pending, s.pendingWork(ctx, rec, prs[i], unread[i], merged)...)
 	}
 	if s.branches != nil {
-		if plan, err = s.branches.PlanDiscard(ctx, orchestrator, workers, merged); err != nil {
+		if plan, err = s.branches.PlanDiscard(ctx, orchestrator, others, merged); err != nil {
 			return DeletionCheck{}, plan, toAPIError(err)
 		}
 		check.Pending = addUnmergedBranches(check.Pending, family, plan.Unmerged)
@@ -281,12 +293,14 @@ var errOrchestratorWorkChanged = apierr.Conflict("ORCHESTRATOR_WORK_CHANGED",
 	"There is pending work you have not confirmed, so it was not deleted.", nil)
 
 // DeleteOrchestrator is the single place that deletes an orchestrator and all
-// it owns: itself, its workers and reviewers, everything they take up on this
-// computer, and the branches they created, here and at the provider. It stops the orchestrator, cancels its queue, stops and
-// deletes its workers, and deletes it last, so that after a failure it remains,
-// archived at worst, and the call can be repeated. A branch that cannot be
-// deleted does not stop it. Pending work the person did
-// not acknowledge stops it before anything is lost.
+// it owns: itself, its chat, the orchestrators it replaced in that chat, its
+// workers and reviewers, everything they take up on this computer, and the
+// branches they created, here and at the provider. It stops the orchestrator,
+// cancels its queue, stops and deletes its workers, then the chat and the
+// replaced orchestrators, and deletes it last, so that after a failure it
+// remains, archived at worst, and the call can be repeated. A branch that cannot
+// be deleted does not stop it. Pending work the person did not acknowledge, and
+// history it may not delete, stop it before anything is lost.
 func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, opts DeleteOrchestratorOptions) error {
 	orchestrator, err := s.orchestratorRecord(ctx, id)
 	if err != nil {
@@ -314,6 +328,13 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
+	// It is not a replaced one, or it was refused above. One that was brought
+	// back would look replaced again once stopped.
+	if history, ok := s.store.(orchestratorHistory); ok {
+		if err := history.DetachRestoredOrchestrator(ctx, id); err != nil {
+			return toAPIError(err)
+		}
+	}
 	if !orchestrator.IsTerminated {
 		if _, err := s.kill(ctx, id); err != nil {
 			return err
@@ -326,7 +347,7 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 			return err
 		}
 	}
-	workers, err := s.orchestratorWorkers(ctx, orchestrator)
+	predecessors, workers, err := s.orchestratorFamily(ctx, orchestrator)
 	if err != nil {
 		return err
 	}
@@ -342,7 +363,8 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 	if err := confirm(ctx); err != nil {
 		return err
 	}
-	if err := s.discardBranches(ctx, orchestrator, workers, branches, opts); err != nil {
+	others := append(slices.Clone(predecessors), workers...)
+	if err := s.discardBranches(ctx, orchestrator, others, branches, opts); err != nil {
 		return err
 	}
 	for _, worker := range workers {
@@ -351,10 +373,13 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 		}
 	}
 	// A spawn that was in flight when it was stopped.
-	if left, err := s.orchestratorWorkers(ctx, orchestrator); err != nil {
+	if _, left, err := s.orchestratorFamily(ctx, orchestrator); err != nil {
 		return err
 	} else if len(left) > 0 {
 		return errOrchestratorWorkChanged
+	}
+	if err := s.deleteOrchestratorChat(ctx, orchestrator, predecessors, opts); err != nil {
+		return err
 	}
 	// Nothing of it runs now, and its record still names its cache.
 	s.reclaimBuildCache(ctx, id)
@@ -367,11 +392,11 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 // discardBranches deletes their branches while the records that prove they are
 // theirs still exist, so that a repeated call finds them again. Their folders
 // go first: git keeps a branch a folder has checked out.
-func (s *Service) discardBranches(ctx context.Context, orchestrator domain.SessionRecord, workers []domain.SessionRecord, plan domain.BranchDiscardPlan, opts DeleteOrchestratorOptions) error {
+func (s *Service) discardBranches(ctx context.Context, orchestrator domain.SessionRecord, others []domain.SessionRecord, plan domain.BranchDiscardPlan, opts DeleteOrchestratorOptions) error {
 	if plan.Run == nil {
 		return nil
 	}
-	for _, rec := range append(slices.Clone(workers), orchestrator) {
+	for _, rec := range append(slices.Clone(others), orchestrator) {
 		if err := s.releaseSession(ctx, rec.ID, opts); err != nil {
 			return incompleteDeletion(rec, err)
 		}
@@ -384,6 +409,34 @@ func (s *Service) discardBranches(ctx context.Context, orchestrator domain.Sessi
 	}
 	if kept := plan.Run(ctx); opts.BranchesKept != nil {
 		opts.BranchesKept(kept)
+	}
+	return nil
+}
+
+// deleteOrchestratorChat releases what the orchestrator and those it replaced
+// keep, deletes the chat they share and then the replaced ones. The order leaves
+// a repeated call able to find whatever is left.
+func (s *Service) deleteOrchestratorChat(ctx context.Context, orchestrator domain.SessionRecord, predecessors []domain.SessionRecord, opts DeleteOrchestratorOptions) error {
+	history, ok := s.store.(orchestratorHistory)
+	if !ok {
+		return nil
+	}
+	ids := make([]domain.SessionID, 0, len(predecessors))
+	for _, rec := range append(slices.Clone(predecessors), orchestrator) {
+		if err := s.releaseSession(ctx, rec.ID, opts); err != nil {
+			return incompleteDeletion(rec, err)
+		}
+		if rec.ID != orchestrator.ID {
+			ids = append(ids, rec.ID)
+		}
+	}
+	if err := history.DeleteOrchestratorConversation(ctx, orchestrator.ID, ids); err != nil {
+		return incompleteDeletion(orchestrator, err)
+	}
+	for _, rec := range predecessors {
+		if err := s.purgeSession(ctx, rec.ID, opts); err != nil {
+			return incompleteDeletion(rec, err)
+		}
 	}
 	return nil
 }
@@ -448,14 +501,65 @@ func (s *Service) orchestratorRecord(ctx context.Context, id domain.SessionID) (
 	return rec, nil
 }
 
-// orchestratorWorkers are the sessions it opened: never another
-// orchestrator's, nor a task opened by hand.
-func (s *Service) orchestratorWorkers(ctx context.Context, orchestrator domain.SessionRecord) ([]domain.SessionRecord, error) {
+// orchestratorFamily is what goes with an orchestrator: those it replaced in its
+// chat, and the workers it or they opened, never another orchestrator's nor a
+// task opened by hand. It refuses one whose chat another orchestrator now holds,
+// and history that would outlive the deletion, so that nothing is stopped or
+// deleted unless all of it can be.
+func (s *Service) orchestratorFamily(ctx context.Context, orchestrator domain.SessionRecord) (predecessors, workers []domain.SessionRecord, err error) {
 	recs, err := s.store.ListSessions(ctx, orchestrator.ProjectID)
 	if err != nil {
-		return nil, toAPIError(err)
+		return nil, nil, toAPIError(err)
 	}
-	return slices.DeleteFunc(recs, func(rec domain.SessionRecord) bool {
-		return rec.Kind != domain.KindWorker || rec.OrchestratorSessionID != orchestrator.ID
-	}), nil
+	history, ok := s.store.(orchestratorHistory)
+	var replaced []domain.SessionID
+	if ok {
+		successor, found, err := history.OrchestratorSuccessor(ctx, orchestrator.ID)
+		if err != nil {
+			return nil, nil, toAPIError(err)
+		}
+		if found {
+			return nil, nil, errOrchestratorReplaced(recs, successor)
+		}
+		if replaced, err = history.OrchestratorPredecessors(ctx, orchestrator.ID); err != nil {
+			return nil, nil, toAPIError(err)
+		}
+	}
+	ids := []domain.SessionID{orchestrator.ID}
+	for _, rec := range recs {
+		switch {
+		case slices.Contains(replaced, rec.ID):
+			predecessors = append(predecessors, rec)
+		case rec.Kind == domain.KindWorker && (rec.OrchestratorSessionID == orchestrator.ID || slices.Contains(replaced, rec.OrchestratorSessionID)):
+			workers = append(workers, rec)
+		default:
+			continue
+		}
+		ids = append(ids, rec.ID)
+	}
+	if ok {
+		shared, found, err := history.SharedSessionHistory(ctx, ids)
+		if err != nil {
+			return nil, nil, toAPIError(err)
+		}
+		if found {
+			return nil, nil, apierr.Conflict("SESSION_HISTORY_SHARED", fmt.Sprintf(
+				"%s has turns in a conversation that outlives it, so nothing was deleted.", sessionName(recs, shared)), nil)
+		}
+	}
+	return predecessors, workers, nil
+}
+
+func errOrchestratorReplaced(recs []domain.SessionRecord, successor domain.SessionID) error {
+	name := sessionName(recs, successor)
+	return apierr.Conflict("ORCHESTRATOR_REPLACED", fmt.Sprintf(
+		"This orchestrator was replaced and %s continues its conversation, so nothing was deleted. Delete %s to delete both.", name, name),
+		map[string]any{"successorId": string(successor), "successorName": name})
+}
+
+func sessionName(recs []domain.SessionRecord, id domain.SessionID) string {
+	if i := slices.IndexFunc(recs, func(rec domain.SessionRecord) bool { return rec.ID == id }); i >= 0 && recs[i].DisplayName != "" {
+		return recs[i].DisplayName
+	}
+	return string(id)
 }

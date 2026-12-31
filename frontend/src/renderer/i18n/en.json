@@ -3691,6 +3691,7 @@
 	"deleteOrchestrator.checking": "Checking for pending work…",
 	"deleteOrchestrator.checkFailed": "Couldn't check for pending work, so nothing can be deleted yet. ({{reason}})",
 	"deleteOrchestrator.changed": "New work appeared, so nothing was deleted. Check the list and confirm again.",
+	"deleteOrchestrator.replaced": "Another orchestrator, “{{name}}”, continues this conversation, so nothing was deleted. Deleting “{{name}}” deletes both.",
 	"deleteOrchestrator.simple_one": "The orchestrator and {{count}} worker are deleted for good, with their conversations, copies of the code and branches.",
 	"deleteOrchestrator.simple_other": "The orchestrator and {{count}} workers are deleted for good, with their conversations, copies of the code and branches.",
 	"deleteOrchestrator.lossBody_one": "Deleting “{{name}}” and its {{count}} worker loses this work, and it can't be recovered:",

@@ -3244,6 +3244,7 @@
 	"deleteOrchestrator.checking": "Recherche du travail en attente…",
 	"deleteOrchestrator.checkFailed": "Impossible de vérifier le travail en attente : rien ne peut encore être supprimé. ({{reason}})",
 	"deleteOrchestrator.changed": "Du nouveau travail est apparu : rien n’a été supprimé. Vérifiez la liste et confirmez à nouveau.",
+	"deleteOrchestrator.replaced": "Un autre orchestrateur, « {{name}} », poursuit cette conversation : rien n’a été supprimé. Supprimer « {{name}} » supprime les deux.",
 	"deleteOrchestrator.simple_one": "L’orchestrateur et {{count}} worker sont supprimés définitivement, avec leurs conversations, copies de travail et branches.",
 	"deleteOrchestrator.simple_many": "L’orchestrateur et {{count}} workers sont supprimés définitivement, avec leurs conversations, copies de travail et branches.",
 	"deleteOrchestrator.simple_other": "L’orchestrateur et {{count}} workers sont supprimés définitivement, avec leurs conversations, copies de travail et branches.",

@@ -531,6 +531,27 @@ type WorkspaceBranchInspector interface {
 	BranchWork(ctx context.Context, info WorkspaceInfo, defaultBranch string, merged []string) (BranchWork, error)
 }
 
+// WorkspacePreservedWork reads and drops the uncommitted work AO set aside for a
+// session whose worktree it removed, as replacing an orchestrator does. It works
+// from the repository. PreservedWork returns "" when there is none.
+// DropSessionRefs deletes it and the session's Chat file snapshots, the refs AO
+// keeps of its work.
+type WorkspacePreservedWork interface {
+	PreservedWork(ctx context.Context, info WorkspaceInfo) (sha string, err error)
+	DropSessionRefs(ctx context.Context, info WorkspaceInfo) error
+}
+
+// BranchOrigins is what Git's own logs say about where the branches of a
+// repository come from. Logs expire, so an absent entry proves nothing.
+type BranchOrigins struct {
+	// RenamedFrom lists, per local branch, the names it was renamed from.
+	RenamedFrom map[string][]string
+	// Created marks the local branches whose log starts under their own name.
+	Created map[string]bool
+	// Pushed marks the origin branches this clone pushed.
+	Pushed map[string]bool
+}
+
 // WorkspaceObservation is a bounded, provider-neutral snapshot of one
 // materialized workspace. Git-backed adapters populate repository facts;
 // scratch adapters return the path with Git fields empty.

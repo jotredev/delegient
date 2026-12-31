@@ -3244,6 +3244,7 @@
 	"deleteOrchestrator.checking": "Comprobando si hay trabajo pendiente…",
 	"deleteOrchestrator.checkFailed": "No se pudo comprobar si hay trabajo pendiente, así que todavía no se puede eliminar nada. ({{reason}})",
 	"deleteOrchestrator.changed": "Apareció trabajo nuevo, así que no se eliminó nada. Revisa la lista y vuelve a confirmar.",
+	"deleteOrchestrator.replaced": "Otro orquestador, «{{name}}», continúa esta conversación, así que no se eliminó nada. Al eliminar «{{name}}» se eliminan los dos.",
 	"deleteOrchestrator.simple_one": "Se eliminan para siempre el orquestador y {{count}} worker, con sus conversaciones, copias de trabajo y ramas.",
 	"deleteOrchestrator.simple_many": "Se eliminan para siempre el orquestador y {{count}} workers, con sus conversaciones, copias de trabajo y ramas.",
 	"deleteOrchestrator.simple_other": "Se eliminan para siempre el orquestador y {{count}} workers, con sus conversaciones, copias de trabajo y ramas.",

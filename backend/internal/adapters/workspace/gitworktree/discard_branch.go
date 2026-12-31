@@ -90,3 +90,45 @@ func (w *Workspace) ForgetOriginBranch(ctx context.Context, repo, branch string)
 	}
 	return nil
 }
+
+// BranchOrigins implements ports.DiscardBranchWorkspace.
+func (w *Workspace) BranchOrigins(ctx context.Context, repo string) (ports.BranchOrigins, error) {
+	origins := ports.BranchOrigins{RenamedFrom: map[string][]string{}, Created: map[string]bool{}, Pushed: map[string]bool{}}
+	out, err := w.run(ctx, w.binary, "-C", repo, "log", "-g", "--branches", "--remotes=origin", "--format=%gD%x09%gs")
+	if err != nil {
+		return origins, fmt.Errorf("gitworktree: read branch logs: %w", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		ref, subject, ok := strings.Cut(strings.TrimRight(line, "\r"), "\t")
+		if !ok {
+			continue
+		}
+		// refs/heads/x@{3}, which Git may shorten.
+		ref, _, _ = strings.Cut(ref, "@{")
+		ref = strings.TrimPrefix(ref, "refs/")
+		name, remote := strings.CutPrefix(ref, "remotes/origin/")
+		if !remote {
+			name, remote = strings.CutPrefix(ref, "origin/")
+		}
+		if remote {
+			if subject == "update by push" {
+				origins.Pushed[name] = true
+			}
+			continue
+		}
+		name = strings.TrimPrefix(ref, "heads/")
+		if strings.HasPrefix(subject, "branch: Created from ") {
+			origins.Created[name] = true
+			continue
+		}
+		rest, ok := strings.CutPrefix(subject, "Branch: renamed refs/heads/")
+		if !ok {
+			continue
+		}
+		// Only the rename that gave it this name counts.
+		if from, to, ok := strings.Cut(rest, " to refs/heads/"); ok && to == name {
+			origins.RenamedFrom[name] = append(origins.RenamedFrom[name], from)
+		}
+	}
+	return origins, nil
+}

@@ -220,6 +220,33 @@ func (w *Workspace) BranchWork(ctx context.Context, info ports.WorkspaceInfo, de
 	return inspector.BranchWork(ctx, info, defaultBranch, merged)
 }
 
+// PreservedWork delegates reading the work set aside for a session. Only git
+// projects set any aside.
+func (w *Workspace) PreservedWork(ctx context.Context, info ports.WorkspaceInfo) (string, error) {
+	adapter, err := w.adapterForProject(ctx, info.ProjectID)
+	if err != nil {
+		return "", err
+	}
+	preserved, ok := adapter.(ports.WorkspacePreservedWork)
+	if !ok {
+		return "", nil
+	}
+	return preserved.PreservedWork(ctx, info)
+}
+
+// DropSessionRefs delegates dropping it.
+func (w *Workspace) DropSessionRefs(ctx context.Context, info ports.WorkspaceInfo) error {
+	adapter, err := w.adapterForProject(ctx, info.ProjectID)
+	if err != nil {
+		return err
+	}
+	preserved, ok := adapter.(ports.WorkspacePreservedWork)
+	if !ok {
+		return nil
+	}
+	return preserved.DropSessionRefs(ctx, info)
+}
+
 // CreateWorkspaceProject delegates root-as-repo workspace project creation to
 // the git adapter.
 func (w *Workspace) CreateWorkspaceProject(ctx context.Context, cfg ports.WorkspaceProjectConfig) (ports.WorkspaceProjectInfo, error) {
