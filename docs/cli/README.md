@@ -308,10 +308,12 @@ head must be reviewed again before retrying with a new SHA.
 
 ### Orchestrator issue flow
 
-An orchestrator opens the parent issue, its sub-issues, the issue branch and the
-draft final PR with `gh`; there is no separate command to create them. Two
-commands are guarded by the daemon and only an orchestrator session may run them
-(the CLI sends `DELEGIENT_SESSION_ID` as the caller):
+An issue normally takes one worker and one PR to the default branch, which
+closes it. Only when it splits into at most 3 independent parts does the
+orchestrator open sub-issues, an issue branch and a draft final PR with `gh`;
+there is no separate command to create them. Two commands, used in that case,
+are guarded by the daemon and only an orchestrator session may run them (the CLI
+sends `DELEGIENT_SESSION_ID` as the caller):
 
 ```bash
 # Merge a worker's sub-PR into its issue branch with a merge commit.
@@ -324,7 +326,7 @@ delegient pr sync 50 --url https://github.com/acme/widgets/pull/50 --expected-he
 `merge-sub` merges only when CI ran and passed at that exact head, the PR has no
 conflicts, and no AO review of it is running or asked for changes on that head.
 A part of a workflow plan needs no review (any other sub-PR also needs an
-approval): the issue is reviewed once, on its final PR, which the
+approval): a split issue is reviewed once, on its final PR, which the
 orchestrator requests with `delegient review trigger`. It never merges into the
 default branch (an orchestrator calling `delegient pr merge` on a PR that
 targets it gets `ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN` too). Error codes:

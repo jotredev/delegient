@@ -744,10 +744,13 @@ flowchart TD
 
 ### Orchestrator issue flow and merge guard
 
-The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment: when to
-open a parent issue, one sub-issue per worker, the issue branch, the draft final
-PR, dependencies, the single review of the final PR, and closing with a `Closes`
-line for every sub-issue. The
+The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment. The
+normal case is one issue, one worker and one PR to the default branch, with a
+one-node workflow plan (the issue itself), no issue branch and a single review
+that does not wait for CI. An issue is split only into at most 3 independent
+parts, each with a sub-issue; only then are there an issue branch, a draft final
+PR, a single review of that PR and a `Closes` line for every sub-issue. Workers
+run only the tests of what they touched; the PR's CI runs the full suites. The
 daemon holds the safety, so it holds even if the prompt is ignored:
 
 - `service/pr.ActionService` resolves the calling session (`X-AO-Caller-Session`)
