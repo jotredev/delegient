@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useConnectedHosts } from "../hooks/useHostConnection";
 import { useRemoteHostWorkspacesQuery, useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
+import { boardScopeSessions } from "../lib/board-scope";
 import { LOCAL_HOST, refKey } from "../lib/hosts";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { recordManualWorkerOpen } from "../lib/session-management-telemetry";
@@ -49,7 +50,7 @@ export function ArchiveModalHost() {
 
 function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalRequest }) {
 	const navigate = useNavigate();
-	const { hostId, projectId } = request;
+	const { board, hostId, projectId } = request;
 	const connectedHosts = useConnectedHosts();
 	const connected = !hostId || connectedHosts.includes(hostId);
 	// Enabled and subscribed only while open. This stays mounted after the first
@@ -64,10 +65,10 @@ function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalR
 	const liveSessions = useMemo(() => {
 		const scoped = projectId ? (workspaces ?? []).filter((workspace) => workspace.id === projectId) : workspaces ?? [];
 		// An unnamed orchestrator reads as it did in the sidebar, not as its id.
-		return archivedNewestFirst(scoped).map((session) =>
+		return archivedNewestFirst(scoped, board).map((session) =>
 			isOrchestratorSession(session) && !orchestratorName(session) ? { ...session, title: fallbackName } : session,
 		);
-	}, [fallbackName, projectId, workspaces]);
+	}, [board, fallbackName, projectId, workspaces]);
 	// Closing keeps the last list on screen: disabled, the cloud part of the
 	// workspace list can drop out, and the exit animation would show it empty.
 	const shownSessionsRef = useRef(liveSessions);
@@ -120,14 +121,14 @@ function ArchiveModal({ open, request }: { open: boolean; request: ArchiveModalR
 			onOpenSession={openSession}
 			open={open}
 			requestId={request.nonce}
-			resetKey={refKey({ host: hostId ?? LOCAL_HOST, id: projectId ?? "all" })}
+			resetKey={`${refKey({ host: hostId ?? LOCAL_HOST, id: projectId ?? "all" })}${board ? `:board:${board.orchestratorId ?? ""}` : ""}`}
 			sessions={sessions}
 		/>
 	);
 }
 
-function archivedNewestFirst(workspaces: WorkspaceSummary[]): WorkspaceSession[] {
+function archivedNewestFirst(workspaces: WorkspaceSummary[], board: ArchiveModalRequest["board"]): WorkspaceSession[] {
 	return workspaces
-		.flatMap((workspace) => archivedProjectSessions(workspace.sessions))
+		.flatMap((workspace) => archivedProjectSessions(board ? boardScopeSessions(workspace.sessions, board.orchestratorId) : workspace.sessions))
 		.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }

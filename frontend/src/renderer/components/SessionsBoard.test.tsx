@@ -2736,3 +2736,89 @@ function terminatedSession(overrides: Partial<WorkspaceSession> = {}): Workspace
 		...overrides,
 	};
 }
+
+describe("one board per orchestrator", () => {
+	const orchestrator = (id: string, overrides: Partial<WorkspaceSession> = {}) =>
+		boardSession({ id, title: id, kind: "orchestrator", status: "working", ...overrides });
+	const worker = (id: string, orchestratorSessionId?: string, overrides: Partial<WorkspaceSession> = {}) =>
+		boardSession({ id, title: `task ${id}`, status: "working", orchestratorSessionId, ...overrides });
+	const waiting = (id: number, displayName: string, requestedBy?: string) =>
+		({ id, projectId: "p1", displayName, requestedBy, reason: "capacity", waitingOn: [], position: id, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5 });
+
+	beforeEach(() => {
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([
+				orchestrator("orch-a"),
+				orchestrator("orch-b"),
+				orchestrator("orch-ended", { status: "terminated", isTerminated: true, kanbanColumn: "archive" }),
+				worker("a1", "orch-a"),
+				worker("b1", "orch-b"),
+				worker("manual"),
+				worker("orphan", "orch-ended"),
+				worker("lost", "orch-gone"),
+				worker("a-old", "orch-a", { status: "terminated", isTerminated: true, kanbanColumn: "archive" }),
+				worker("manual-old", undefined, { status: "terminated", isTerminated: true, kanbanColumn: "archive" }),
+			])],
+			isSuccess: true,
+			isError: false,
+		});
+		getMock.mockReset().mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { data: { active: 5, limit: 5, entries: [waiting(1, "Queued by A", "orch-a"), waiting(2, "Queued by B's worker", "b1"), waiting(3, "Queued by hand"), waiting(4, "Queued by the ended one", "orch-ended")] } }
+			: { data: { status: "ok" } });
+	});
+
+	function renderScoped(orchestratorId?: string) {
+		return render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider>
+					<SessionsBoard projectId="p1" orchestratorId={orchestratorId} />
+					<ArchiveModalHost />
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+	}
+
+	const titles = () => screen.getAllByTestId("board-session-card").map((card) => card.textContent?.match(/task ([a-z0-9-]+?)(?=ao\/|feat\/|task|$)/)?.[1]);
+	const hasCard = (id: string) => screen.queryAllByTestId("board-session-card").some((card) => within(card).queryByText(`task ${id}`) !== null);
+
+	it.each([
+		["orch-a", ["a1"], ["Queued by A"]],
+		["orch-b", ["b1"], ["Queued by B's worker"]],
+		[undefined, ["manual", "orphan", "lost"], ["Queued by hand", "Queued by the ended one"]],
+	])("shows only the workers and waiting tasks of %s", async (orchestratorId, workers, queued) => {
+		renderScoped(orchestratorId);
+		const list = await screen.findByRole("region", { name: "Waiting" });
+		expect(within(list).getAllByRole("listitem")).toHaveLength(queued.length);
+		for (const name of queued) expect(list).toHaveTextContent(name);
+		expect(titles()).toHaveLength(workers.length);
+		for (const id of ["a1", "b1", "manual", "orphan", "lost"]) expect(hasCard(id)).toBe(workers.includes(id));
+		expect(screen.getByText(`${workers.length} active workers`)).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: `All ${workers.length}` })).toBeInTheDocument();
+	});
+
+	it("searches and lists as archived only what its board counts", async () => {
+		renderScoped("orch-a");
+		await userEvent.type(screen.getByRole("searchbox", { name: "Search through board" }), "task b1");
+		expect(await screen.findByTestId("board-search-empty")).toBeInTheDocument();
+		const dialog = await expandArchive();
+		expect(within(dialog).getAllByTestId("session-archive-card")).toHaveLength(1);
+		expect(dialog).toHaveTextContent("task a-old");
+	});
+
+	it("leaves another orchestrator's archived work off the project's count and list", async () => {
+		renderScoped();
+		// The ended orchestrator and the worker nobody owns.
+		expect(screen.getByRole("button", { name: "Archived sessions, 2" })).toBeInTheDocument();
+		const dialog = await expandArchive();
+		expect(within(dialog).getAllByTestId("session-archive-card")).toHaveLength(2);
+		expect(dialog).not.toHaveTextContent("task a-old");
+	});
+
+	it("keeps an orchestrator's empty board as empty lanes", () => {
+		workspaceQueryMock.mockReturnValue({ data: [workspaceWithSessions([orchestrator("orch-a")])], isSuccess: true, isError: false });
+		getMock.mockReset().mockResolvedValue({ data: { active: 0, limit: null, entries: [] } });
+		renderScoped("orch-a");
+		expect(screen.getAllByTestId("board-column").length).toBeGreaterThan(0);
+		expect(screen.getByRole("searchbox", { name: "Search through board" })).toBeInTheDocument();
+	});
+});
