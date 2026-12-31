@@ -29,7 +29,7 @@ test("renderer: new session card appears in the spawning/working state @T0 @SES"
 	await expect(page.locator(card("fake-spawn"))).toHaveCount(0);
 
 	await page.evaluate(() =>
-		window.__aoFakeAgent!.createWorker({ id: "fake-spawn", title: "Spawning worker", activity: "exited" }),
+		window.__aoFakeAgent!.createWorker({ id: "fake-spawn", unowned: true, title: "Spawning worker", activity: "exited" }),
 	);
 
 	await expect(page.locator(columnCard("building", "fake-spawn"))).toBeVisible();

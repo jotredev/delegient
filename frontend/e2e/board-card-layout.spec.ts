@@ -16,7 +16,7 @@ const reviewers = (comments: number) =>
 
 async function openCard(page: Page, status: string, { comments = 42, displayStatus = "" } = {}) {
 	await installFakeAgent(page, {
-		workers: [{ id: "card", title: "Review worker title", status, activity: "idle", issueId: "github:acme/web#98", displayStatus: displayStatus || undefined }],
+		workers: [{ id: "card", unowned: true, title: "Review worker title", status, activity: "idle", issueId: "github:acme/web#98", displayStatus: displayStatus || undefined }],
 	});
 	const url = "https://github.com/acme/web/pull/12345";
 	await page.route("**/api/v1/sessions/card/pr", (route) =>

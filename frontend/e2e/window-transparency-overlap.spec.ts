@@ -111,7 +111,7 @@ for (const theme of ["dark", "light"]) {
 				expandProject: true,
 				workers: [
 					...Array.from({ length: 12 }, (_, i) => ({ id: `active-${i}`, title: `Active session ${i}`, status: "working" })),
-					...Array.from({ length: 8 }, (_, i) => ({ id: `archived-${i}`, title: `Archived session ${i}`, status: "terminated" })),
+					...Array.from({ length: 8 }, (_, i) => ({ id: `archived-${i}`, unowned: true, title: `Archived session ${i}`, status: "terminated" })),
 				],
 			});
 			await page.addInitScript(({ theme, transparency }) => {

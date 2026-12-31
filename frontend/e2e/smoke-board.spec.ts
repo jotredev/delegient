@@ -14,7 +14,7 @@ const columnCard = (column: string, id: string) =>
 
 // #2483 BRD-002.
 test("renderer: card moves columns when its status changes @T0 @BRD", async ({ page }) => {
-	await installFakeAgent(page, { workers: [{ id: "mover", title: "Wandering worker", status: "working" }] });
+	await installFakeAgent(page, { workers: [{ id: "mover", unowned: true, title: "Wandering worker", status: "working" }] });
 	await page.goto("/#/projects/fake-proj");
 	await expect(page.getByTestId("board")).toBeVisible();
 	// Starts in Building.
@@ -31,7 +31,7 @@ test("renderer: card moves columns when its status changes @T0 @BRD", async ({ p
 
 // #2483 BRD-006.
 test("renderer: SSE pushes card updates without a manual refresh @T0 @BRD", async ({ page }) => {
-	await installFakeAgent(page, { workers: [{ id: "live", title: "Live worker", status: "working" }] });
+	await installFakeAgent(page, { workers: [{ id: "live", unowned: true, title: "Live worker", status: "working" }] });
 	await page.goto("/#/projects/fake-proj");
 	await expect(page.locator(columnCard("building", "live"))).toContainText("Working");
 
