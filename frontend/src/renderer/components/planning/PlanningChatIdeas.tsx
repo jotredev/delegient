@@ -28,7 +28,7 @@ export function PlanningChatIdeas({ projectId, sessionId }: { projectId: string;
 	};
 	const title = t("planning.chat.ideas");
 	return (
-		<aside aria-label={title} className="flex w-68 shrink-0 flex-col rounded-2xl bg-raised">
+		<aside aria-label={title} className="flex w-52 shrink-0 flex-col @4xl:w-68 rounded-2xl bg-raised">
 			<h2 className="px-4 pb-2 pt-4 text-sm font-semibold text-foreground">
 				{title} {read.data ? <span className="font-normal text-muted-foreground">{ideas.length}</span> : null}
 			</h2>

@@ -560,10 +560,10 @@ export function TurnSettingsBar({
 				</div>
 
 				{permissionNote || showRightDropdown || children || (unified && planOn) ? (
-					<div className="chat-turn-policy-controls flex min-h-7 shrink-0 items-center gap-1">
+					<div className={cn("chat-turn-policy-controls flex min-h-7 items-center gap-1", permissionNote ? "min-w-0" : "shrink-0")}>
 						{children}
 						{permissionNote ? (
-							<span className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-sm text-muted-foreground">
+							<span className="flex min-h-7 min-w-0 items-center gap-1.5 px-2 text-sm text-muted-foreground">
 								<Lock aria-hidden="true" className="size-3.5 shrink-0" />
 								{permissionNote}
 							</span>

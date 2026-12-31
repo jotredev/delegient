@@ -1951,7 +1951,7 @@ describe("SessionChatSurface in Planning", () => {
 				<SessionChatSurface session={{ ...session, kind: undefined }} planning />
 			</Wrapper>,
 		);
-		expect(sideMocks.planning).toEqual({ hideHeader: true, permissionNote: "Read only", onPreviewRollback: undefined });
+		expect(sideMocks.planning).toEqual({ hideHeader: true, permissionNote: "Doesn't change your code", onPreviewRollback: undefined });
 		expect(sideMocks.attach).toBeUndefined();
 		expect(sideMocks.agentSwitch?.only).toEqual(["claude-code", "codex"]);
 		expect(screen.getByTestId("remember-available").textContent).toBe("false");
