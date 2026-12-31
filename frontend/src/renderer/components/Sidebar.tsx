@@ -170,7 +170,8 @@ import { useSessionImportStore } from "../stores/session-import-store";
 import { isSessionUnread, sessionReadKey, useSessionReadStore, useSessionUnread } from "../stores/session-read-store";
 import { useOrchestratorReplyState } from "../stores/orchestrator-reply-store";
 import { usePlanningChats } from "./planning/usePlanning";
-import { applyOrder, EMPTY_GROUP_ORDER, type GroupOrder, isPinnedWorker, listsOrchestratorRows, type OrchestratorGroup, orchestratorGroups, orchestratorOrderKey, orderGroupSessions, pinnedFirst, pruneGroupOrder, splitGroupOrder } from "../lib/sidebar-order";
+import { EMPTY_GROUP_ORDER, type GroupOrder, isPinnedWorker, listsOrchestratorRows, type OrchestratorGroup, orchestratorGroups, orchestratorOrderKey, orderGroupSessions, pruneGroupOrder, splitGroupOrder, arrangeSidebarProjects, mergeVisibleOrder, NO_PROJECT_FILTERS, projectKey, projectMarker } from "../lib/sidebar-order";
+import { ProjectFilterMenu, type ProjectFilterGroup } from "./ProjectFilterMenu";
 import { useSessionWorkflowPlanQuery } from "../hooks/useWorkflowPlanQuery";
 import { useKeybindingsStore } from "../stores/keybindings-store";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1132,19 +1133,53 @@ export const Sidebar = memo(function Sidebar({
 		// briefly show older, newly discovered projects above that creation.
 		useSidebarOrderStore.getState().reconcileProjectOrder(workspaces.map((workspace) => workspace.id));
 	}, [workspaces, pendingCreatedProjectIds]);
-	const orderedWorkspaces = useMemo(
-		() => pinnedFirst(applyOrder(workspaces, (workspace) => workspace.id, projectOrder, "start"), (workspace) => workspace.id, pinnedProjectIds),
-		[pinnedProjectIds, projectOrder, workspaces],
-	);
+	const hiddenProjectKeys = useSidebarOrderStore((state) => state.hiddenProjectKeys);
+	const projectFilters = useSidebarOrderStore((state) => state.projectFilters);
+	const setProjectFilters = useSidebarOrderStore((state) => state.setProjectFilters);
+	const setHiddenProjectKeys = useSidebarOrderStore((state) => state.setHiddenProjectKeys);
+	const projectSort = useSidebarOrderStore((state) => state.projectSort);
+	const openProjectKey = selection.activeRemoteProjectId
+		? sessionUiKey(selection.activeRemoteProjectId, selection.activeRemoteHostId)
+		: selection.activeProjectId;
 
 	// The ad hoc group is a bucket for projectless sessions, not a project: it
 	// gets its own Sessions section above the project list rather than a
 	// project row appended to the end of it. The person's own Cloud standalone
 	// agents join it there; each keeps its project, which routes it.
-	const projectWorkspaces = useMemo(() => {
-		const scratchpads = new Set(ownScratchpadWorkspaces(orderedWorkspaces));
-		return orderedWorkspaces.filter((workspace) => !scratchpads.has(workspace));
-	}, [orderedWorkspaces]);
+	const arrangedProjects = useMemo(() => {
+		const scratchpads = new Set(ownScratchpadWorkspaces(workspaces));
+		// A computer that refused this device's password shows no projects.
+		const shownHosts = new Set(remoteHosts.filter((host) => host.failureReason !== "unauthorized").map((host) => host.hostId));
+		return arrangeSidebarProjects({
+			projects: workspaces.filter((workspace) => !scratchpads.has(workspace)),
+			remoteWorkspaces: remoteWorkspaces.filter((workspace) => shownHosts.has(workspace.hostId ?? "")),
+			projectOrder,
+			pinnedProjectIds,
+			hiddenProjectKeys,
+			filters: projectFilters,
+			sort: projectSort,
+			openProjectKey,
+		});
+	}, [hiddenProjectKeys, openProjectKey, pinnedProjectIds, projectFilters, projectOrder, projectSort, remoteHosts, remoteWorkspaces, workspaces]);
+	// The same rows keep the same list, so a project switch does not redraw them all.
+	const projectWorkspaces = useStableArray(arrangedProjects.local.listed);
+	const allProjects = useStableArray(arrangedProjects.local.all);
+	const hiddenProjects = arrangedProjects.hidden;
+	const noProjectPasses = hiddenProjects.length > 0 && projectWorkspaces.length === 0 && arrangedProjects.remote.listed.length === 0;
+	// Clears the quick filters, and the hand-picked list too if that alone would leave nothing.
+	const clearProjectFilters = () => {
+		const hidden = new Set(hiddenProjectKeys);
+		setProjectFilters(NO_PROJECT_FILTERS);
+		if ([...allProjects, ...arrangedProjects.remote.all].every((workspace) => hidden.has(projectKey(workspace)))) setHiddenProjectKeys([]);
+	};
+	const filterGroups: ProjectFilterGroup[] = [
+		{ key: "local", label: remoteHosts.length > 0 ? t("remote.thisComputer") : undefined, projects: allProjects },
+		...remoteHosts.map((host) => ({
+			key: host.url,
+			label: host.label,
+			projects: arrangedProjects.remote.all.filter((workspace) => workspace.hostId === host.hostId),
+		})),
+	];
 	const standaloneWorkspace = useMemo((): WorkspaceSummary => {
 		const scratchpads = ownScratchpadWorkspaces(workspaces);
 		const local = scratchpads.find((workspace) => workspace.kind === STANDALONE_PROJECT_KIND);
@@ -1156,7 +1191,7 @@ export const Sidebar = memo(function Sidebar({
 			sessions: scratchpads.flatMap((workspace) => workspace.sessions),
 		};
 	}, [t, workspaces]);
-	const projectAvatars = useProjectAvatars(projectWorkspaces);
+	const projectAvatars = useProjectAvatars(allProjects);
 	// A pinned session lives under its project, so a project that holds one
 	// stays listed rather than hiding behind Show more.
 	const projectLimit = useMemo(() => Math.max(SIDEBAR_INITIAL_SECTION_LIMIT, projectWorkspaces.reduce(
@@ -1169,7 +1204,7 @@ export const Sidebar = memo(function Sidebar({
 		showAll: showAllProjects,
 		toggleShowAll: toggleShowAllProjects,
 	} = useShowMoreCap(projectWorkspaces, projectLimit, selection.activeProjectId, isIconRail);
-	const projectContentOpen = (projectWorkspaces.length > 0 || remoteHosts.length > 0) && (projectsOpen || isIconRail);
+	const projectContentOpen = (allProjects.length > 0 || remoteHosts.length > 0) && (projectsOpen || isIconRail);
 	const projectIds = useMemo(
 		() => projectWorkspaces.map((workspace) => workspace.id),
 		[projectWorkspaces],
@@ -1253,9 +1288,9 @@ export const Sidebar = memo(function Sidebar({
 		if (!activeId || !target) return;
 		event.preventDefault();
 		const next = reorderAtProjectBoundary(projectIds, activeId, target.overId, target.placement);
-		if (next) setProjectOrder(next);
+		if (next) setProjectOrder(mergeVisibleOrder(allProjects.map((workspace) => workspace.id), next));
 		handleProjectDragEnd();
-	}, [handleProjectDragEnd, projectIds, setProjectOrder]);
+	}, [allProjects, handleProjectDragEnd, projectIds, setProjectOrder]);
 
 	const { mutate: pinSessionMutate } = usePinSession();
 	const { mutate: unpinSessionMutate } = useUnpinSession();
@@ -1431,14 +1466,17 @@ export const Sidebar = memo(function Sidebar({
 						) : null}
 						{/* Projects — collapsible; the "+" stays mounted through the empty
 						    state so it keeps owning the ⌘N create flow. */}
-						<div className="sidebar-expanded-chrome flex shrink-0 pb-0.5 group-data-[collapsible=icon]:hidden">
+						<div className="sidebar-expanded-chrome @container flex min-w-0 shrink-0 pb-0.5 group-data-[collapsible=icon]:hidden">
 							<SectionDisclosure
+								// Three buttons trail this header: at the narrowest width they close up so its name stays whole.
+								className="w-full @max-[190px]:gap-0 @max-[190px]:[&>button]:gap-0.5"
 								label={t("shell.projects")}
 								open={projectsOpen}
 								onToggle={() => toggleSection("projects", projectsOpen, setProjectsOpen)}
 								trailing={
-									<div className="relative z-[1] flex shrink-0 items-center">
+									<div className="relative z-[1] flex shrink-0 items-center @max-[190px]:-space-x-1">
 										<SessionIndicatorGuide />
+										<ProjectFilterMenu groups={filterGroups} />
 										<CreateProjectButton
 											existingProjectPaths={existingProjectPaths}
 											remoteHosts={remoteHosts}
@@ -1459,7 +1497,7 @@ export const Sidebar = memo(function Sidebar({
 								<p className="mt-1 text-caption text-passive">{workspaceError}</p>
 							</div>
 						) : null}
-						{projectWorkspaces.length > 0 || remoteHosts.length > 0 ? (
+						{allProjects.length > 0 || remoteHosts.length > 0 ? (
 							<SectionBody open={projectContentOpen} className="min-h-0 flex-initial group-data-[collapsible=icon]:flex-none">
 								<SidebarSectionScroller
 									className={`${SECTION_SCROLLER_CLASS} min-h-0 flex-1`}
@@ -1488,7 +1526,7 @@ export const Sidebar = memo(function Sidebar({
 										))}
 										<RemoteHostsSection
 											hosts={remoteHosts}
-											workspaces={remoteWorkspaces}
+											workspaces={arrangedProjects.remote.listed}
 											failedHostIds={remoteFailedHostIds}
 											renderProject={renderRemoteProject}
 											onRetry={onRetryRemoteHosts}
@@ -1512,6 +1550,17 @@ export const Sidebar = memo(function Sidebar({
 										}
 											onClick={toggleShowAllProjects}
 									/>
+								) : null}
+								{!isIconRail && noProjectPasses ? (
+									<div className="flex shrink-0 flex-col items-start gap-1 px-2.5 py-2">
+										<p className="text-xs text-muted-foreground">{t("sidebar.filter.noMatch")}</p>
+										<Button onClick={clearProjectFilters} size="sm" type="button" variant="quiet">
+											{t("sidebar.filter.clear")}
+										</Button>
+									</div>
+								) : null}
+								{!isIconRail && hiddenProjects.length > 0 ? (
+									<HiddenProjectsRow projects={hiddenProjects} hosts={remoteHosts} />
 								) : null}
 							</SectionBody>
 						) : null}
@@ -2103,6 +2152,8 @@ const ProjectItem = memo(function ProjectItem({
 	const canPin = !isStandalone && !workspace.hostId;
 	const isPinned = useSidebarOrderStore((state) => canPin && state.pinnedProjectIds.includes(workspace.id));
 	const setProjectPinned = useSidebarOrderStore((state) => state.setProjectPinned);
+	// Dragging writes the saved order, so it works only while that order shows.
+	const manualOrder = useSidebarOrderStore((state) => state.projectSort === "manual");
 	const openPullRequestCount = new Set(
 		workspace.sessions.flatMap((session) => openPRs(session).map((pr) => pr.url)),
 	).size;
@@ -2307,7 +2358,7 @@ const ProjectItem = memo(function ProjectItem({
 						)}
 						data-project-drag-row=""
 						data-project-id={workspace.id}
-						draggable={!workspace.hostId}
+						draggable={!workspace.hostId && manualOrder}
 						onDragStart={(event) => onProjectDragStart(event, workspace.id)}
 						onDragEnd={onProjectDragEnd}
 					>
@@ -4265,6 +4316,61 @@ function ShowMoreRow({
 			<NavRowHighlight />
 			<span className="relative z-[1] truncate">{t(expanded ? "shell.showLess" : "shell.showMore")}</span>
 		</button>
+	);
+}
+
+/**
+ * The end of the list: how many projects are not shown, by hand or by a quick
+ * filter, with the question or red alert one of them has. Pressing it names them.
+ */
+function HiddenProjectsRow({ projects, hosts }: { projects: readonly WorkspaceSummary[]; hosts: readonly RemoteHost[] }) {
+	const { t } = useTranslation();
+	const [open, setOpen] = useState(false);
+	const markers = projects.map(projectMarker);
+	const marker = markers.includes("input") ? "input" : markers.includes("attention") ? "attention" : null;
+	const markerLabel = (value: "input" | "attention") => t(value === "input" ? "sidebar.indicators.input" : "sidebar.indicators.fix");
+	const label = t("sidebar.filter.hidden", { count: projects.length });
+	return (
+		// w-0 with min-w-full: a long name truncates here instead of widening the whole column.
+		<div className="flex min-h-0 w-0 min-w-full shrink-0 flex-col">
+			<button
+				aria-expanded={open}
+				aria-label={marker ? `${label}, ${markerLabel(marker)}` : label}
+				className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 text-left text-muted-foreground")}
+				data-hidden-projects-row=""
+				onClick={() => setOpen(!open)}
+				type="button"
+			>
+				<NavRowHighlight />
+				<span className="relative z-[1] min-w-0 flex-1 truncate">{label}</span>
+				{marker ? (
+					<span className="relative z-[1] inline-flex shrink-0">
+						<SessionMarkerIcon marker={marker} />
+					</span>
+				) : null}
+			</button>
+			{open ? (
+				<ul aria-label={label} className="mb-1 flex max-h-40 flex-col overflow-y-auto">
+					{projects.map((project, index) => {
+						const own = markers[index];
+						const hostLabel = project.hostId ? hosts.find((host) => host.hostId === project.hostId)?.label : undefined;
+						return (
+							<li className="flex min-h-7 shrink-0 items-center gap-2 px-3.5 text-xs text-muted-foreground" key={projectKey(project)}>
+								<span className="min-w-0 flex-1 truncate">
+									{project.name}
+									{hostLabel ? <span className="text-passive"> · {hostLabel}</span> : null}
+								</span>
+								{own ? (
+									<span aria-label={markerLabel(own)} className="inline-flex shrink-0" role="img">
+										<SessionMarkerIcon marker={own} />
+									</span>
+								) : null}
+							</li>
+						);
+					})}
+				</ul>
+			) : null}
+		</div>
 	);
 }
 

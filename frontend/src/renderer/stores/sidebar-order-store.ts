@@ -1,10 +1,37 @@
 import { create } from "zustand";
+import { NO_PROJECT_FILTERS, type ProjectFilters, type ProjectSort } from "../lib/sidebar-order";
 
 export const PROJECT_ORDER_STORAGE_KEY = "ao.sidebar.project-order";
 const PENDING_CREATED_PROJECTS_STORAGE_KEY = "ao.sidebar.pending-created-projects";
 export const PINNED_PROJECTS_STORAGE_KEY = "ao.sidebar.pinned-projects";
 export const EXPANDED_ORCHESTRATORS_STORAGE_KEY = "ao.sidebar.expanded-orchestrators";
 export const ORCHESTRATORS_WITH_WORKERS_STORAGE_KEY = "ao.sidebar.orchestrators-with-workers";
+
+export const HIDDEN_PROJECTS_STORAGE_KEY = "ao.sidebar.hidden-projects";
+export const PROJECT_FILTERS_STORAGE_KEY = "ao.sidebar.project-filters";
+export const PROJECT_SORT_STORAGE_KEY = "ao.sidebar.project-sort";
+
+function readStoredFilters(): ProjectFilters {
+	try {
+		const saved = JSON.parse(window.localStorage.getItem(PROJECT_FILTERS_STORAGE_KEY) ?? "null") as Partial<ProjectFilters> | null;
+		return { needsReply: saved?.needsReply === true, activeOnly: saved?.activeOnly === true };
+	} catch {}
+	return NO_PROJECT_FILTERS;
+}
+
+function readStoredSort(): ProjectSort {
+	try {
+		const saved = window.localStorage.getItem(PROJECT_SORT_STORAGE_KEY);
+		if (saved === "activity" || saved === "name") return saved;
+	} catch {}
+	return "manual";
+}
+
+function store(storageKey: string, value: unknown) {
+	try {
+		window.localStorage.setItem(storageKey, typeof value === "string" ? value : JSON.stringify(value));
+	} catch {}
+}
 
 function readStoredOrder(storageKey: string): string[] {
 	try {
@@ -32,6 +59,13 @@ type SidebarOrderState = {
 	setProjectOrder: (order: readonly string[], pendingCreatedProjectIds?: readonly string[]) => void;
 	moveProjectToTop: (projectId: string) => void;
 	setProjectPinned: (projectId: string, pinned: boolean) => void;
+	/** Projects hidden by hand, keyed by `sessionUiKey(projectId, hostId)`. A new project is in no list, so it shows. */
+	hiddenProjectKeys: string[];
+	setHiddenProjectKeys: (keys: readonly string[]) => void;
+	projectFilters: ProjectFilters;
+	setProjectFilters: (filters: ProjectFilters) => void;
+	projectSort: ProjectSort;
+	setProjectSort: (sort: ProjectSort) => void;
 	reconcileProjectOrder: (projectIds: readonly string[]) => void;
 	setSessionOrder: (projectKey: string, order: readonly string[]) => void;
 	clearSessionOrder: (projectKey: string) => void;
@@ -86,8 +120,25 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 			pendingCreatedProjectIds: pendingChanged ? [...pendingCreatedProjectIds] : current.pendingCreatedProjectIds,
 		});
 	},
+	hiddenProjectKeys: readStoredOrder(HIDDEN_PROJECTS_STORAGE_KEY),
+	setHiddenProjectKeys: (keys) => {
+		store(HIDDEN_PROJECTS_STORAGE_KEY, keys);
+		set({ hiddenProjectKeys: [...keys] });
+	},
+	projectFilters: readStoredFilters(),
+	setProjectFilters: (filters) => {
+		store(PROJECT_FILTERS_STORAGE_KEY, filters);
+		set({ projectFilters: filters });
+	},
+	projectSort: readStoredSort(),
+	setProjectSort: (sort) => {
+		store(PROJECT_SORT_STORAGE_KEY, sort);
+		set({ projectSort: sort });
+	},
 	moveProjectToTop: (projectId) => {
-		const { projectOrder, pendingCreatedProjectIds, setProjectOrder } = get();
+		const { projectOrder, pendingCreatedProjectIds, setProjectOrder, hiddenProjectKeys, setHiddenProjectKeys } = get();
+		// A project created again under an id that was hidden shows like any new one.
+		if (hiddenProjectKeys.includes(projectId)) setHiddenProjectKeys(hiddenProjectKeys.filter((key) => key !== projectId));
 		setProjectOrder(
 			[projectId, ...projectOrder.filter((id) => id !== projectId)],
 			[projectId, ...pendingCreatedProjectIds.filter((id) => id !== projectId)],
