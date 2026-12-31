@@ -366,7 +366,6 @@ func (s *Service) prWorkspaceRoot(ctx context.Context, rec domain.SessionRecord,
 	if len(rows) == 0 {
 		rows = []domain.SessionWorktreeRecord{{WorktreePath: rec.Metadata.WorkspacePath}}
 	}
-	want := strings.Trim(strings.ToLower(pr.Repo), "/")
 	for _, row := range rows {
 		if strings.TrimSpace(row.WorktreePath) == "" {
 			continue
@@ -384,8 +383,7 @@ func (s *Service) prWorkspaceRoot(ctx context.Context, rec domain.SessionRecord,
 			if parseErr != nil {
 				continue
 			}
-			got := strings.ToLower(identity.Namespace + "/" + identity.Name)
-			if strings.EqualFold(identity.Provider, pr.Provider) && strings.EqualFold(identity.Host, pr.Host) && got == want {
+			if identity.Is(pr.Provider, pr.Host, pr.Repo) {
 				return row.WorktreePath, remote, nil
 			}
 		}

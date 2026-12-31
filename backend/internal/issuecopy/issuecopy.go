@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -29,7 +30,7 @@ import (
 const (
 	rootName = "issue-copies"
 	// refPrefix holds, per installation and orchestrator, the tips last read
-	// (target, pull-*), the one the checkout was put on (head) and the mark of
+	// (branch-*, pull-*), the one the checkout was put on (head) and the mark of
 	// one being created. None is a branch.
 	refPrefix = "refs/delegient/issue-copy/"
 
@@ -296,9 +297,8 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 type source struct {
 	// remoteRef is what is fetched from origin.
 	remoteRef string
-	// repository is the key of the repository a pull request belongs to; empty
-	// reads from origin.
-	repository string
+	// pull is the pull request followed; nil reads a branch of origin.
+	pull *domain.PullRequest
 	// localRefs are read when origin cannot answer, the first that exists.
 	localRefs []string
 	// delivered says there is something to show even when the tip adds nothing
@@ -383,9 +383,7 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	if !ok {
 		return source{}, false, nil
 	}
-	if pr.Host != "" && pr.Repo != "" {
-		out.repository = domain.RepositoryKey("https://" + pr.Host + "/" + pr.Repo)
-	}
+	out.pull = &pr
 	// The provider's ref of the pull request, not its branch name: it also
 	// reaches a fork's head and outlives a deleted branch.
 	if pr.Provider == "gitlab" {
@@ -420,31 +418,29 @@ func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 // its branch was deleted, it is the last one this computer knows.
 func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) (sha string, fetched, ok bool) {
 	repo := project.Path
-	// A pull request keeps its own ref: what was fetched of one says nothing
-	// about another.
-	pull := strings.HasPrefix(from.remoteRef, "refs/pull/") || strings.HasPrefix(from.remoteRef, "refs/merge-requests/")
-	target := c.ref(id, "target")
-	if pull {
-		target = c.ref(id, "pull-"+strings.Split(from.remoteRef, "/")[2]+"-"+shortHash(from.repository))
+	// Each branch and pull request keeps its own ref: what was fetched of one
+	// says nothing about another.
+	name := "branch-" + shortHash(from.remoteRef)
+	if pr := from.pull; pr != nil {
+		name = "pull-" + shortHash(strings.ToLower(pr.Provider+"/"+pr.Host+"/"+pr.Repo)+" "+from.remoteRef)
 	}
+	target := c.ref(id, name)
 	if _, err := git(ctx, repo, "check-ref-format", from.remoteRef); err != nil {
 		return "", false, false
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	candidates := append([]string{target}, from.localRefs...)
-	if remote, ok := remoteOf(ctx, project, from.repository); ok {
+	if remote, ok := remoteOf(ctx, repo, from.pull); ok {
 		_, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+"+from.remoteRef+":"+target)
 		fetched = err == nil
 	}
-	if !fetched {
-		// A pull request's observed head wins over what an earlier fetch kept only
-		// when it is known to come after it, so a copy never goes back.
-		if pull {
-			for _, observed := range from.localRefs {
-				if _, err := git(ctx, repo, "merge-base", "--is-ancestor", target, observed); err == nil {
-					candidates = append([]string{observed}, candidates...)
-				}
+	// A pull request's observed head wins over what an earlier fetch kept only
+	// when it is known to come after it, so a copy never goes back.
+	if !fetched && from.pull != nil {
+		for _, observed := range from.localRefs {
+			if after, err := isAncestor(ctx, repo, target, observed); err == nil && after {
+				candidates = append([]string{observed}, candidates...)
 			}
 		}
 	}
@@ -456,27 +452,39 @@ func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domai
 	return "", fetched, false
 }
 
-// remoteOf is where repository is fetched from: the remote registered for it,
-// as a pull request can belong to an upstream while origin is a fork, or else
-// the project's canonical URL. Another repository's same number is other code.
-func remoteOf(ctx context.Context, project domain.ProjectRecord, repository string) (string, bool) {
-	if repository == "" {
+// remoteOf is where a source is fetched from. A branch comes from origin. A
+// pull request comes only from the remote registered for its repository, which
+// can be an upstream while origin is a fork: another repository's same number is
+// other code, so without that remote nothing is fetched.
+func remoteOf(ctx context.Context, repo string, pr *domain.PullRequest) (string, bool) {
+	if pr == nil {
 		return "origin", true
 	}
-	names, err := git(ctx, project.Path, "remote")
+	names, err := git(ctx, repo, "remote")
 	if err != nil {
 		return "", false
 	}
 	for _, name := range strings.Fields(names) {
-		url, err := git(ctx, project.Path, "config", "--get", "remote."+name+".url")
-		if err == nil && domain.RepositoryKey(url) == repository {
+		url, err := git(ctx, repo, "config", "--get", "remote."+name+".url")
+		if err != nil {
+			continue
+		}
+		if identity, err := domain.ParseRepositoryIdentity(url); err == nil && identity.Is(pr.Provider, pr.Host, pr.Repo) {
 			return name, true
 		}
 	}
-	if url := project.Config.CanonicalRepoURL; url != "" && domain.RepositoryKey(url) == repository {
-		return url, true
-	}
 	return "", false
+}
+
+// isAncestor reports whether older is part of newer's history. An error means
+// git could not say.
+func isAncestor(ctx context.Context, repo, older, newer string) (bool, error) {
+	_, err := git(ctx, repo, "merge-base", "--is-ancestor", older, newer)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // DefaultRef names the default branch a copy's changes are read against, or ""
@@ -531,10 +539,14 @@ func (c *Copies) complete(ctx context.Context, rec domain.SessionRecord, path st
 }
 
 func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, path, sha string) error {
-	if isDir(path) {
+	// Only a folder known to be absent or half made is ever marked for redoing.
+	switch _, err := os.Stat(path); {
+	case err == nil:
 		if err := c.removeCheckout(ctx, repo, path, true); err != nil {
 			return err
 		}
+	case !errors.Is(err, os.ErrNotExist):
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
@@ -584,8 +596,9 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	}
 	// Without an answer from origin the copy never goes back.
 	if !fetched {
-		if _, err := git(ctx, repo, "merge-base", "--is-ancestor", sha, current); err == nil {
-			return false, false, nil
+		older, err := isAncestor(ctx, repo, sha, current)
+		if err != nil || older {
+			return false, false, err
 		}
 	}
 	// Ignored files stay: a checkout that would write over one does not happen.
@@ -625,6 +638,9 @@ func (c *Copies) Unsaved(ctx context.Context, rec domain.SessionRecord) (bool, e
 	project, ok, err := c.store.GetProject(ctx, string(rec.ProjectID))
 	if err != nil || !ok {
 		return true, errors.Join(err, errors.New("issue copy: its project cannot be read"))
+	}
+	if project.Kind.WithDefault() != domain.ProjectKindSingleRepo {
+		return false, nil
 	}
 	unsaved, err := c.unsaved(ctx, project.Path, rec.ID, path)
 	if err != nil {
@@ -667,14 +683,16 @@ func (c *Copies) Remove(ctx context.Context, rec domain.SessionRecord, force boo
 			return err
 		}
 	}
+	// Leftover refs hold nothing of the person's, so failing to drop them, as when
+	// the repository is gone, does not stop the deletion.
 	refs, err := git(ctx, project.Path, "for-each-ref", "--format=%(refname)", c.ref(rec.ID, ""))
-	if err != nil {
-		return err
-	}
 	for _, ref := range strings.Fields(refs) {
-		if _, err := git(ctx, project.Path, "update-ref", "-d", ref); err != nil {
-			return err
+		if _, err = git(ctx, project.Path, "update-ref", "-d", ref); err != nil {
+			break
 		}
+	}
+	if err != nil {
+		c.log.Warn("issue copy: refs not removed", "session", rec.ID, "error", err)
 	}
 	return nil
 }

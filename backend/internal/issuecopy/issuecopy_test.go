@@ -130,6 +130,8 @@ func newFixture(t *testing.T) *fixture {
 	run(t, f.uploader, "commit", "-m", "base")
 	run(t, f.uploader, "push", "origin", "main")
 	run(t, root, "clone", f.origin, f.repo)
+	// origin is a GitHub repository as far as its address says.
+	originAs(t, f, "https://github.com/acme/repo.git")
 
 	f.store = &fakeStore{
 		project: domain.ProjectRecord{ID: string(projectID), Path: f.repo},
@@ -151,6 +153,25 @@ func (f *fixture) newCopies() *Copies {
 	c := New(f.store, f.data, nil)
 	c.now = func() time.Time { return f.clock }
 	return c
+}
+
+func originAs(t *testing.T, f *fixture, url string) {
+	t.Helper()
+	run(t, f.repo, "config", "url."+f.origin+".insteadOf", url)
+	run(t, f.repo, "remote", "set-url", "origin", url)
+}
+
+// pull is a pull request of origin's repository.
+func pull(number int, sha string) domain.PullRequest {
+	return domain.PullRequest{Number: number, HeadSHA: sha, Provider: "github", Host: "github.com", Repo: "acme/repo"}
+}
+
+// unplug makes origin unreachable without changing what its address says.
+func (f *fixture) unplug() {
+	f.t.Helper()
+	if err := os.Rename(f.origin, f.origin+".gone"); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // push commits files on branch in the uploader and pushes it, returning the tip.
@@ -381,12 +402,18 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.provider, func(t *testing.T) {
 			f := newFixture(t)
+			observed := pull(7, "")
+			if tt.provider == "gitlab" {
+				originAs(t, f, "https://gitlab.com/acme/repo.git")
+				observed.Provider, observed.Host = "gitlab", "gitlab.com"
+			}
 			// Only the provider's ref holds it, as with a fork or a deleted branch.
 			sha := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
 			run(t, f.uploader, "push", "origin", "work:"+tt.ref)
 			run(t, f.uploader, "push", "origin", ":work")
 			f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
-			f.store.prs[workerA] = []domain.PullRequest{{Number: 7, Provider: tt.provider, HeadSHA: sha, SourceBranch: "work"}}
+			observed.HeadSHA = sha
+			f.store.prs[workerA] = []domain.PullRequest{observed}
 
 			path, ok := f.dir(orchA)
 			if !ok {
@@ -400,11 +427,15 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 			wantFile(t, path, "w.txt", "again\n")
 
 			// Offline, the older head observed before must not win.
-			run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+			f.unplug()
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
 			// Nor when that head is all that is left to read.
-			run(t, f.repo, "update-ref", "-d", f.copies.ref(orchA, "pull-7-"+shortHash("")))
+			for _, ref := range strings.Fields(run(t, f.repo, "for-each-ref", "--format=%(refname)", f.copies.ref(orchA, ""))) {
+				if strings.Contains(ref, "/pull-") {
+					run(t, f.repo, "update-ref", "-d", ref)
+				}
+			}
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
 		})
@@ -417,7 +448,7 @@ func TestSingleWorkerWithoutBoundNodeAndReplacedOrchestrator(t *testing.T) {
 	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
 	// The plan and the worker belong to the orchestrator this one replaced.
 	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker}}}
-	f.store.prs[workerB] = []domain.PullRequest{{Number: 1, HeadSHA: sha}}
+	f.store.prs[workerB] = []domain.PullRequest{pull(1, sha)}
 	f.store.replaced[orchA] = []domain.SessionID{orchB}
 	rec := f.store.sessions[workerA]
 	rec.OrchestratorSessionID = "other"
@@ -654,7 +685,7 @@ func TestOfflineIssueBranchNeverGoesBack(t *testing.T) {
 	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
 	f.sync(orchA)
 
-	run(t, f.repo, "update-ref", f.copies.ref(orchA, "target"), old)
+	run(t, f.repo, "update-ref", f.copies.ref(orchA, "branch-"+shortHash("refs/heads/feat/1")), old)
 	run(t, f.repo, "update-ref", "refs/remotes/origin/feat/1", old)
 	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
 	f.sync(orchA)
@@ -757,12 +788,15 @@ func TestSecondInstallationCannotTouchTheFirstCopy(t *testing.T) {
 	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
 	f.sync(orchA)
 	wantFile(t, path, "a.txt", "mine\n")
+	mine := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, ""))
+	other.Sync(context.Background(), orchA)
+	wantFile(t, path, "a.txt", "mine\n")
 	if err := other.Remove(context.Background(), f.rec(orchA), true); err != nil {
 		t.Fatal(err)
 	}
 	wantFile(t, path, "a.txt", "mine\n")
-	if got := run(t, f.repo, "for-each-ref", "--format=%(refname)", f.copies.ref(orchA, "head")); got == "" {
-		t.Fatal("the other installation removed this one's refs")
+	if got := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, "")); got != mine {
+		t.Fatalf("refs = %q, want %q", got, mine)
 	}
 }
 
@@ -775,10 +809,12 @@ func TestPullRequestIsReadFromItsOwnRepository(t *testing.T) {
 	run(t, f.uploader, "push", upstream, "work:refs/pull/7/head")
 	f.push("other", "main", map[string]string{"w.txt": "fork\n"})
 	run(t, f.uploader, "push", "origin", "other:refs/pull/7/head")
-	run(t, f.repo, "remote", "add", "upstream", "https://github.com/acme/repo.git")
-	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/acme/repo.git")
+	run(t, f.repo, "remote", "add", "upstream", "https://github.com/other/repo.git")
+	run(t, f.repo, "config", "url."+upstream+".insteadOf", "https://github.com/other/repo.git")
 	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
-	f.store.prs[workerA] = []domain.PullRequest{{Number: 7, Provider: "github", Host: "github.com", Repo: "acme/repo", HeadSHA: sha}}
+	upstreamPull := pull(7, sha)
+	upstreamPull.Repo = "other/repo"
+	f.store.prs[workerA] = []domain.PullRequest{upstreamPull}
 
 	path, ok := f.dir(orchA)
 	if !ok {
@@ -790,6 +826,15 @@ func TestPullRequestIsReadFromItsOwnRepository(t *testing.T) {
 	run(t, f.repo, "remote", "remove", "upstream")
 	f.sync(orchA)
 	wantFile(t, path, "w.txt", "upstream\n")
+
+	// Nor for a new orchestrator: without the known commit it has its own folder.
+	f.store.plans[orchB] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerB}}}
+	unknown := pull(7, "")
+	unknown.Repo = "other/repo"
+	f.store.prs[workerB] = []domain.PullRequest{unknown}
+	if got, ok := f.dir(orchB); ok {
+		t.Fatalf("read the fork's pull request into %s", got)
+	}
 }
 
 func TestSyncStepDoesNotCountAsAPart(t *testing.T) {
@@ -798,7 +843,7 @@ func TestSyncStepDoesNotCountAsAPart(t *testing.T) {
 	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
 	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{
 		{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}, {Kind: domain.WorkflowNodeSync}}}
-	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: sha}}
+	f.store.prs[workerA] = []domain.PullRequest{pull(1, sha)}
 
 	path, ok := f.dir(orchA)
 	if !ok {
@@ -813,15 +858,15 @@ func TestOfflineAdvancesToANewerObservedHead(t *testing.T) {
 	old := f.push("work", "main", map[string]string{"w.txt": "uploaded\n"})
 	run(t, f.uploader, "push", "origin", "work:refs/pull/1/head")
 	f.store.plans[orchA] = domain.WorkflowPlan{Nodes: []domain.WorkflowNode{{Kind: domain.WorkflowNodeWorker, WorkerSessionID: workerA}}}
-	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: old}}
+	f.store.prs[workerA] = []domain.PullRequest{pull(1, old)}
 	path, ok := f.dir(orchA)
 	if !ok {
 		t.Fatal("no copy")
 	}
 	newer := f.push("work", "", map[string]string{"w.txt": "newer\n"})
 	run(t, f.repo, "fetch", "origin", "work")
-	f.store.prs[workerA] = []domain.PullRequest{{Number: 1, HeadSHA: newer}}
-	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+	f.store.prs[workerA] = []domain.PullRequest{pull(1, newer)}
+	f.unplug()
 	f.sync(orchA)
 	wantFile(t, path, "w.txt", "newer\n")
 }
@@ -835,4 +880,44 @@ func TestRemoveOfAScratchProjectRunsNoGit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// A repository that is gone from disk never leaves an orchestrator undeletable.
+func TestRemoveWhenTheRepositoryIsGone(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	if err := os.RemoveAll(f.repo); err != nil {
+		t.Fatal(err)
+	}
+	// What it holds can no longer be checked, so it takes a confirmation.
+	if unsaved, err := f.copies.Unsaved(ctx, f.rec(orchA)); !unsaved || err != nil {
+		t.Fatalf("unsaved = %v, %v", unsaved, err)
+	}
+	if err := f.copies.Remove(ctx, f.rec(orchA), true); err != nil {
+		t.Fatal(err)
+	}
+	wantNoFile(t, path, "a.txt")
+	if err := f.copies.Remove(ctx, f.rec(orchA), false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A branch the plan no longer names must not stand in for the new one.
+func TestOfflineNewIssueBranchDoesNotShowTheOldOne(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	f.issuePlan(orchA, workerA, "feat/2", "b.txt")
+	run(t, f.repo, "fetch", "origin")
+	f.unplug()
+	f.sync(orchA)
+	wantFile(t, path, "b.txt", "one\n")
 }
