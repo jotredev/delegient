@@ -97,7 +97,7 @@ export function PendingQuestions({ idea }: { idea: PlanningIdeaDetail }) {
 				}}
 				title={t("planning.chat.removeQuestionTitle")}
 				description={t("planning.chat.removeQuestionDescription")}
-				confirmLabel={t("planning.panel.delete")}
+				confirmLabel={t("planning.chat.removeQuestion")}
 				destructive
 				busy={remove.isPending}
 				error={remove.error ? `${t("planning.chat.questionFailed")}: ${apiErrorMessage(remove.error)}` : null}

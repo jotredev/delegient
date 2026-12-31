@@ -132,7 +132,7 @@ describe("IdeaDocumentView", () => {
 		await user.click(remove);
 		const dialog = screen.getByRole("dialog");
 		expect(dialog).toHaveTextContent("¿Qué hacemos con el audio?");
-		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		await user.click(within(dialog).getByRole("button", { name: "Delete question" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 		expect(DELETE).toHaveBeenCalledWith("/api/v1/planning/ideas/{ideaId}/questions/{questionId}", {
 			params: { path: { ideaId: "idea-1", questionId: "q1" } },

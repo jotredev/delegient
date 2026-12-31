@@ -31,7 +31,7 @@ function PendingQuestion({ idea }: { idea: PlanningIdea }) {
 		send(text);
 	};
 	return (
-		<div className="flex flex-col gap-2 rounded-lg bg-foreground/5 p-3">
+		<div className="flex flex-col gap-2 rounded-lg bg-(--card) p-3">
 			<p className="text-sm break-words text-foreground">{question.text}</p>
 			{question.options.length > 0 ? (
 				<div className="flex flex-wrap gap-1.5">
