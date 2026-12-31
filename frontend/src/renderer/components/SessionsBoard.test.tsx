@@ -2852,4 +2852,12 @@ describe("one board per orchestrator", () => {
 		expect(screen.getAllByTestId("board-column").length).toBeGreaterThan(0);
 		expect(screen.getByRole("searchbox", { name: "Search through board" })).toBeInTheDocument();
 	});
+
+	it("shows the queue of a project that has no worker yet", async () => {
+		workspaceQueryMock.mockReturnValue({ data: [workspaceWithSessions([])], isSuccess: true, isError: false });
+		getMock.mockReset().mockResolvedValue({ data: { active: 5, limit: 5, entries: [waiting(1, "Queued by hand")] } });
+		renderScoped();
+		expect(await screen.findByRole("region", { name: "Waiting" })).toHaveTextContent("Queued by hand");
+		expect(screen.queryByTestId("project-board-empty")).toBeNull();
+	});
 });
