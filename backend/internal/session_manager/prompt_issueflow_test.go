@@ -121,6 +121,8 @@ func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
 		"delegient review trigger --pr <final-pr-url>",
 		"delegient session restore <worker-session-id>",
 		"once per batch",
+		"sync and mark the final PR ready",
+		"Only if no CI runs them",
 		"`finalPrUrl`",
 	} {
 		if !strings.Contains(got, want) {
@@ -151,6 +153,8 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 		"`Closes #<n>`",
 		"one review, requested as soon as the PR is ready, without waiting for CI",
 		"delegient review trigger <worker-session-id>",
+		"a CI failure also goes to its worker",
+		"review approved and CI is green, tell the person",
 	} {
 		if !strings.Contains(got[normal:split], want) {
 			t.Fatalf("normal case missing %q:\n%s", want, got[normal:split])
@@ -188,6 +192,7 @@ func TestWorkerPrompt_RunsOnlyTheTestsOfWhatItTouched(t *testing.T) {
 	got := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: promptProject{ID: "mer", Repo: "https://github.com/o/r", WorkersRequestReview: true}})
 	for _, want := range []string{
 		"only the tests of the packages and files you touched",
+		"the linter on what you touched",
 		"The pull request's CI runs the full suites once",
 		"no CI that runs them",
 		"Project rules and the person override",
@@ -213,5 +218,21 @@ func TestBuildTaskPrompt_BaseBranchAsksForNoReviewOfThePart(t *testing.T) {
 	stacked := buildTaskPrompt(cfg)
 	if strings.Contains(stacked, "Do not request") || !strings.Contains(stacked, "in the same pull request: a reviewer rejects it without them.") {
 		t.Fatalf("stacked prompt = %q", stacked)
+	}
+}
+
+// The templates are raw strings, where an escape is printed as written.
+func TestPrompts_HaveNoLiteralEscapedNewline(t *testing.T) {
+	for _, project := range []promptProject{
+		{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"},
+		{ID: "mer", Repo: "https://github.com/o/r", WorkersRequestReview: true, WorkerLimitUnlimited: true},
+		{ID: "mer"},
+	} {
+		for _, role := range []sessionPromptRole{sessionPromptRoleOrchestrator, sessionPromptRoleWorker} {
+			got := buildSystemPromptText(systemPromptConfig{Role: role, Project: project, OrchestratorSessionID: "mer-1"})
+			if i := strings.Index(got, `\n`); i >= 0 {
+				t.Errorf("%s prompt prints a literal escape: %q", role, got[max(0, i-60):min(len(got), i+60)])
+			}
+		}
 	}
 }
