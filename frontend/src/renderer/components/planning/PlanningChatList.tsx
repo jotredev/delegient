@@ -189,7 +189,7 @@ export function PlanningChatList({ projectId }: { projectId: string }) {
 			/>
 		));
 	return (
-		<nav aria-label={t("planning.panel.chatsNav")} className="flex w-54 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-(--group) p-2">
+		<nav aria-label={t("planning.panel.chatsNav")} className="flex w-44 shrink-0 flex-col gap-1 @4xl:w-54 overflow-y-auto rounded-xl bg-(--group) p-2">
 			<Button type="button" variant="primary" className="w-full shrink-0" onClick={() => void navigate({ to: "/projects/$projectId/planning/new", params })}>
 				<Plus aria-hidden="true" />
 				{t("planning.panel.newChat")}

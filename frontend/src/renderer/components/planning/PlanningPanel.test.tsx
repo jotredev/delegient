@@ -295,7 +295,7 @@ describe("new planning chat", () => {
 		show(<PlanningNewChat projectId="app" />);
 		expect(screen.getByTestId("turn-settings")).toHaveTextContent("claude-code,codex");
 		expect(screen.getByTestId("turn-settings")).toHaveAttribute("data-approval", "false");
-		expect(screen.getByText("Read only")).toBeInTheDocument();
+		expect(screen.getByText("Doesn't change your code")).toBeInTheDocument();
 		const suggestions = [/improve/i, /issue/i, /problem/i, /question/i].map((name) => screen.getByRole("button", { name }));
 		for (const suggestion of suggestions) await user.click(suggestion);
 		expect(h.draft).toHaveBeenCalledTimes(4);
