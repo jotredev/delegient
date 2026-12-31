@@ -7084,6 +7084,7 @@
 	"planning.launch.retry": "다시 시도",
 	"planning.launch.created": "#{{number}} 생성됨",
 	"planning.launch.already": "이미 #{{number}}이 있습니다",
+	"planning.launch.changed": "일부 아이디어가 변경되어 아무것도 게시되지 않았습니다. 목록을 확인하고 다시 확인해 주세요.",
 	"planning.launch.rejected": "생성되지 않음: {{reason}}",
 	"planning.launch.unconfirmed": "확인되지 않았습니다. 다시 시도하면 먼저 존재 여부를 확인합니다."
 }

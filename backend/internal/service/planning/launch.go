@@ -26,6 +26,7 @@ type LaunchStore interface {
 	ListPRFactsForSession(ctx context.Context, id domain.SessionID) ([]domain.PRFacts, error)
 	AddPlanningLaunch(ctx context.Context, launch domain.PlanningLaunch) error
 	MarkPlanningLaunchIntegrated(ctx context.Context, id string, at time.Time) error
+	GetSessionByClientRequestID(ctx context.Context, id string) (domain.SessionRecord, bool, error)
 	GetPlanningLaunchWork(ctx context.Context, launchID string) (domain.PlanningLaunchWork, error)
 	SavePlanningLaunchWork(ctx context.Context, launchID string, work domain.PlanningLaunchWork) error
 	SetPlanningIdeaIssue(ctx context.Context, id string, issue domain.PlanningIssue, now time.Time) error
@@ -100,6 +101,8 @@ const (
 	maxOrchestratorName = 100
 )
 
+var errRequestReused = apierr.Conflict("PLANNING_REQUEST_REUSED", "This request id was used for other ideas", nil)
+
 // Launch opens one orchestrator that starts from the ideas' documents. Ideas
 // already running return theirs.
 func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in LaunchInput) (domain.SessionID, error) {
@@ -117,20 +120,42 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 	if err != nil {
 		return "", err
 	}
+	sum := sha256.Sum256([]byte(strings.Join(sortedIDs(ideas), ",")))
+	hash := hex.EncodeToString(sum[:])
+	clientID := "planning:" + string(project) + ":" + requestID
+	// A request names one set of ideas: repeating it with others would tie them
+	// to an orchestrator that never read their documents.
+	spawned, known, err := l.store.GetSessionByClientRequestID(ctx, clientID)
+	if err != nil {
+		return "", err
+	}
+	if known && spawned.ClientRequestHash != hash {
+		return "", errRequestReused
+	}
 	latest := make([]*domain.PlanningLaunch, len(ideas))
+	var answered domain.SessionID
+	recorded := 0
 	for i, idea := range ideas {
 		launches, err := l.store.ListPlanningIdeaLaunches(ctx, idea.ID)
 		if err != nil {
 			return "", err
 		}
-		for j := range launches {
-			if launches[j].RequestID == requestID {
-				// The request was answered; finish whatever it left unrecorded.
-				session := launches[j].OrchestratorSessionID
-				return session, l.record(ctx, ideas, session, requestID)
+		for _, launch := range launches {
+			if launch.RequestID == requestID {
+				answered = launch.OrchestratorSessionID
+				recorded++
+				break
 			}
 		}
 		latest[i] = latestLaunch(launches)
+	}
+	if answered != "" {
+		// With its orchestrator deleted, the records are all that names the set.
+		if !known && recorded < len(ideas) {
+			return "", errRequestReused
+		}
+		// The request was answered; finish whatever it left unrecorded.
+		return answered, l.record(ctx, ideas, answered, requestID)
 	}
 	if session, err := l.running(ctx, ideas, latest); session != "" || err != nil {
 		return session, err
@@ -142,11 +167,10 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256([]byte(strings.Join(sortedIDs(ideas), ",")))
 	session, err := l.sessions.SpawnOrchestrator(ctx, sessionsvc.SpawnOrchestratorInput{
 		ProjectID: project, New: true, Name: orchestratorName(ideas), Prompt: prompt,
-		ClientRequestID:   "planning:" + string(project) + ":" + requestID,
-		ClientRequestHash: hex.EncodeToString(sum[:]),
+		ClientRequestID:   clientID,
+		ClientRequestHash: hash,
 	})
 	if err != nil {
 		return "", err

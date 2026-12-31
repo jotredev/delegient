@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -24,6 +26,8 @@ type IssueTracker interface {
 type IssuesInput struct {
 	IdeaIDs []string
 	Preview bool
+	// Versions are the idea versions the person saw in the preview they confirm.
+	Versions map[string]int
 }
 
 // Issue creation failures, by what the person can expect of them.
@@ -38,6 +42,7 @@ const (
 type IssueResult struct {
 	IdeaID    string        `json:"ideaId"`
 	Title     string        `json:"title"`
+	Version   int           `json:"version"`
 	Issue     *IssueRefView `json:"issue,omitempty"`
 	Error     string        `json:"error,omitempty"`
 	ErrorCode string        `json:"errorCode,omitempty"`
@@ -48,11 +53,16 @@ type IssuesResult struct {
 	Provider string        `json:"provider"`
 	Repo     string        `json:"repo"`
 	Results  []IssueResult `json:"results" nullable:"false"`
+	// Changed says an idea is no longer as confirmed: nothing was published.
+	Changed bool `json:"changed,omitempty"`
 }
 
-// issueSearchLimit is how many of the newest issues are read to find one whose
-// creation was not confirmed.
-const issueSearchLimit = 100
+// issueSearchLimit is how many of the newest issues are read, at most, to find
+// one whose creation was not confirmed.
+const issueSearchLimit = 1000
+
+// issueClockSkew is how far the provider's clock may be from this computer's.
+const issueClockSkew = 10 * time.Minute
 
 // issueMarker is left in an issue's body so that it can be found again.
 func issueMarker(ideaID string) string { return "<!-- delegient-idea:" + ideaID + " -->" }
@@ -77,12 +87,19 @@ func (l *Launcher) CreateIssues(ctx context.Context, project domain.ProjectID, i
 		return IssuesResult{}, apierr.Invalid("PLANNING_NO_TRACKER", "This project has no issue tracker", nil)
 	}
 	out := IssuesResult{Provider: string(repo.Provider), Repo: repo.Native, Results: []IssueResult{}}
+	// The confirmation covers what was shown: if any idea to publish changed
+	// since, nothing is published and this answers with the new preview.
+	if !in.Preview {
+		out.Changed = slices.ContainsFunc(ideas, func(idea domain.PlanningIdea) bool {
+			return idea.Issue == nil && in.Versions[idea.ID] != idea.Version
+		})
+	}
 	for _, idea := range ideas {
-		result := IssueResult{IdeaID: idea.ID, Title: idea.Title}
+		result := IssueResult{IdeaID: idea.ID, Title: idea.Title, Version: idea.Version}
 		switch {
 		case idea.Issue != nil:
 			result.Issue = issueRefView(*idea.Issue)
-		case !in.Preview:
+		case !in.Preview && !out.Changed:
 			issue, err := l.publish(ctx, repo, idea)
 			if err != nil {
 				result.Error, result.ErrorCode = err.Error(), IssueUnconfirmed
@@ -104,7 +121,7 @@ func (l *Launcher) publish(ctx context.Context, repo domain.TrackerRepo, idea do
 	// The request is sent and recorded even if the caller stops waiting.
 	ctx = context.WithoutCancel(ctx)
 	if idea.IssueRequestedAt != nil {
-		found, ok, err := l.findIssue(ctx, repo, idea.ID)
+		found, ok, err := l.findIssue(ctx, repo, idea.ID, *idea.IssueRequestedAt)
 		if err != nil {
 			return domain.PlanningIssue{}, fmt.Errorf("could not check whether the issue was already created: %w", err)
 		}
@@ -135,15 +152,22 @@ func (l *Launcher) publish(ctx context.Context, repo domain.TrackerRepo, idea do
 	return l.tie(ctx, repo, idea.ID, created)
 }
 
-func (l *Launcher) findIssue(ctx context.Context, repo domain.TrackerRepo, ideaID string) (domain.Issue, bool, error) {
+// findIssue looks for the idea's issue among those opened since it was asked
+// for. It errs when there are too many to read, as it may be among the rest.
+func (l *Launcher) findIssue(ctx context.Context, repo domain.TrackerRepo, ideaID string, requested time.Time) (domain.Issue, bool, error) {
 	issues, err := l.tracker.List(ctx, repo, domain.ListFilter{State: domain.ListAll, Limit: issueSearchLimit})
 	if err != nil {
 		return domain.Issue{}, false, err
 	}
+	covered := len(issues) < issueSearchLimit
 	for _, issue := range issues {
 		if strings.Contains(issue.Body, issueMarker(ideaID)) {
 			return issue, true, nil
 		}
+		covered = covered || (!issue.CreatedAt.IsZero() && issue.CreatedAt.Before(requested.Add(-issueClockSkew)))
+	}
+	if !covered {
+		return domain.Issue{}, false, fmt.Errorf("more than %d issues were opened since", issueSearchLimit)
 	}
 	return domain.Issue{}, false, nil
 }

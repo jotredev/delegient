@@ -7301,6 +7301,7 @@
 	"planning.launch.retry": "Tentar novamente",
 	"planning.launch.created": "#{{number}} criada",
 	"planning.launch.already": "Já tem a #{{number}}",
+	"planning.launch.changed": "Algumas ideias mudaram, então nada foi publicado. Revise a lista e confirme novamente.",
 	"planning.launch.rejected": "Não foi criada: {{reason}}",
 	"planning.launch.unconfirmed": "Não foi confirmada. Ao tentar de novo, primeiro se verifica se já existe."
 }

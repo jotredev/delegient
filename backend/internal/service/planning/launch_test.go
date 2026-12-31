@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,8 +63,15 @@ func (w *launchWorld) SpawnOrchestrator(ctx context.Context, in sessionsvc.Spawn
 	id, ok := w.requests[in.ClientRequestID]
 	if !ok {
 		w.spawns = append(w.spawns, in)
-		rec := w.f.session(domain.KindOrchestrator, "")
-		id = rec
+		rec, err := w.f.store.CreateSession(ctx, domain.SessionRecord{
+			ProjectID: "p", Kind: domain.KindOrchestrator, Mode: domain.SessionModeChat,
+			ClientRequestID: in.ClientRequestID, ClientRequestHash: in.ClientRequestHash,
+			Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: w.f.now}, CreatedAt: w.f.now, UpdatedAt: w.f.now,
+		})
+		if err != nil {
+			return domain.Session{}, err
+		}
+		id = rec.ID
 		w.requests[in.ClientRequestID] = id
 	}
 	if w.loseSpawn {
@@ -85,14 +93,19 @@ func (w *launchWorld) CreateIssue(_ context.Context, _ domain.TrackerRepo, title
 	n := len(w.created) + 1
 	issue := domain.Issue{
 		ID:    domain.TrackerID{Provider: domain.TrackerProviderGitHub, Native: fmt.Sprintf("o/r#%d", n)},
-		Title: title, Body: body, URL: fmt.Sprintf("https://github.com/o/r/issues/%d", n),
+		Title: title, Body: body, URL: fmt.Sprintf("https://github.com/o/r/issues/%d", n), CreatedAt: w.f.now,
 	}
 	w.created = append(w.created, issue)
 	return issue, err
 }
 
-func (w *launchWorld) List(context.Context, domain.TrackerRepo, domain.ListFilter) ([]domain.Issue, error) {
-	return w.created, w.listErr
+func (w *launchWorld) List(_ context.Context, _ domain.TrackerRepo, filter domain.ListFilter) ([]domain.Issue, error) {
+	out := slices.Clone(w.created)
+	slices.Reverse(out)
+	if filter.Limit > 0 && len(out) > filter.Limit {
+		out = out[:filter.Limit]
+	}
+	return out, w.listErr
 }
 
 func (w *launchWorld) Get(_ context.Context, id domain.TrackerID) (domain.Issue, error) {
@@ -367,5 +380,57 @@ func TestRelaunchingAFinishedIdeaFollowsTheNewLaunch(t *testing.T) {
 				t.Fatalf("marked again: status = %s, want done", got)
 			}
 		})
+	}
+}
+
+func TestARepeatedRequestWithOtherIdeasIsRefused(t *testing.T) {
+	for name, between := range map[string]func(*launchWorld, domain.SessionID){
+		"the orchestrator is running":  func(*launchWorld, domain.SessionID) {},
+		"the orchestrator was deleted": func(w *launchWorld, id domain.SessionID) { w.remove(id) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
+			first, err := w.launch("r1", a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			between(w, first)
+
+			if _, err := w.launch("r1", a, b); errCode(t, err) != "PLANNING_REQUEST_REUSED" {
+				t.Fatalf("launch with another idea = %v, want PLANNING_REQUEST_REUSED", err)
+			}
+			if got := w.view(b); len(got.Launches) != 0 {
+				t.Fatalf("Beta was tied to an orchestrator that never read it: %+v", got.Launches)
+			}
+			if again, err := w.launch("r1", a); err != nil || again != first {
+				t.Fatalf("same ideas again = %s, %v; want %s", again, err, first)
+			}
+		})
+	}
+}
+
+func TestARepeatedRequestFinishesAPartialRecord(t *testing.T) {
+	w := newLaunchWorld(t)
+	ctx := context.Background()
+	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
+	w.loseSpawn = true
+	if _, err := w.launch("r1", a, b); err == nil {
+		t.Fatal("want the lost answer")
+	}
+	session := w.requests["planning:p:r1"]
+	// Only the first idea got recorded.
+	if err := w.f.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{
+		ID: "half", IdeaID: a, OrchestratorSessionID: session, RequestID: "r1", CreatedAt: w.f.now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := w.launch("r1", b, a)
+	if err != nil || again != session {
+		t.Fatalf("retry = %s, %v; want %s", again, err, session)
+	}
+	if got := w.view(b); len(got.Launches) != 1 || len(w.spawns) != 1 {
+		t.Fatalf("Beta launches = %+v, spawns = %d", got.Launches, len(w.spawns))
 	}
 }

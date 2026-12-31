@@ -25126,11 +25126,17 @@ components:
           type: array
         preview:
           type: boolean
+        versions:
+          additionalProperties:
+            type: integer
+          type: object
       required:
       - ideaIds
       type: object
     CreatePlanningIssuesResponse:
       properties:
+        changed:
+          type: boolean
         provider:
           type: string
         repo:
@@ -28479,9 +28485,12 @@ components:
           $ref: '#/components/schemas/PlanningIssueRef'
         title:
           type: string
+        version:
+          type: integer
       required:
       - ideaId
       - title
+      - version
       type: object
     PlanningLaunch:
       properties:

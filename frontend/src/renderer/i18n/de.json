@@ -7084,6 +7084,7 @@
 	"planning.launch.retry": "Erneut versuchen",
 	"planning.launch.created": "#{{number}} erstellt",
 	"planning.launch.already": "Hat bereits #{{number}}",
+	"planning.launch.changed": "Einige Ideen haben sich geändert, daher wurde nichts veröffentlicht. Prüfe die Liste und bestätige erneut.",
 	"planning.launch.rejected": "Nicht erstellt: {{reason}}",
 	"planning.launch.unconfirmed": "Nicht bestätigt. Beim erneuten Versuch wird zuerst geprüft, ob es schon existiert."
 }
