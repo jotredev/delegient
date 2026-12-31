@@ -598,6 +598,8 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 // pod run; here the same specs run against this bridge-level simulation.
 
 export type FakeWorker = {
+	/** Opened by hand: no orchestrator owns it, so the project's board lists it. */
+	unowned?: boolean;
 	id: string;
 	title: string;
 	createdAt?: string;
@@ -759,7 +761,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 				provider: w.provider ?? "codex",
 				kind: "worker",
 				// The sidebar lists a local project's workers under their orchestrator.
-				orchestratorSessionId: `${projectId}-orchestrator`,
+				orchestratorSessionId: w.unowned ? undefined : `${projectId}-orchestrator`,
 				mode: w.mode ?? "tui",
 				branch: w.branch ?? `session/${w.id}`,
 				issueId: w.issueId,

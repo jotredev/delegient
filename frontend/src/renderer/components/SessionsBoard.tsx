@@ -30,6 +30,7 @@ import {
 } from "../types/workspace";
 import { archivedProjectSessions, isArchivedSession } from "../lib/standalone-archive";
 import { boardSearchTokens, filterBoardSessions } from "../lib/board-search";
+import { boardOwnerResolver, boardScopeSessions, hasOwnBoard } from "../lib/board-scope";
 import {
 	boardKanbanColumnOrder,
 	getKanbanColumnView,
@@ -95,9 +96,16 @@ type SessionsBoardProps = {
 	/** When set, the board shows only this project's sessions. */
 	projectId?: string;
 	hostId?: string;
+	/**
+	 * The Board tab of this orchestrator: only its workers and waiting tasks,
+	 * without the project page's own chrome. Unset is the project's board,
+	 * which shows what no orchestrator holds.
+	 */
+	orchestratorId?: string;
 };
 
-export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
+export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoardProps) {
+	const embedded = orchestratorId !== undefined;
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
@@ -106,7 +114,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	const hostOffline = Boolean(hostId) && !connected;
 	const savedHost = hostId ? shell?.remoteHosts?.find((host) => host.hostId === hostId) : undefined;
 	const hostLabel = hostId ? labelForHost(hostId) ?? savedHost?.label ?? hostId : undefined;
-	const scopeKey = refKey({ host: hostId ?? LOCAL_HOST, id: projectId ?? "all" });
+	const scopeKey = `${refKey({ host: hostId ?? LOCAL_HOST, id: projectId ?? "all" })}${embedded ? `:${orchestratorId}` : ""}`;
 	// Lanes follow the daemon's delivery order: building -> validating ->
 	// in review -> ready. The middle two are one review-feedback loop, split by
 	// whose turn it is.
@@ -129,7 +137,6 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	const workerQueue = useWorkerQueue(projectId && !localCloudBoard ? projectId : undefined, hostId);
 	const removeQueued = useRemoveQueuedSpawn(projectId, hostId);
 	const workerLimit = workerQueue.data?.limit ?? null;
-	const waitingEntries = workerQueue.data?.entries ?? [];
 	const offering = useCloudOffering(localCloudBoard);
 	const cloudProject = cloudProjects.data?.find((candidate) => candidate.id === projectId);
 	const startsInPlace = localCloudBoard && cloudProject !== undefined &&
@@ -137,10 +144,21 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	// Board chrome stays route-oriented; project context remains in the sidebar.
 	const boardLabel = t("shell.board");
 	const terminals = useProjectTerminals(projectId, hostId);
-	const activeTerminal = terminals.active;
-	const liveSessions = workspaces.flatMap((workspace) => workerSessions(workspace.sessions)).filter((session) => !session.needsResume || isArchivedSession(session));
+	const activeTerminal = embedded ? undefined : terminals.active;
+	const allSessions = workspaces.flatMap((workspace) => workspace.sessions);
+	const scopedSessions = workspaces.flatMap((workspace) => boardScopeSessions(workspace.sessions, orchestratorId));
+	const ownerOf = boardOwnerResolver(allSessions);
+	const waitingEntries = (workerQueue.data?.entries ?? []).filter((entry) => ownerOf(entry.requestedBy) === orchestratorId);
+	// The queue counts places for the whole project, so its "of limit" only
+	// matches a board that is the whole project: no orchestrator has its own.
+	const wholeProject = !embedded && !allSessions.some(hasOwnBoard);
+	const listsOnBoard = (session: WorkspaceSession) => !session.needsResume || isArchivedSession(session);
+	const liveSessions = workerSessions(scopedSessions).filter(listsOnBoard);
+	// The empty state says the project has no workers, so it asks the whole
+	// project: a board whose workers all belong to orchestrators is empty lanes.
+	const projectHasWorkers = workerSessions(allSessions).some(listsOnBoard);
 	const demoWorkspaceId = projectId ?? workspaces[0]?.id;
-	const sessions = !hostId && usesPreviewWorkspaceData && demoWorkspaceId && liveSessions.length === 0
+	const sessions = !embedded && !hostId && usesPreviewWorkspaceData && demoWorkspaceId && liveSessions.length === 0
 		? demoBoardSessions(demoWorkspaceId)
 		: liveSessions;
 	const orchestrator = projectId ? newestActiveOrchestrator(workspaces[0]?.sessions ?? []) : undefined;
@@ -160,7 +178,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	const autoStartPending = autoStartFlagged && !orchestrator;
 	const { openOrchestrator } = projectActions;
 	useEffect(() => {
-		if (!autoStartFlagged || !projectId) return;
+		if (embedded || !autoStartFlagged || !projectId) return;
 		if (orchestrator) {
 			useUiStore.getState().setAutoStartOrchestrator(projectId, false);
 			return;
@@ -171,7 +189,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		if (!ui.autoStartOrchestratorProjectIds.has(projectId)) return;
 		ui.setAutoStartOrchestrator(projectId, false);
 		openOrchestrator();
-	}, [autoStartFlagged, openOrchestrator, orchestrator, projectId, startsInPlace, workspace?.kind]);
+	}, [autoStartFlagged, embedded, openOrchestrator, orchestrator, projectId, startsInPlace, workspace?.kind]);
 	// A Cloud standalone agent has no board: its one session is the agent.
 	// Arriving on its project route leaves for Home.
 	useEffect(() => {
@@ -180,10 +198,10 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	useSessionShortcut("open-orchestrator", () => {
 		if (!projectId || projectId === STANDALONE_WORKSPACE_ID || isScratchpadWorkspace(workspace) || workspace?.shared) return;
 		projectActions.openOrchestrator();
-	}, Boolean(projectId) && !projectActions.isSpawning && !isProvisioning);
+	}, !embedded && Boolean(projectId) && !projectActions.isSpawning && !isProvisioning);
 	useSessionMenuAvailable(
 		"open-orchestrator",
-		Boolean(projectId) && projectId !== STANDALONE_WORKSPACE_ID && !isScratchpadWorkspace(workspace) && !workspace?.shared && !projectActions.isSpawning && !isProvisioning,
+		!embedded && Boolean(projectId) && projectId !== STANDALONE_WORKSPACE_ID && !isScratchpadWorkspace(workspace) && !workspace?.shared && !projectActions.isSpawning && !isProvisioning,
 	);
 	const setProjectRestarting = useUiStore((state) => state.setProjectRestarting);
 	const setOrchestratorReplacementError = useUiStore((state) => state.setOrchestratorReplacementError);
@@ -195,7 +213,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	const guest = Boolean(workspace?.shared);
 	// The archive itself is the shell's modal; the board only shows its count.
 	const archivedCount = sessions.filter(isArchivedSession).length
-		+ archivedProjectSessions(workspaces.flatMap((workspace) => workspace.sessions)).filter(isOrchestratorSession).length;
+		+ archivedProjectSessions(scopedSessions).filter(isOrchestratorSession).length;
 	const activeSessions = sessions.filter((candidate) => !isArchivedSession(candidate));
 	// Who is in each shared cloud session, read without joining any of them.
 	const participantsBySession = useSessionParticipants(activeSessions, !hostId);
@@ -300,7 +318,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 			if (focused.closest(BOARD_FIND_YIELDS_TO)) return false;
 			if (boardRef.current?.contains(focused)) return true;
 		}
-		return !Array.from(document.querySelectorAll("[data-chat-find-surface]")).some((surface) => surface.getClientRects().length > 0);
+		// A chat behind a tab stays laid out but inert, and takes no shortcut.
+		return !Array.from(document.querySelectorAll("[data-chat-find-surface]")).some((surface) => !surface.closest("[inert]") && surface.getClientRects().length > 0);
 	}, []);
 	useAppShortcut("find-in-chat", () => {
 		searchInputRef.current?.focus();
@@ -312,13 +331,15 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		isSuccess: localWorkspaceQuery.isSuccess,
 		isError: localWorkspaceQuery.isError,
 		hasProjects: workspaces.length > 0,
-		hasWorkerSessions: liveSessions.length > 0,
+		hasWorkerSessions: projectHasWorkers,
 	});
-	const showStartup = !hostId && presentation.showStartup;
-	const showWelcome = !hostId && presentation.showWelcome;
-	const showProjectEmpty = hostId
-		? connected && remoteProjectQuery.isSuccess && Boolean(workspace) && liveSessions.length === 0
-		: presentation.showProjectEmpty;
+	const showStartup = !embedded && !hostId && presentation.showStartup;
+	const showWelcome = !embedded && !hostId && presentation.showWelcome;
+	// An orchestrator's board stays its lanes when empty, and a waiting task
+	// with no worker yet still needs the board to be listed on.
+	const showProjectEmpty = !embedded && waitingEntries.length === 0 && (hostId
+		? connected && remoteProjectQuery.isSuccess && Boolean(workspace) && !projectHasWorkers
+		: presentation.showProjectEmpty);
 	// Memory and CPU monitoring is a developer tool: the light, the card chips
 	// and the window behind them only exist with Diagnostics on in Developer mode.
 	// They read this machine, so another machine's board shows none of them.
@@ -410,15 +431,16 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		</>
 	);
 
-	const hasVisibleBoard = !activeTerminal
+	const showsLanes = !activeTerminal
 		&& !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
 		&& !(!hostId && (presentation.workspaceStartupState === "error" || localWorkspaceQuery.isError))
 		&& !(hostOffline && !workspace)
 		&& !(hostId && !workspace)
 		&& !showWelcome
 		&& !showProjectEmpty
-		&& !searchMissed
-		&& boardSessions.length > 0;
+		&& !searchMissed;
+	// Empty lanes keep the board's colours; only cards make an entrance.
+	const hasVisibleBoard = showsLanes && boardSessions.length > 0;
 
 	// Staggered GSAP entrance matching the kanban mockup when opening a project board.
 	const lastAnimatedScopeRef = useRef<string | null>(null);
@@ -461,8 +483,9 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		return () => ctx.revert();
 	}, [boardViewMode, hasVisibleBoard, prefersReducedMotion, scopeKey]);
 
-	useTelemetrySurface("board", !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)));
-	if (projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)) {
+	const startingOrchestrator = !embedded && Boolean(projectId) && (isProvisioning || projectActions.isSpawning || autoStartPending);
+	useTelemetrySurface("board", !startingOrchestrator);
+	if (startingOrchestrator) {
 		return <OrchestratorStartingChat
 			cloud={workspace?.kind === CLOUD_PROJECT_KIND || autoStartPending}
 			freestyle={startsInPlace || autoStartPending}
@@ -474,13 +497,19 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	return (
 		<div
 			className="relative flex h-full min-h-0 flex-col bg-background text-foreground"
-			data-board-has-sessions={hasVisibleBoard ? "true" : undefined}
+			data-board-has-sessions={showsLanes ? "true" : undefined}
 			data-testid="board"
 			data-telemetry-surface="board"
 			ref={boardRef}
 			data-host-id={hostId}
 			data-project-id={projectId}
 		>
+			{embedded ? (
+				<div className="flex shrink-0 items-center justify-end gap-2 px-3.5 pt-2">
+					{search}
+					{hostOffline && workspace ? <HostOfflineStatus host={savedHost} label={hostLabel ?? ""} updatedAt={remoteProjectQuery.dataUpdatedAt} /> : null}
+				</div>
+			) : (
 			<PageTopbar
 				lead={showWelcome ? undefined : terminals.shells.length > 0 ? (
 					<ProjectTerminalTabs terminals={terminals} boardLabel={hostLabel ? `${boardLabel} · ${hostLabel}` : boardLabel} />
@@ -494,6 +523,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				)}
 				actions={showWelcome ? undefined : actions}
 			/>
+			)}
 			{activeTerminal ? (
 				<ProjectTerminalPanel shell={activeTerminal} projectPath={workspace?.path ?? ""} projectId={projectId ?? ""} hostId={hostId} />
 			) : (
@@ -503,7 +533,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 
 			<div className={cn("min-h-0 flex-1 overflow-hidden", hostOffline && workspace && "opacity-75")} data-host-offline={hostOffline && workspace ? "" : undefined}>
 				{/* An empty board already leads with Orchestrator, so "none running" is not repeated over it. */}
-				{projectId && !guest && health.state !== "ok" && !(health.state === "missing" && showProjectEmpty) && (!hostId || connected) ? (
+				{!embedded && projectId && !guest && health.state !== "ok" && !(health.state === "missing" && showProjectEmpty) && (!hostId || connected) ? (
 					<div className="mx-3 my-3 flex items-center gap-3 rounded-(--radius-row) bg-(--group) px-3.5 py-2.5 text-sm text-muted-foreground">
 						<AlertTriangle className="size-icon-base shrink-0 text-warning" aria-hidden="true" />
 						<span className="min-w-0 flex-1">{health.message}</span>
@@ -517,13 +547,13 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 						) : null}
 					</div>
 				) : null}
-			{workspace?.folderMissing ? (
+			{!embedded && workspace?.folderMissing ? (
 				<div className="mx-3 my-3 flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
 					<AlertTriangle className="size-icon-base shrink-0 text-warning" aria-hidden="true" />
 					<span className="min-w-0 flex-1">{t("home.folderMissing")}</span>
 				</div>
 			) : null}
-			{projectId && isProvisioning ? (
+			{!embedded && projectId && isProvisioning ? (
 				<div
 					className="mx-3 my-3 flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground"
 					role="status"
@@ -575,7 +605,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 									<div className="sb-summary">
 										<span className="sb-summary-live">
 											<span className="sb-live-dot" aria-hidden="true" />
-											{workerLimit !== null && workerQueue.data
+											{wholeProject && workerLimit !== null && workerQueue.data
 												? t("board.header.activeOfLimit", { active: workerQueue.data.active, limit: workerLimit })
 												: t("board.header.activeWorkers", { count: boardSessions.length })}
 										</span>
@@ -764,7 +794,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 						aria-label={t("shell.archivedSessionsAria", { count: archivedCount })}
 						data-testid="board-archive-button"
 						// The shell's archive modal, the same one the sidebar and Cmd+K open.
-						onClick={(event) => useUiStore.getState().openArchive({ projectId, hostId, returnFocus: event.currentTarget })}
+						onClick={(event) => useUiStore.getState().openArchive({ projectId, hostId, board: { orchestratorId }, returnFocus: event.currentTarget })}
 						// The xs button at 30px (no Button size is 30).
 						className="h-7.5 gap-1 px-2 text-xs"
 						size="none"

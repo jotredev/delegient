@@ -19,14 +19,14 @@ const queued = [
 	"and update the changelog",
 ];
 
-type Fixture = { tasks: Task[]; output?: (taskId: string) => { output: string; truncated?: boolean } | undefined };
+type Fixture = { unowned?: boolean; tasks: Task[]; output?: (taskId: string) => { output: string; truncated?: boolean } | undefined };
 
 async function openWorker(page: Page, fixture: Fixture, stops: string[] = []) {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await installFakeAgent(page, {
 		projectId,
 		projectName: "Background work",
-		workers: [{ id: sessionId, provider: "claude-code", title: "Add project settings", mode: "chat", status: "working", activity: "active" }],
+		workers: [{ id: sessionId, unowned: fixture.unowned, provider: "claude-code", title: "Add project settings", mode: "chat", status: "working", activity: "active" }],
 	});
 	await page.route("http://127.0.0.1:8080/api/v1/**", async (route) => {
 		const path = new URL(route.request().url()).pathname;
@@ -111,7 +111,7 @@ async function setQueue(page: Page, open: boolean) {
 }
 
 test("the board does not show background work on cards @T0", async ({ page }) => {
-	await openWorker(page, { tasks: [{ id: "shell-1", kind: "shell", description: "Start the settings dev server", state: "running", startedAt: ago(3) }] });
+	await openWorker(page, { unowned: true, tasks: [{ id: "shell-1", kind: "shell", description: "Start the settings dev server", state: "running", startedAt: ago(3) }] });
 	// A card footer can only come from a reading, and the board would ask for
 	// one when it mounts, before any card shows. So with the card on screen, a
 	// board that never asked cannot render the footer later.

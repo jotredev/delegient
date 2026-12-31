@@ -234,3 +234,26 @@ it("sends a refused device to the host settings instead of retrying", () => {
 	expect(openGlobalSettings).toHaveBeenCalledWith("remoteHosts", { preserveProject: true });
 	expect(mocks.retryRemoteHosts).not.toHaveBeenCalled();
 });
+
+it("says a remote orchestrator's cached board is offline, and nothing while connected", () => {
+	const view = () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		clients.push(client);
+		return render(<QueryClientProvider client={client}>
+			<TooltipProvider><SessionsBoard hostId="box-a" projectId="shared" orchestratorId="orch" /></TooltipProvider>
+		</QueryClientProvider>);
+	};
+	mocks.workspaces["box-a"].sessions = [
+		{ ...worker("box-a"), id: "orch", kind: "orchestrator" },
+		{ ...worker("box-a"), orchestratorSessionId: "orch" },
+	];
+
+	const connected = view();
+	expect(screen.queryByTestId("host-offline")).toBeNull();
+	connected.unmount();
+
+	mocks.connected = [];
+	view();
+	expect(screen.getByTestId("host-offline")).toHaveTextContent("Updated 12m ago");
+	expect(screen.getByTestId("board-session-card")).toBeInTheDocument();
+});

@@ -38,6 +38,12 @@ describe("ProjectBoardEmpty", () => {
 		expect(screen.getByText(/The orchestrator already has a conversation/)).toBeInTheDocument();
 	});
 
+	// An orchestrator's workers show on its own Board tab, not on this screen.
+	it.each([false, true])("does not promise that workers will show up here (orchestrator started: %s)", (started) => {
+		renderWithQuery(<ProjectBoardEmpty actions={null} orchestratorStarted={started} />);
+		expect(screen.getByTestId("project-board-empty")).not.toHaveTextContent(/\bhere\b/);
+	});
+
 	it("uses the shared folder cards for project actions", async () => {
 		const actions = makeActions();
 		renderWithQuery(<ProjectBoardEmpty projectActions={actions} />);

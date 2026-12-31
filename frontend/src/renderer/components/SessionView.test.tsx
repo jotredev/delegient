@@ -271,6 +271,12 @@ vi.mock("./workflow/WorkflowTab", async (importOriginal) => ({
 	),
 }));
 
+vi.mock("./SessionsBoard", () => ({
+	SessionsBoard: ({ projectId, orchestratorId }: { projectId?: string; orchestratorId?: string }) => (
+		<div data-orchestrator={orchestratorId} data-project={projectId} data-testid="orchestrator-board" />
+	),
+}));
+
 const { workspaces, workspaceQueryState, shellTerminalsState } = vi.hoisted(() => {
 	const worker = {
 		id: "sess-1",
@@ -7415,5 +7421,37 @@ describe("SessionView workflow tab", () => {
 		workflowPlanState.plan = plan("sess-orch");
 		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
 		expect(screen.getByTestId("auxiliary-tab-order-tui-sess-orch")).toHaveTextContent(/^workflow/);
+	});
+});
+
+describe("SessionView board tab", () => {
+	beforeEach(() => {
+		workflowPlanState.plan = null;
+	});
+
+	it("is there for an orchestrator with no plan and no workers, and shows its own board", () => {
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.queryByTestId("orchestrator-board")).toBeNull();
+		fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+		expect(screen.getByTestId("orchestrator-board")).toHaveAttribute("data-orchestrator", "sess-orch");
+		expect(screen.getByTestId("orchestrator-board")).toHaveAttribute("data-project", "proj-1");
+		expect(screen.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true");
+		fireEvent.click(screen.getByRole("button", { name: "select agent tab" }));
+		expect(screen.queryByTestId("orchestrator-board")).toBeNull();
+	});
+
+	it("sits right after Workflow, and each takes the view from the other", () => {
+		workflowPlanState.plan = workflowDemoPlan("midflight", "sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.getByTestId("auxiliary-tab-order-tui-sess-orch")).toHaveTextContent(/^workflow\W*board/);
+		fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+		expect(screen.getByTestId("workflow-tab")).toHaveAttribute("data-active", "false");
+		fireEvent.click(screen.getByRole("tab", { name: "Workflow of issue #40" }));
+		expect(screen.queryByTestId("orchestrator-board")).toBeNull();
+	});
+
+	it("is not a worker's", () => {
+		render(<SessionView projectId="proj-1" sessionId="sess-1" />);
+		expect(screen.queryByRole("tab", { name: "Board" })).toBeNull();
 	});
 });
