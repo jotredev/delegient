@@ -70,7 +70,18 @@ const buttonVariants = cva(
 				/** Fully rounded — prompt chips and composer pills only. */
 				pill: "rounded-full",
 			},
+			/** A long label takes several lines; the size becomes its smallest height. */
+			wrap: {
+				true: "max-w-full whitespace-normal break-words py-1",
+				false: "",
+			},
 		},
+		compoundVariants: [
+			{ wrap: true, size: "xs", className: "h-auto min-h-7" },
+			{ wrap: true, size: "sm", className: "h-auto min-h-8" },
+			{ wrap: true, size: "default", className: "h-auto min-h-9" },
+			{ wrap: true, size: "lg", className: "h-auto min-h-10" },
+		],
 		defaultVariants: {
 			variant: "primary",
 			size: "default",
@@ -85,12 +96,12 @@ export interface ButtonProps
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-	({ asChild = false, className, shape, size, variant, ...props }, ref) => {
+	({ asChild = false, className, shape, size, variant, wrap, ...props }, ref) => {
 		const Comp = asChild ? Slot : "button";
 		const resolvedSize = variant === "link" ? "none" : size;
 		return (
 			<Comp
-				className={cn(buttonVariants({ variant, size: resolvedSize, shape, className }))}
+				className={cn(buttonVariants({ variant, size: resolvedSize, shape, wrap, className }))}
 				ref={ref}
 				{...props}
 			/>

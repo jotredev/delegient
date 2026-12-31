@@ -36,6 +36,24 @@ describe("Button", () => {
 		expect(screen.getByRole("button")).toHaveClass(cls);
 	});
 
+	it.each([
+		["xs", "min-h-7", "h-7"],
+		["sm", "min-h-8", "h-8"],
+		["default", "min-h-9", "h-9"],
+		["lg", "min-h-10", "h-10"],
+	] as const)("wrap lets a %s label take several lines, no shorter than the size", (size, floor, height) => {
+		render(
+			<>
+				<Button size={size} wrap>A long label</Button>
+				<Button size={size}>Short</Button>
+			</>,
+		);
+		const [wrapping, plain] = screen.getAllByRole("button");
+		expect(wrapping).toHaveClass("whitespace-normal", floor);
+		expect(wrapping).not.toHaveClass("whitespace-nowrap", height);
+		expect(plain).toHaveClass("whitespace-nowrap", height);
+	});
+
 	it("secondary and outline are a piece fill", () => {
 		render(
 			<>

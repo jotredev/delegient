@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 	navigate: vi.fn(),
 	post: vi.fn(),
 	del: vi.fn(),
+	patch: vi.fn(),
 	draft: vi.fn(),
 }));
 
@@ -31,7 +32,7 @@ vi.mock("../../lib/api-client", async (importOriginal) => ({
 		}),
 		POST: h.post,
 		DELETE: h.del,
-		PATCH: vi.fn(async () => ({ data: {} })),
+		PATCH: h.patch,
 	},
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -54,7 +55,10 @@ vi.mock("../chat/TurnSettingsBar", () => ({
 	),
 }));
 vi.mock("../../hooks/useAgentReadinessQuery", () => ({ useAgentReadinessQuery: () => ({ data: undefined }) }));
-vi.mock("../../hooks/useWorkspaceQuery", () => ({ useWorkspaceQuery: () => ({ data: [{ id: "app", name: "app" }] }) }));
+vi.mock("../../hooks/useWorkspaceQuery", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../hooks/useWorkspaceQuery")>()),
+	useWorkspaceQuery: () => ({ data: [{ id: "app", name: "app" }] }),
+}));
 vi.mock("../settings/MobileDevicesSection", () => ({
 	fetchDevices: async () => [],
 	isPhone: () => true,
@@ -108,6 +112,7 @@ beforeEach(() => {
 	h.draft.mockReset();
 	h.post.mockReset().mockResolvedValue({ data: {} });
 	h.del.mockReset().mockResolvedValue({ data: {} });
+	h.patch.mockReset().mockResolvedValue({ data: {} });
 });
 
 describe("planning column", () => {
@@ -140,6 +145,24 @@ describe("planning column", () => {
 		await user.tab();
 		expect(options).toHaveFocus();
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Options");
+	});
+
+	it("renames a chat from its menu and lists the new name", async () => {
+		h.chats = [chat("s1", "First")];
+		h.patch.mockImplementation(async (_path, { body }) => {
+			h.chats = [chat("s1", body.displayName)];
+			return { data: {} };
+		});
+		const user = userEvent.setup();
+		show(<PlanningChatList projectId="app" />);
+		await user.click(await screen.findByRole("button", { name: "Options for First" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+		const field = screen.getByRole("textbox", { name: "Chat name" });
+		await user.clear(field);
+		await user.type(field, "Voice notes{Enter}");
+		expect(h.patch).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", { params: { path: { sessionId: "s1" } }, body: { displayName: "Voice notes" } });
+		expect(await screen.findByRole("button", { name: /^Voice notes/ })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /^First/ })).not.toBeInTheDocument();
 	});
 
 	it("says ideas are kept before deleting a chat", async () => {
@@ -203,12 +226,16 @@ describe("idea wall", () => {
 		await waitFor(() => expect(screen.queryByText("Where does it run?")).not.toBeInTheDocument());
 	});
 
-	it("answers from the card with the shared button, long choices wrapping", async () => {
-		h.ideas = [asking];
+	it("shows a long choice in full and answers with it", async () => {
+		const long = "Locally when a model is installed and, if not, in the cloud after telling the person first";
+		h.ideas = [idea("Voice", { status: "needs_you", questions: [{ id: "q1", text: "Where does it run?", options: [long] }] })];
+		const user = userEvent.setup();
 		show(<IdeasWall projectId="app" />);
-		const option = await screen.findByRole("button", { name: "Locally" });
-		expect(option).toHaveClass("bg-(--piece)", "h-auto", "min-h-8", "max-w-full", "whitespace-normal", "break-words");
-		expect(option).not.toHaveClass("whitespace-nowrap", "h-8");
+		const option = await screen.findByRole("button", { name: long });
+		expect(option).toHaveTextContent(long);
+		expect(option).not.toHaveClass("truncate", "whitespace-nowrap");
+		await user.click(option);
+		expect(h.post).toHaveBeenCalledWith(expect.stringContaining("/answer"), expect.objectContaining({ body: { answer: long } }));
 	});
 
 	it("hides done ideas behind a button and filters the rest", async () => {
