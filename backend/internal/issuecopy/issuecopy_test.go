@@ -403,6 +403,10 @@ func TestSingleWorkerFollowsItsPullRequest(t *testing.T) {
 			run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
 			f.sync(orchA)
 			wantFile(t, path, "w.txt", "again\n")
+			// Nor when that head is all that is left to read.
+			run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/pull-7")
+			f.sync(orchA)
+			wantFile(t, path, "w.txt", "again\n")
 		})
 	}
 }
@@ -635,5 +639,104 @@ func TestInterruptedCreationIsRedone(t *testing.T) {
 	}
 	if got := run(t, f.repo, "for-each-ref", "--format=%(refname)", ref+"/creating"); got != "" {
 		t.Fatalf("marker left: %s", got)
+	}
+}
+
+// Offline, a last known ref older than what the copy shows does not move it.
+func TestOfflineIssueBranchNeverGoesBack(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	old := run(t, path, "rev-parse", "HEAD")
+	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
+	f.sync(orchA)
+
+	run(t, f.repo, "update-ref", "refs/delegient/issue-copy/"+string(orchA)+"/target", old)
+	run(t, f.repo, "update-ref", "refs/remotes/origin/feat/1", old)
+	run(t, f.repo, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+	f.sync(orchA)
+	wantFile(t, path, "b.txt", "two\n")
+	if f.copies.Held(orchA) {
+		t.Fatal("held")
+	}
+}
+
+// Without its head ref even a clean copy needs the person to confirm removal.
+func TestUnverifiableCleanCopyNeedsConfirmation(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	run(t, f.repo, "update-ref", "-d", "refs/delegient/issue-copy/"+string(orchA)+"/head")
+	f.push("feat/1", "", map[string]string{"b.txt": "two\n"})
+	f.sync(orchA)
+	wantNoFile(t, path, "b.txt")
+	ctx := context.Background()
+	if err := f.copies.Remove(ctx, f.rec(orchA), false); !errors.Is(err, ports.ErrWorkspaceDirty) {
+		t.Fatalf("remove = %v", err)
+	}
+	if err := f.copies.Remove(ctx, f.rec(orchA), true); err != nil {
+		t.Fatal(err)
+	}
+	wantNoFile(t, path, "a.txt")
+}
+
+// A git that fails proves nothing either: the folder stays and counts as unsaved.
+func TestFailingGitProtectsTheCopy(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	write(t, path, ".git", "not a git file\n")
+	f.sync(orchA)
+	if !f.copies.Held(orchA) {
+		t.Fatal("not held")
+	}
+	ctx := context.Background()
+	if unsaved, err := f.copies.Unsaved(ctx, f.rec(orchA)); !unsaved || err != nil {
+		t.Fatalf("unsaved = %v, %v", unsaved, err)
+	}
+	if err := f.copies.Remove(ctx, f.rec(orchA), false); !errors.Is(err, ports.ErrWorkspaceDirty) {
+		t.Fatalf("remove = %v", err)
+	}
+	wantFile(t, path, "a.txt", "one\n")
+	if err := f.copies.Remove(ctx, f.rec(orchA), true); err != nil {
+		t.Fatal(err)
+	}
+	wantNoFile(t, path, "a.txt")
+}
+
+// An open Files view hears the notice appear and disappear with no other change.
+func TestHeldAloneSignalsAChange(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changes := f.copies.Changes(ctx, orchA)
+	for _, tt := range []struct {
+		content string
+		held    bool
+	}{{"mine\n", true}, {"one\n", false}} {
+		write(t, path, "a.txt", tt.content)
+		f.sync(orchA)
+		select {
+		case <-changes:
+		default:
+			t.Fatalf("no signal for held=%v", tt.held)
+		}
+		if f.copies.Held(orchA) != tt.held {
+			t.Fatalf("held = %v", !tt.held)
+		}
 	}
 }

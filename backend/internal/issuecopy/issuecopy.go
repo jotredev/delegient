@@ -271,7 +271,7 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		}
 		return false, held, err
 	}
-	sha, ok := c.tip(ctx, repo, rec.ID, source)
+	sha, fetched, ok := c.tip(ctx, repo, rec.ID, source)
 	if !ok {
 		if complete {
 			held, _ = c.unsaved(ctx, repo, rec.ID, path)
@@ -284,7 +284,7 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		}
 		return true, false, c.create(ctx, repo, rec.ID, path, sha)
 	}
-	return c.update(ctx, repo, rec.ID, path, sha)
+	return c.update(ctx, repo, rec.ID, path, sha, fetched)
 }
 
 // source is where an orchestrator's delivered work is read from.
@@ -401,7 +401,7 @@ func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 
 // tip fetches the source and returns its commit. Without a connection, or after
 // its branch was deleted, it is the last one this computer knows.
-func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from source) (string, bool) {
+func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from source) (sha string, fetched, ok bool) {
 	// A pull request keeps its own ref: what was fetched of one says nothing
 	// about another.
 	pull := strings.HasPrefix(from.remoteRef, "refs/pull/") || strings.HasPrefix(from.remoteRef, "refs/merge-requests/")
@@ -410,12 +410,14 @@ func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from
 		target = refPrefix + string(id) + "/pull-" + strings.Split(from.remoteRef, "/")[2]
 	}
 	if _, err := git(ctx, repo, "check-ref-format", from.remoteRef); err != nil {
-		return "", false
+		return "", false, false
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	candidates := append([]string{target}, from.localRefs...)
-	if _, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", "origin", "+"+from.remoteRef+":"+target); err != nil {
+	_, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", "origin", "+"+from.remoteRef+":"+target)
+	fetched = err == nil
+	if !fetched {
 		// A pull request's observed head wins over what an earlier fetch kept only
 		// when it is known to come after it, so a copy never goes back.
 		if pull {
@@ -428,10 +430,10 @@ func (c *Copies) tip(ctx context.Context, repo string, id domain.SessionID, from
 	}
 	for _, ref := range candidates {
 		if sha, ok := commit(ctx, repo, ref); ok {
-			return sha, true
+			return sha, fetched, true
 		}
 	}
-	return "", false
+	return "", fetched, false
 }
 
 // DefaultRef names the default branch a copy's changes are read against, or ""
@@ -477,13 +479,10 @@ func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, planned, 
 	return err == nil && parseErr == nil && n > 0
 }
 
-// complete reports a checkout that may hold someone's work. Only one known to be
-// cut short while being created, so never shown to anyone, does not: a lost head
-// ref alone proves nothing and the folder stays protected.
+// complete reports a checkout that may hold someone's work. Only the marker
+// written before creating it, and dropped before anyone is shown it, proves it
+// was cut short. A missing or unreadable ref proves nothing.
 func (c *Copies) complete(ctx context.Context, rec domain.SessionRecord, path string) bool {
-	if _, ok := commit(ctx, path, refPrefix+string(rec.ID)+"/head"); ok {
-		return true
-	}
 	_, creating := commit(ctx, path, refPrefix+string(rec.ID)+"/creating")
 	return !creating
 }
@@ -514,15 +513,20 @@ func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, p
 	return err
 }
 
-func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, path, sha string) (changed, held bool, err error) {
+// update moves a copy to sha. Whatever cannot be verified leaves it held.
+func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, path, sha string, fetched bool) (changed, held bool, err error) {
 	current, ok := commit(ctx, path, "HEAD")
 	if !ok {
-		return false, false, fmt.Errorf("read the checked out commit of %s", path)
+		return false, true, fmt.Errorf("read the checked out commit of %s", path)
 	}
 	head := refPrefix + string(id) + "/head"
+	placed, ok := commit(ctx, repo, head)
+	if !ok {
+		return false, true, nil
+	}
 	dirty, err := dirtyTree(ctx, path)
 	if err != nil {
-		return false, false, err
+		return false, true, err
 	}
 	// Already there, also when a stop fell between the checkout and its ref.
 	if current == sha {
@@ -532,8 +536,14 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 		return false, dirty, err
 	}
 	// A commit or checkout the person made there is theirs to keep, too.
-	if placed, ok := commit(ctx, repo, head); dirty || !ok || placed != current {
+	if dirty || placed != current {
 		return false, true, nil
+	}
+	// Without an answer from origin the copy never goes back.
+	if !fetched {
+		if _, err := git(ctx, repo, "merge-base", "--is-ancestor", sha, current); err == nil {
+			return false, false, nil
+		}
 	}
 	// Ignored files stay: a checkout that would write over one does not happen.
 	if _, err := git(ctx, path, "-c", "core.hooksPath="+os.DevNull, "checkout", "--detach", "--no-overwrite-ignore", sha); err != nil {
@@ -543,22 +553,24 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	return true, false, err
 }
 
-// unsaved reports changes that only the checkout holds.
+// unsaved reports changes that only the checkout holds. What cannot be
+// verified counts as unsaved, so it is only removed when the person confirms.
 func (c *Copies) unsaved(ctx context.Context, repo string, id domain.SessionID, path string) (bool, error) {
 	dirty, err := dirtyTree(ctx, path)
 	if err != nil || dirty {
-		return dirty, err
+		return true, err
 	}
 	current, ok := commit(ctx, path, "HEAD")
-	if !ok {
+	placed, placedOK := commit(ctx, repo, refPrefix+string(id)+"/head")
+	if !ok || !placedOK {
 		return true, nil
 	}
-	if placed, ok := commit(ctx, repo, refPrefix+string(id)+"/head"); ok && current == placed {
+	if current == placed {
 		return false, nil
 	}
 	// Moved onto something a ref already holds, nothing is lost with the folder.
 	refs, err := git(ctx, repo, "for-each-ref", "--contains", current, "--count=1", "--format=%(refname)")
-	return refs == "", err
+	return err != nil || refs == "", err
 }
 
 // Unsaved reports whether removing the orchestrator's copy would lose changes.
@@ -571,7 +583,12 @@ func (c *Copies) Unsaved(ctx context.Context, rec domain.SessionRecord) (bool, e
 	if err != nil || !ok {
 		return true, errors.Join(err, errors.New("issue copy: its project cannot be read"))
 	}
-	return c.unsaved(ctx, project.Path, rec.ID, path)
+	unsaved, err := c.unsaved(ctx, project.Path, rec.ID, path)
+	if err != nil {
+		// Reported as unsaved, not as a failure, so the person can still confirm.
+		c.log.Warn("issue copy: cannot be verified", "session", rec.ID, "error", err)
+	}
+	return unsaved, nil
 }
 
 // Remove deletes the orchestrator's copy, and nothing else. Without force a
