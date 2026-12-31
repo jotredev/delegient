@@ -241,6 +241,10 @@ func TestNothingToShowKeepsTheOrchestratorFolder(t *testing.T) {
 			run(t, f.uploader, "push", "-f", "origin", "main:feat/1")
 			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/1", DefaultBranch: "main"}
 		}},
+		{"issue branch with only its empty start commit", func(f *fixture) {
+			f.push("feat/1", "main", nil)
+			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/1", DefaultBranch: "main"}
+		}},
 		{"issue branch that does not exist", func(f *fixture) {
 			f.store.plans[orchA] = domain.WorkflowPlan{IssueBranch: "feat/none", DefaultBranch: "main"}
 		}},
@@ -1191,5 +1195,120 @@ func TestIssueBranchAheadOfAStaleMainIsNotDelivery(t *testing.T) {
 	base := f.copies.DefaultRef(context.Background(), f.rec(orchA))
 	if changed := run(t, path, "diff", "--name-only", run(t, path, "merge-base", base, "HEAD"), "HEAD"); changed != "part.txt" {
 		t.Fatalf("changed = %q against %q", changed, base)
+	}
+}
+
+// Retries of one step leave several unbound workers: the newest pull request of
+// theirs is followed, and a try without one hides nothing.
+func TestRetriedStepFollowsTheNewestPullRequest(t *testing.T) {
+	f := newFixture(t)
+	first := f.push("first", "main", map[string]string{"first.txt": "1\n"})
+	run(t, f.uploader, "push", "origin", "first:refs/pull/1/head")
+	for _, id := range []domain.SessionID{workerA, workerB} {
+		worker := f.store.sessions[id]
+		worker.IssueID, worker.OrchestratorSessionID = "5", orchA
+		f.store.sessions[id] = worker
+	}
+	merged := pull(1, first)
+	merged.Merged = true
+	f.store.prs[workerA] = []domain.PullRequest{merged}
+	f.store.plans[orchA] = domain.WorkflowPlan{IssueNumber: 5}
+
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	wantFile(t, path, "first.txt", "1\n")
+
+	second := f.push("second", "main", map[string]string{"second.txt": "2\n"})
+	run(t, f.uploader, "push", "origin", "second:refs/pull/2/head")
+	f.store.set(func() { f.store.prs[workerB] = []domain.PullRequest{pull(2, second)} })
+	f.sync(orchA)
+	wantFile(t, path, "second.txt", "2\n")
+}
+
+func TestDroppedPlanRetiresTheCopy(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	f.store.set(func() { delete(f.store.plans, orchA) })
+	write(t, path, "a.txt", "mine\n")
+	f.sync(orchA)
+	if _, ok := f.dir(orchA); !ok || !f.copies.Held(orchA) {
+		t.Fatal("changes hidden")
+	}
+	write(t, path, "a.txt", "one\n")
+	f.sync(orchA)
+	if got, ok := f.dir(orchA); ok {
+		t.Fatalf("still shows %s", got)
+	}
+}
+
+// A new issue whose branch this computer already has is shown offline, even when
+// that goes back from what the copy held.
+func TestOfflineNewIssueWithAKnownBranchIsShown(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchB, workerB, "feat/two", "two.txt")
+	f.issuePlan(orchA, workerA, "feat/one", "one.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	run(t, f.repo, "fetch", "origin")
+	f.unplug()
+	next := f.store.plans[orchB]
+	next.IssueNumber = 2
+	next.Nodes[0].WorkerSessionID = workerA
+	f.store.set(func() {
+		f.store.plans[orchA] = next
+		f.store.prs[workerA] = []domain.PullRequest{{Number: 2, Merged: true, TargetBranch: "feat/two"}}
+	})
+	f.sync(orchA)
+	wantFile(t, path, "two.txt", "one\n")
+	wantNoFile(t, path, "one.txt")
+}
+
+func TestUpdateDownloadsOncePerRemote(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("no copy")
+	}
+	trace := filepath.Join(t.TempDir(), "trace")
+	t.Setenv("GIT_TRACE", trace)
+	f.sync(orchA)
+	out, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(out), "built-in: git fetch "); got != 1 {
+		t.Fatalf("fetches = %d\n%s", got, out)
+	}
+}
+
+// Once the issue reaches main, an existing copy stays; without a merged part to
+// prove a delivery, none is created for it.
+func TestIssueMergedIntoMain(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	f.issuePlan(orchB, workerB, "feat/2", "b.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	run(t, f.uploader, "push", "origin", "feat/1:main")
+	f.sync(orchA)
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("copy retired")
+	}
+	wantFile(t, path, "a.txt", "one\n")
+
+	run(t, f.uploader, "push", "-f", "origin", "feat/2:main")
+	f.store.set(func() { f.store.prs[workerB] = nil })
+	if got, ok := f.dir(orchB); ok {
+		t.Fatalf("shows %s", got)
 	}
 }

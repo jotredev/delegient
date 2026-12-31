@@ -289,7 +289,7 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		return c.retire(ctx, repo, rec.ID, path)
 	}
 	other := complete && c.otherIssue(ctx, repo, rec.ID, source.issue)
-	sha, fetched, ok := c.tip(ctx, project, rec.ID, source)
+	sha, tracking, fetched, ok := c.tip(ctx, project, rec.ID, source)
 	if !ok {
 		switch {
 		case !complete:
@@ -301,8 +301,6 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 		held, _ = c.unsaved(ctx, repo, rec.ID, path)
 		return false, held, nil
 	}
-	// Read once, so what counts as delivered and what Files compares with agree.
-	tracking := fetchDefault(ctx, project, source)
 	nothing := !source.delivered && !aheadOfDefault(ctx, project, tracking, source.defaultBranch, sha)
 	if !complete {
 		if nothing {
@@ -388,29 +386,6 @@ func (c *Copies) setInactive(ctx context.Context, repo string, id domain.Session
 	}
 	_, err := git(ctx, repo, args...)
 	return err == nil, err
-}
-
-// fetchDefault refreshes the default branch of the repository the source is in,
-// which this clone or a fork's origin can lag behind, and returns its tracking
-// ref. Offline, whatever an earlier fetch left there still serves.
-func fetchDefault(ctx context.Context, project domain.ProjectRecord, from source) string {
-	planned := from.defaultBranch
-	if planned == "" && from.pull != nil {
-		planned = from.pull.TargetBranch
-	}
-	remote, ok := remoteOf(ctx, project.Path, from.pull)
-	if !ok {
-		return ""
-	}
-	branch := defaultBranchName(ctx, project, planned)
-	tracking := "refs/remotes/" + remote + "/" + branch
-	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
-	defer cancel()
-	_, _ = git(fetchCtx, project.Path, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+refs/heads/"+branch+":"+tracking)
-	if _, ok := commit(ctx, project.Path, tracking); !ok {
-		return ""
-	}
-	return tracking
 }
 
 // setBase records what the copy is compared with. Without tracking, a pull
@@ -524,12 +499,17 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	}
 
 	// Without an issue branch only a single worker has one thing to follow.
-	if len(workers) != 1 || parts > 1 {
+	// Several workers then are tries at the same step.
+	if len(workers) == 0 || parts > 1 {
 		return source{}, false, nil
 	}
-	prs, err := c.store.ListPRsBySession(ctx, workers[0])
-	if err != nil {
-		return source{}, false, fmt.Errorf("list pull requests: %w", err)
+	var prs []domain.PullRequest
+	for _, id := range workers {
+		of, err := c.store.ListPRsBySession(ctx, id)
+		if err != nil {
+			return source{}, false, fmt.Errorf("list pull requests: %w", err)
+		}
+		prs = append(prs, of...)
 	}
 	pr, ok := followedPR(prs)
 	if !ok {
@@ -551,7 +531,7 @@ func (c *Copies) source(ctx context.Context, rec domain.SessionRecord) (source, 
 	return out, true, nil
 }
 
-// followedPR is the worker's newest open pull request, or else the newest
+// followedPR is the newest open pull request, or else the newest
 // merged one.
 func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 	var best domain.PullRequest
@@ -568,8 +548,10 @@ func followedPR(prs []domain.PullRequest) (domain.PullRequest, bool) {
 }
 
 // tip fetches the source and returns its commit. Without a connection, or after
-// its branch was deleted, it is the last one this computer knows.
-func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) (sha string, fetched, ok bool) {
+// its branch was deleted, it is the last one this computer knows. tracking is
+// the default branch of the source's repository, which this clone or a fork's
+// origin can lag behind, or "" when this computer has none.
+func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, from source) (sha, tracking string, fetched, ok bool) {
 	repo := project.Path
 	// Each branch and pull request keeps its own ref: what was fetched of one
 	// says nothing about another.
@@ -579,14 +561,26 @@ func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domai
 	}
 	target := c.ref(id, name)
 	if _, err := git(ctx, repo, "check-ref-format", from.remoteRef); err != nil {
-		return "", false, false
+		return "", "", false, false
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	candidates := append([]string{target}, from.localRefs...)
 	if remote, ok := remoteOf(ctx, repo, from.pull); ok {
-		_, err := git(fetchCtx, repo, "fetch", "--no-tags", "--no-write-fetch-head", remote, "+"+from.remoteRef+":"+target)
-		fetched = err == nil
+		planned := from.defaultBranch
+		if planned == "" && from.pull != nil {
+			planned = from.pull.TargetBranch
+		}
+		branch := defaultBranchName(ctx, project, planned)
+		head, track := "refs/heads/"+branch, "refs/remotes/"+remote+"/"+branch
+		specs := []string{"+" + from.remoteRef + ":" + target}
+		if _, err := git(ctx, repo, "check-ref-format", head); err == nil {
+			specs = append(specs, "+"+head+":"+track)
+		}
+		fetched = download(fetchCtx, repo, remote, specs, from.remoteRef, head)
+		if _, ok := commit(ctx, repo, track); ok {
+			tracking = track
+		}
 	}
 	// A pull request's observed head wins over what an earlier fetch kept only
 	// when it is known to come after it, so a copy never goes back.
@@ -599,10 +593,34 @@ func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domai
 	}
 	for _, ref := range candidates {
 		if sha, ok := commit(ctx, repo, ref); ok {
-			return sha, fetched, true
+			return sha, tracking, fetched, true
 		}
 	}
-	return "", fetched, false
+	return "", tracking, fetched, false
+}
+
+// download reads the source (specs[0]) and its default branch in one go. Only
+// when the remote lacks one of them is the other asked for alone. It reports
+// whether the source was read.
+func download(ctx context.Context, repo, remote string, specs []string, sourceRef, head string) bool {
+	fetch := func(specs ...string) error {
+		args := append([]string{"fetch", "--no-tags", "--no-write-fetch-head", remote}, specs...)
+		_, err := git(ctx, repo, args...)
+		return err
+	}
+	err := fetch(specs...)
+	if err == nil {
+		return true
+	}
+	missing := func(ref string) bool { return strings.Contains(err.Error()+"\n", "remote ref "+ref+"\n") }
+	switch {
+	case len(specs) < 2:
+	case missing(sourceRef):
+		_ = fetch(specs[1])
+	case missing(head):
+		return fetch(specs[0]) == nil
+	}
+	return false
 }
 
 // remoteOf is where a source is fetched from. A branch comes from origin. A
@@ -687,6 +705,7 @@ func defaultRef(ctx context.Context, project domain.ProjectRecord, planned strin
 	return ""
 }
 
+// aheadOfDefault reports whether sha holds something the default branch lacks.
 func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, tracking, planned, sha string) bool {
 	base := tracking
 	if base == "" {
@@ -695,9 +714,11 @@ func aheadOfDefault(ctx context.Context, project domain.ProjectRecord, tracking,
 	if base == "" {
 		return false
 	}
-	count, err := git(ctx, project.Path, "rev-list", "--count", base+".."+sha)
-	n, parseErr := strconv.Atoi(count)
-	return err == nil && parseErr == nil && n > 0
+	// Content since the common base, not commits: an issue branch starts with
+	// an empty one.
+	_, err := git(ctx, project.Path, "diff", "--quiet", base+"..."+sha, "--")
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() == 1
 }
 
 // complete reports a checkout that may hold someone's work. Only the marker
@@ -939,7 +960,7 @@ func commit(ctx context.Context, dir, ref string) (string, bool) {
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := process.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	// Nobody is there to answer a prompt.
-	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GIT_OPTIONAL_LOCKS=0")
+	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
 	process.ConfigureTreeCancellation(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
