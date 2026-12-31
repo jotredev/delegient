@@ -24,6 +24,8 @@ func TestMovedSessionCannotRunHereAgain(t *testing.T) {
 }
 
 func (f *fakeStore) EndSessionMoveStarted(_ context.Context, id domain.SessionID, _ time.Time) (bool, error) {
+	f.rowsMu.Lock()
+	defer f.rowsMu.Unlock()
 	rec, ok := f.sessions[id]
 	if !ok || rec.MovedTo != nil {
 		return false, nil
