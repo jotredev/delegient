@@ -153,6 +153,10 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 		"register the plan again adding `finalPrUrl`",
 		"--issue <n>`, without `--base`",
 		"`Closes #<n>`",
+		"`Closes owner/repo#<n>` if the issue is in another repository",
+		"If the project has no CI",
+		"saying no CI ran",
+		"Pending checks are still waited for",
 		"one review, requested as soon as the PR is ready, without waiting for CI",
 		"delegient review trigger <worker-session-id>",
 		"a CI failure also goes to its worker",
@@ -162,7 +166,10 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 			t.Fatalf("normal case missing %q:\n%s", want, got[normal:split])
 		}
 	}
-	for _, want := range []string{"3 at most", "none depending on another", "end-to-end tests included"} {
+	if want := "A bug that the work of an issue in progress caused or left out goes to the worker of that work"; !strings.Contains(got, want) {
+		t.Fatalf("prompt missing %q:\n%s", want, got)
+	}
+	for _, want := range []string{"full references for another repository", "tell the person no CI ran", "3 at most", "none depending on another", "end-to-end tests included"} {
 		if !strings.Contains(got[split:], want) {
 			t.Fatalf("split rules missing %q:\n%s", want, got[split:])
 		}
@@ -182,6 +189,7 @@ func TestOrchestratorPrompt_DoesNotStopToAskWhileWorkCanAdvance(t *testing.T) {
 		"do not open it while anything can move forward or workers are running",
 		"as a statement",
 		"blocks everything",
+		"all pending ones in one question",
 		"before starting",
 	} {
 		if !strings.Contains(got, want) {
@@ -199,6 +207,7 @@ func TestWorkerPrompt_RunsOnlyTheTestsOfWhatItTouched(t *testing.T) {
 		"no CI that runs them",
 		"Project rules and the person override",
 		"`Closes #<n>`",
+		"`Closes owner/repo#<n>` if the issue is in another repository",
 		"do not wait for CI",
 	} {
 		if !strings.Contains(got, want) {
