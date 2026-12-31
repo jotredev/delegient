@@ -152,7 +152,11 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 	// The queue counts places for the whole project, so its "of limit" only
 	// matches a board that is the whole project: no orchestrator has its own.
 	const wholeProject = !embedded && !allSessions.some(hasOwnBoard);
-	const liveSessions = workerSessions(scopedSessions).filter((session) => !session.needsResume || isArchivedSession(session));
+	const listsOnBoard = (session: WorkspaceSession) => !session.needsResume || isArchivedSession(session);
+	const liveSessions = workerSessions(scopedSessions).filter(listsOnBoard);
+	// The empty state says the project has no workers, so it asks the whole
+	// project: a board whose workers all belong to orchestrators is empty lanes.
+	const projectHasWorkers = workerSessions(allSessions).some(listsOnBoard);
 	const demoWorkspaceId = projectId ?? workspaces[0]?.id;
 	const sessions = !embedded && !hostId && usesPreviewWorkspaceData && demoWorkspaceId && liveSessions.length === 0
 		? demoBoardSessions(demoWorkspaceId)
@@ -326,14 +330,14 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 		isSuccess: localWorkspaceQuery.isSuccess,
 		isError: localWorkspaceQuery.isError,
 		hasProjects: workspaces.length > 0,
-		hasWorkerSessions: liveSessions.length > 0,
+		hasWorkerSessions: projectHasWorkers,
 	});
 	const showStartup = !embedded && !hostId && presentation.showStartup;
 	const showWelcome = !embedded && !hostId && presentation.showWelcome;
 	// An orchestrator's board stays its lanes when empty, and a waiting task
 	// with no worker yet still needs the board to be listed on.
 	const showProjectEmpty = !embedded && waitingEntries.length === 0 && (hostId
-		? connected && remoteProjectQuery.isSuccess && Boolean(workspace) && liveSessions.length === 0
+		? connected && remoteProjectQuery.isSuccess && Boolean(workspace) && !projectHasWorkers
 		: presentation.showProjectEmpty);
 	// Memory and CPU monitoring is a developer tool: the light, the card chips
 	// and the window behind them only exist with Diagnostics on in Developer mode.
@@ -426,15 +430,16 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 		</>
 	);
 
-	const hasVisibleBoard = !activeTerminal
+	const showsLanes = !activeTerminal
 		&& !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
 		&& !(!hostId && (presentation.workspaceStartupState === "error" || localWorkspaceQuery.isError))
 		&& !(hostOffline && !workspace)
 		&& !(hostId && !workspace)
 		&& !showWelcome
 		&& !showProjectEmpty
-		&& !searchMissed
-		&& boardSessions.length > 0;
+		&& !searchMissed;
+	// Empty lanes keep the board's colours; only cards make an entrance.
+	const hasVisibleBoard = showsLanes && boardSessions.length > 0;
 
 	// Staggered GSAP entrance matching the kanban mockup when opening a project board.
 	const lastAnimatedScopeRef = useRef<string | null>(null);
@@ -491,7 +496,7 @@ export function SessionsBoard({ projectId, hostId, orchestratorId }: SessionsBoa
 	return (
 		<div
 			className="relative flex h-full min-h-0 flex-col bg-background text-foreground"
-			data-board-has-sessions={hasVisibleBoard ? "true" : undefined}
+			data-board-has-sessions={showsLanes ? "true" : undefined}
 			data-testid="board"
 			data-telemetry-surface="board"
 			ref={boardRef}

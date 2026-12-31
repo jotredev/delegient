@@ -2814,6 +2814,16 @@ describe("one board per orchestrator", () => {
 		expect(dialog).not.toHaveTextContent("task a-old");
 	});
 
+	it("keeps the project's board as empty lanes when orchestrators hold every worker", () => {
+		workspaceQueryMock.mockReturnValue({ data: [workspaceWithSessions([orchestrator("orch-a"), worker("a1", "orch-a")])], isSuccess: true, isError: false });
+		getMock.mockReset().mockResolvedValue({ data: { active: 1, limit: null, entries: [] } });
+		renderScoped();
+		expect(screen.queryByText("No workers in this project yet")).toBeNull();
+		expect(screen.getAllByTestId("board-column").length).toBeGreaterThan(0);
+		expect(screen.queryByTestId("board-session-card")).toBeNull();
+		expect(screen.getByTestId("board")).toHaveAttribute("data-board-has-sessions", "true");
+	});
+
 	it("keeps an orchestrator's empty board as empty lanes", () => {
 		workspaceQueryMock.mockReturnValue({ data: [workspaceWithSessions([orchestrator("orch-a")])], isSuccess: true, isError: false });
 		getMock.mockReset().mockResolvedValue({ data: { active: 0, limit: null, entries: [] } });
