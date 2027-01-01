@@ -6,6 +6,7 @@ import { useUiStore } from "../../stores/ui-store";
 import { apiErrorMessage } from "../../lib/api-client";
 import { useCueHost, useInvokeCueMutation, useProjectCuesQuery } from "../../hooks/useCuesQuery";
 import { fetchProjectCues, invokeCloudCue, projectCuesQueryKey, type CueDTO } from "../../lib/cues";
+import { showShellTerminalNotice } from "../../lib/shell-terminal-notice";
 import { shellTerminalsQueryKey, toShellTerminal, useOpenShellTerminal, type ShellTerminal } from "../../hooks/useShellTerminals";
 import { markTerminalHandleFresh } from "../../lib/fresh-terminal-handles";
 import { terminalShellRequestValue, useTerminalShellStore } from "../../stores/terminal-shell-store";
@@ -179,6 +180,7 @@ function CueRunMenuTrigger({
 			rememberLastRunCue(projectId, cue.id);
 			if (result.kind === "command") {
 				if (!result.shellTerminal) throw new Error(t("cues.invokeFailed"));
+				showShellTerminalNotice(result.shellTerminal.notice);
 				const terminal = toShellTerminal(result.shellTerminal);
 				if (!queryClient.getQueryData<ShellTerminal[]>(shellTerminalsQueryKey)?.some(
 					(item) => item.handleId === terminal.handleId,

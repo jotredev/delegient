@@ -155,7 +155,7 @@ describe("host-scoped shell terminals", () => {
 		]));
 
 		expect(remoteA.POST).toHaveBeenCalledWith("/api/v1/shell-terminals", {
-			body: { startOnAttach: true, title: "Terminal 1", projectId: "project-a", sessionId: "same-session" },
+			body: { startOnAttach: true, withEnvFiles: true, title: "Terminal 1", projectId: "project-a", sessionId: "same-session" },
 		});
 		expect(postMock).not.toHaveBeenCalled();
 		expect(shellStoreMock.load).not.toHaveBeenCalled();
@@ -225,7 +225,7 @@ describe("useOpenShellTerminal", () => {
 
 		expect(shellStoreMock.load).toHaveBeenCalledOnce();
 		expect(postMock).toHaveBeenCalledWith("/api/v1/shell-terminals", {
-			body: { startOnAttach: true, projectId: "project-1", shell: "git-bash" },
+			body: { startOnAttach: true, withEnvFiles: true, projectId: "project-1", shell: "git-bash" },
 		});
 	});
 
@@ -239,7 +239,7 @@ describe("useOpenShellTerminal", () => {
 		await act(async () => result.current.mutateAsync({ shell: "C:\\Tools\\bash.exe" }));
 
 		expect(postMock).toHaveBeenCalledWith("/api/v1/shell-terminals", {
-			body: { startOnAttach: true, shell: "C:\\Tools\\bash.exe" },
+			body: { startOnAttach: true, withEnvFiles: true, shell: "C:\\Tools\\bash.exe" },
 		});
 	});
 
@@ -253,7 +253,7 @@ describe("useOpenShellTerminal", () => {
 
 		expect(shellStoreMock.load).toHaveBeenCalled();
 		expect(postMock).toHaveBeenCalledWith("/api/v1/shell-terminals", {
-			body: { startOnAttach: true, shell: "/opt/homebrew/bin/fish" },
+			body: { startOnAttach: true, withEnvFiles: true, shell: "/opt/homebrew/bin/fish" },
 		});
 	});
 
@@ -820,5 +820,42 @@ describe("closing an ended tab while it reopens", () => {
 		await expectReplacementDestroyed(deletes, queryClient);
 		deletes[0].finish({ error: { code: "SHELL_TERMINAL_NOT_FOUND" } });
 		await waitFor(() => expect(result.current.close.isSuccess).toBe(true));
+	});
+});
+
+describe("project .env values in a copy's terminals", () => {
+	const wrapper = ({ children }: { children: ReactNode }) => (
+		<QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+	);
+
+	it("are not asked for by a terminal an agent requested", async () => {
+		postMock.mockResolvedValue({ data: { shellTerminal: { ...shells[0] } } });
+		const { result } = renderHook(() => useOpenShellTerminal(), { wrapper });
+		await act(async () => {
+			await result.current.mutateAsync({ sessionId: "s", withoutEnvFiles: true });
+		});
+		expect(postMock.mock.calls[0][1].body).toMatchObject({ withEnvFiles: false });
+	});
+
+	it("are passed again on reopening, but never to a resumed agent", async () => {
+		postMock.mockResolvedValue({ data: { shellTerminal: { ...shells[0] } } });
+		const { result } = renderHook(() => useReopenShellTerminal(), { wrapper });
+		await act(async () => {
+			await result.current.mutateAsync({ handleId: "one" });
+			await result.current.mutateAsync({ handleId: "two", resumeAgent: true });
+		});
+		expect(postMock.mock.calls[0][1].body).toMatchObject({ withEnvFiles: true });
+		expect(postMock.mock.calls[1][1].body).not.toHaveProperty("withEnvFiles");
+	});
+
+	it("warns about busy ports when the terminal opens", async () => {
+		const toast = vi.spyOn(useUiStore.getState(), "showGlobalToast");
+		postMock.mockResolvedValue({ data: { shellTerminal: { ...shells[0], notice: { busyPorts: [3100, 4100] } } } });
+		const { result } = renderHook(() => useOpenShellTerminal(), { wrapper });
+		await act(async () => {
+			await result.current.mutateAsync({ sessionId: "s" });
+		});
+		expect(toast).toHaveBeenCalledWith(expect.stringContaining("3100, 4100"), expect.any(String), "info");
+		toast.mockRestore();
 	});
 });

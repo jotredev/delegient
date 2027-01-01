@@ -31,6 +31,9 @@ type ProjectConfig struct {
 	// Env are extra environment variables forwarded into worker session
 	// runtimes. The DELEGIENT_ namespace is reserved for Delegient-owned variables.
 	Env map[string]string `json:"env,omitempty"`
+	// PortOverrides corrects, by variable name, which ports move in a
+	// session's copy: "move" or "keep". It holds names only.
+	PortOverrides map[string]string `json:"portOverrides,omitempty"`
 	// Symlinks are repo-relative paths symlinked into each session workspace.
 	Symlinks []string `json:"symlinks,omitempty"`
 	// PostCreate are shell commands run in the workspace after it is created,
@@ -294,6 +297,11 @@ func (c ProjectConfig) Validate() error {
 	}
 	if c.MaxParallelWorkers != nil && !slices.Contains(AllowedMaxParallelWorkers, *c.MaxParallelWorkers) {
 		return fmt.Errorf("maxParallelWorkers: %d is not one of 1, 3, 5, 10, 20 or 0 (unlimited)", *c.MaxParallelWorkers)
+	}
+	for name, override := range c.PortOverrides {
+		if !validEnvName(name) || (override != "move" && override != "keep") {
+			return fmt.Errorf("portOverrides %q: must be \"move\" or \"keep\"", name)
+		}
 	}
 	seenEnv := make(map[string]bool, len(c.Env))
 	for key, value := range c.Env {

@@ -70,6 +70,15 @@ inside this session's workspace.
 - Only this session's own terminal tabs can be driven. The agent tab, reviewers,
   other sessions' terminals and Delegient's login terminals are refused.
 
+## Project values and ports
+
+- A terminal you open has no `.env` values; in a session copy it has the copy's
+  own ports. Use the port in your environment, not the one written in the main
+  folder's files.
+- A terminal the user opened with the project's `.env` values refuses `read`,
+  `run`, `send` and `interrupt` (`PANE_TERMINAL_PRIVATE`). Open your own with
+  `delegient pane split terminal`.
+
 ## Rules
 
 - Run `delegient pane` first and use the keys it prints; do not guess handle ids.

@@ -3084,6 +3084,7 @@ type OpenShellTerminalRequest struct {
 	Title         string `json:"title,omitempty" description:"Tab title for the new shell, for a client that already shows its tab. Trimmed; omitted or empty numbers it after the existing shells (Terminal N)."`
 	Cols          int    `json:"cols,omitempty" description:"Initial terminal columns. With rows, the shell starts immediately at this grid instead of waiting for the client to attach (startOnAttach is then ignored)."`
 	Rows          int    `json:"rows,omitempty" description:"Initial terminal rows. See cols."`
+	WithEnvFiles  bool   `json:"withEnvFiles,omitempty" description:"In a session's copy of a project, give the terminal the values of the project's .env files. Only for terminals a person opens: agents cannot read or type into them. Omitted, the terminal gets the copy's ports and nothing else from those files."`
 }
 
 // UpdateShellTerminalRequest is the body of PATCH /api/v1/shell-terminals/{handleId}.
@@ -3105,14 +3106,44 @@ type ShellTerminalResponse struct {
 	CreatedAt     time.Time  `json:"createdAt"`
 	EndedAt       *time.Time `json:"endedAt,omitempty" description:"When the shell's process was found gone. Present only for an ended shell, which can be reopened or closed but not attached."`
 	ResumeHarness string     `json:"resumeHarness,omitempty" description:"For an ended shell, the coding agent that was running in it, which reopening with resumeAgent resumes."`
+	// Notice is present only on the response that opened the terminal.
+	Notice *ShellTerminalNotice `json:"notice,omitempty" description:"What the person should know about the terminal just opened in a session's copy."`
+}
+
+// ProjectPortVariablesResponse is the body of GET /api/v1/projects/{id}/port-variables.
+type ProjectPortVariablesResponse struct {
+	Variables    []ProjectPortVariable `json:"variables"`
+	SkippedFiles []ProjectSkippedFile  `json:"skippedFiles"`
+}
+
+// ProjectPortVariable is one variable by name. It never carries a value.
+type ProjectPortVariable struct {
+	Name     string `json:"name"`
+	Moved    bool   `json:"moved" description:"Its ports move in a session's copy."`
+	Override string `json:"override,omitempty" enum:"move,keep"`
+	Conflict string `json:"conflict,omitempty" enum:"ports,values" description:"ports: the number is both the project's and a service's. values: folders give it different values, so terminals do not get it."`
+}
+
+// ProjectSkippedFile is a .env file that could not be used.
+type ProjectSkippedFile struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason" enum:"not_a_file,too_large,outside_project,unreadable"`
+}
+
+// ShellTerminalNotice reports what a copy's terminal could not be given.
+type ShellTerminalNotice struct {
+	BusyPorts       []int `json:"busyPorts,omitempty" description:"The copy's ports something else is using."`
+	PortsNotMoved   bool  `json:"portsNotMoved,omitempty" description:"The port registry is damaged or locked, so the project's ports were not moved."`
+	EnvFilesSkipped bool  `json:"envFilesSkipped,omitempty" description:"The terminal opened without the .env values."`
 }
 
 // ReopenShellTerminalRequest is the body of POST /api/v1/shell-terminals/{handleId}/reopen.
 type ReopenShellTerminalRequest struct {
-	Shell       string `json:"shell,omitempty" description:"Shell to launch, as for opening a shell terminal."`
-	ResumeAgent bool   `json:"resumeAgent,omitempty" description:"Also resume the agent that was running in this terminal: the same conversation when it is known, otherwise its conversation picker. Nothing the old shell ran is replayed."`
-	Cols        int    `json:"cols,omitempty" description:"Initial terminal columns, as for opening a shell terminal."`
-	Rows        int    `json:"rows,omitempty" description:"Initial terminal rows. See cols."`
+	Shell        string `json:"shell,omitempty" description:"Shell to launch, as for opening a shell terminal."`
+	ResumeAgent  bool   `json:"resumeAgent,omitempty" description:"Also resume the agent that was running in this terminal: the same conversation when it is known, otherwise its conversation picker. Nothing the old shell ran is replayed."`
+	Cols         int    `json:"cols,omitempty" description:"Initial terminal columns, as for opening a shell terminal."`
+	Rows         int    `json:"rows,omitempty" description:"Initial terminal rows. See cols."`
+	WithEnvFiles bool   `json:"withEnvFiles,omitempty" description:"As for opening a shell terminal. Ignored with resumeAgent."`
 }
 
 // ListShellTerminalsResponse is the body of GET /api/v1/shell-terminals.

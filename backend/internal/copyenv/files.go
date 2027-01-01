@@ -51,11 +51,11 @@ func envPaths(ctx context.Context, root string) []string {
 			return fs.SkipAll
 		}
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // an unreadable folder is passed over, not a failure
 		}
 		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil {
-			return nil
+			return nil //nolint:nilerr // a path outside root is passed over
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
@@ -163,7 +163,7 @@ func load(ctx context.Context, mainRoot, copyRoot string) ([]folder, []Problem) 
 		dirs = append(dirs, dir)
 	}
 	sort.Strings(dirs)
-	var folders []folder
+	folders := make([]folder, 0, len(dirs))
 	var problems []Problem
 	for _, dir := range dirs {
 		merged := map[string]value{}

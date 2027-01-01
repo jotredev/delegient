@@ -6762,6 +6762,46 @@ paths:
       summary: Remember project permissions for future sessions
       tags:
       - projects
+  /api/v1/projects/{id}/port-variables:
+    get:
+      operationId: listProjectPortVariables
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPortVariablesResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List, by name only, the variables that hold local ports and the .env
+        files that cannot be used
+      tags:
+      - projects
   /api/v1/projects/{id}/tasks/prepare:
     post:
       operationId: prepareTask
@@ -27834,6 +27874,12 @@ components:
             its tab. Trimmed; omitted or empty numbers it after the existing shells
             (Terminal N).
           type: string
+        withEnvFiles:
+          description: 'In a session''s copy of a project, give the terminal the values
+            of the project''s .env files. Only for terminals a person opens: agents
+            cannot read or type into them. Omitted, the terminal gets the copy''s
+            ports and nothing else from those files.'
+          type: boolean
       type: object
     OrchestratorDeletionItem:
       properties:
@@ -28763,6 +28809,10 @@ components:
           type: string
         orchestratorRulesFile:
           type: string
+        portOverrides:
+          additionalProperties:
+            type: string
+          type: object
         postCreate:
           items:
             type: string
@@ -28810,12 +28860,64 @@ components:
       - $ref: '#/components/schemas/Project'
       - $ref: '#/components/schemas/DegradedProject'
       type: object
+    ProjectPortVariable:
+      properties:
+        conflict:
+          description: 'ports: the number is both the project''s and a service''s.
+            values: folders give it different values, so terminals do not get it.'
+          enum:
+          - ports
+          - values
+          type: string
+        moved:
+          description: Its ports move in a session's copy.
+          type: boolean
+        name:
+          type: string
+        override:
+          enum:
+          - move
+          - keep
+          type: string
+      required:
+      - name
+      - moved
+      type: object
+    ProjectPortVariablesResponse:
+      properties:
+        skippedFiles:
+          items:
+            $ref: '#/components/schemas/ProjectSkippedFile'
+          type: array
+        variables:
+          items:
+            $ref: '#/components/schemas/ProjectPortVariable'
+          type: array
+      required:
+      - variables
+      - skippedFiles
+      type: object
     ProjectResponse:
       properties:
         project:
           $ref: '#/components/schemas/Project'
       required:
       - project
+      type: object
+    ProjectSkippedFile:
+      properties:
+        path:
+          type: string
+        reason:
+          enum:
+          - not_a_file
+          - too_large
+          - outside_project
+          - unreadable
+          type: string
+      required:
+      - path
+      - reason
       type: object
     ProjectSummary:
       properties:
@@ -29456,6 +29558,9 @@ components:
         shell:
           description: Shell to launch, as for opening a shell terminal.
           type: string
+        withEnvFiles:
+          description: As for opening a shell terminal. Ignored with resumeAgent.
+          type: boolean
       type: object
     ReorderQueuedConversationTurnsRequest:
       properties:
@@ -31905,6 +32010,21 @@ components:
       required:
       - shellTerminal
       type: object
+    ShellTerminalNotice:
+      properties:
+        busyPorts:
+          description: The copy's ports something else is using.
+          items:
+            type: integer
+          type: array
+        envFilesSkipped:
+          description: The terminal opened without the .env values.
+          type: boolean
+        portsNotMoved:
+          description: The port registry is damaged or locked, so the project's ports
+            were not moved.
+          type: boolean
+      type: object
     ShellTerminalResponse:
       properties:
         createdAt:
@@ -31919,6 +32039,10 @@ components:
           - string
         handleId:
           type: string
+        notice:
+          $ref: '#/components/schemas/ShellTerminalNotice'
+          description: What the person should know about the terminal just opened
+            in a session's copy.
         projectId:
           type: string
         resumeHarness:

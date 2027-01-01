@@ -96,6 +96,13 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 			return ShellTerminal{}, fmt.Errorf("reopen shell terminal: resolve project environment: %w", err)
 		}
 	}
+	withEnvFiles := in.WithEnvFiles && resumeCommand == ""
+	plan := s.copyPlan(ctx, rec.SessionID, projectID, workingDir)
+	projectEnv = withCopyPorts(projectEnv, plan, withEnvFiles)
+	var private map[string]string
+	if withEnvFiles {
+		private = plan.Files
+	}
 	launch, err := s.prepareUserShell(rec.SessionID, in.Shell, projectEnv)
 	if err != nil {
 		return ShellTerminal{}, err
@@ -103,7 +110,8 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 	defer launch.done()
 
 	cfg := openTerminalConfig{
-		argv: launch.argv, env: launch.env, projectEnv: projectEnv, projectID: projectID, sessionID: rec.SessionID,
+		privateEnv: private, plan: plan,
+		argv: launch.argv, env: launch.env, projectEnv: privateRedaction(projectEnv, private), projectID: projectID, sessionID: rec.SessionID,
 		workingDir: workingDir, title: rec.Title, titleExplicit: rec.TitleExplicit,
 		previewVerifier:  launch.verifier,
 		cols:             in.Cols,
@@ -114,6 +122,7 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 	}
 	if saved := s.savedOutputPath(rec.HandleID); fileExists(saved) {
 		cfg.replayFile = saved
+		cfg.envFiles = rec.EnvFiles
 	}
 	if resumeCommand == "" {
 		cfg.startOnAttach = true

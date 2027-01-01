@@ -214,7 +214,7 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	// Every main folder keeps its ports, including this project's unmoved ones.
 	mains := map[string][]int{}
 	addMain := func(root string, found scan) {
-		var ports []int
+		ports := make([]int, 0, len(found.decisions))
 		for port := range found.decisions {
 			ports = append(ports, port)
 		}

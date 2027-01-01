@@ -39,7 +39,7 @@ Keep Electron Forge's output and restart input available: run it in a foreground
 
 ### Isolated mode (default)
 
-`npm run dev` isolates itself: in a linked worktree it uses this checkout's own data directory, run file, Electron profile and daemon port, and it ignores the `DELEGIENT_DATA_DIR`, `DELEGIENT_RUN_FILE` and `DELEGIENT_PORT` that a Delegient terminal inherits from the installed app (or from another copy). It never shuts down a daemon that is not its own: a busy port is skipped. Paths outside `~/.delegient` that you set yourself are kept. On macOS/Linux, from the repository root after `npm run dev:warm`:
+`npm run dev` isolates itself: in a linked worktree it uses this checkout's own data directory, run file, Electron profile and daemon port, and it ignores values that point to the installed app and, in a Delegient terminal, values inherited from another copy. Any other path you set is kept. It never shuts down a daemon that is not its own: a busy port is skipped, and a second start in the same copy exits without touching the first. Deleting a worktree leaves its data in `~/.delegient/dev/run-*`; remove that folder by hand. On macOS/Linux, from the repository root after `npm run dev:warm`:
 
 ```bash
 NAME=$(basename "$(git rev-parse --show-toplevel)" | tr ".:" "--")

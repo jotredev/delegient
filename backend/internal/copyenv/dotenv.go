@@ -64,8 +64,9 @@ func expand(v value, scopes []map[string]value, seen map[string]bool) string {
 		for _, scope := range scopes {
 			if next, ok := scope[name]; ok {
 				seen[name] = true
-				defer delete(seen, name)
-				return expand(next, scopes, seen)
+				out := expand(next, scopes, seen)
+				delete(seen, name)
+				return out
 			}
 		}
 		return match

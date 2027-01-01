@@ -257,6 +257,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 		m.rollbackSeedSpawnWorkspace(ctx, in.record, in.workspace, in.workspaceProject, false, in.promptQueued)
 		return domain.SessionRecord{}, wrapSpawnStage(id, ErrChatController, err)
 	}
+	m.applyCopyPorts(ctx, env, in.record.ProjectID, in.record.Kind, in.workspace.Path)
 	if agent, ok := m.agents.Agent(in.cfg.Harness); ok {
 		m.augmentAgentRuntimeEnv(agent, env)
 		// Chat launches go through the same workspace preparation as terminal

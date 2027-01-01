@@ -106,6 +106,7 @@ func (c *ShellTerminalsController) open(w http.ResponseWriter, r *http.Request) 
 		Title:         req.Title,
 		Cols:          req.Cols,
 		Rows:          req.Rows,
+		WithEnvFiles:  req.WithEnvFiles,
 	})
 	if err != nil {
 		envelope.WriteError(w, r, err)
@@ -174,11 +175,12 @@ func (c *ShellTerminalsController) reopen(w http.ResponseWriter, r *http.Request
 		return
 	}
 	terminal, err := c.Svc.ReopenShellTerminal(r.Context(), shelltermsvc.ReopenShellTerminalInput{
-		HandleID:    handleID,
-		Shell:       req.Shell,
-		ResumeAgent: req.ResumeAgent,
-		Cols:        req.Cols,
-		Rows:        req.Rows,
+		HandleID:     handleID,
+		Shell:        req.Shell,
+		ResumeAgent:  req.ResumeAgent,
+		Cols:         req.Cols,
+		Rows:         req.Rows,
+		WithEnvFiles: req.WithEnvFiles,
 	})
 	if err != nil {
 		envelope.WriteError(w, r, err)
@@ -198,7 +200,7 @@ func shellTerminalResponses(in []shelltermsvc.ShellTerminal) []ShellTerminalResp
 }
 
 func shellTerminalResponse(t shelltermsvc.ShellTerminal) ShellTerminalResponse {
-	return ShellTerminalResponse{
+	out := ShellTerminalResponse{
 		HandleID:      t.HandleID,
 		ProjectID:     string(t.ProjectID),
 		SessionID:     string(t.SessionID),
@@ -209,4 +211,8 @@ func shellTerminalResponse(t shelltermsvc.ShellTerminal) ShellTerminalResponse {
 		EndedAt:       t.EndedAt,
 		ResumeHarness: string(t.ResumeHarness),
 	}
+	if n := t.Notice; n != nil {
+		out.Notice = &ShellTerminalNotice{BusyPorts: n.BusyPorts, PortsNotMoved: n.PortsNotMoved, EnvFilesSkipped: n.EnvFilesSkipped}
+	}
+	return out
 }

@@ -7,6 +7,7 @@ import type { components } from "../../api/schema";
 import { apiClient } from "../lib/api-client";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
+import { ProjectPortSettings } from "./ProjectPortSettings";
 import type { ProjectSettingsSaveState } from "./ProjectSettingsForm";
 import { Button } from "./ui/button";
 import { ProjectSettingsSection } from "@aoagents/product-ui";
@@ -70,10 +71,13 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 		});
 		if (updateError) throw apiErrorException(updateError);
 	};
-	return <VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
-		void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-		void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
-	}} />;
+	return <>
+		<VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
+			void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
+		}} />
+		<ProjectPortSettings projectId={projectId} />
+	</>;
 }
 
 /**

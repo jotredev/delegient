@@ -23,7 +23,7 @@ const (
 // number here is left alone unless the project calls it PORT.
 var knownServicePorts = []int{
 	1025, 1433, 1521, 2181, 3306, 4222, 5432, 5433, 5672, 6333, 6379, 6380, 7700,
-	8025, 9000, 9001, 9042, 9092, 9200, 9300, 11211, 15672, 27017, 27018,
+	8025, 9000, 9001, 9042, 9092, 9200, 9300, 11211, 11434, 15672, 27017, 27018,
 }
 
 // serviceWords name a service that is not the project's own.
@@ -34,6 +34,9 @@ var serviceWords = map[string]bool{
 	"ELASTIC": true, "ELASTICSEARCH": true, "OPENSEARCH": true, "MEILI": true, "MEILISEARCH": true, "QDRANT": true,
 	"MINIO": true, "S3": true, "SMTP": true, "MAIL": true, "MAILHOG": true, "MAILPIT": true,
 	"MEMCACHE": true, "MEMCACHED": true, "CLICKHOUSE": true, "SUPABASE": true,
+	// AI providers, gateways, proxies and collectors the agents themselves use.
+	"ANTHROPIC": true, "OPENAI": true, "OLLAMA": true, "GEMINI": true, "OPENROUTER": true, "LITELLM": true,
+	"LLM": true, "PROXY": true, "OTEL": true, "OTLP": true,
 }
 
 var serviceSchemes = regexp.MustCompile(`(?i)^(jdbc:)?(postgres|postgresql|mysql|mariadb|mongodb(\+srv)?|redis|rediss|valkey|amqp|amqps|kafka|nats|smtp|smtps|memcached|clickhouse|sqlserver)([+:]|$)`)

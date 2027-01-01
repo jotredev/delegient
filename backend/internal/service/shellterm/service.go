@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,11 +20,59 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/terminalui"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
 	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/browser"
 )
+
+// CopyEnv plans the environment of a session's copy of a project.
+type CopyEnv interface {
+	ForCopy(ctx context.Context, id domain.ProjectID, dir string) (copyenv.Plan, error)
+}
+
+// SetCopyEnv gives copies their .env values and ports. Call it before serving.
+func (s *Service) SetCopyEnv(c CopyEnv) { s.copyEnv = c }
+
+// copyPlan returns the plan for a session's folder. A failure opens the
+// terminal as before.
+func (s *Service) copyPlan(ctx context.Context, sessionID domain.SessionID, projectID domain.ProjectID, dir string) copyenv.Plan {
+	if s.copyEnv == nil || sessionID == "" || projectID == "" {
+		return copyenv.Plan{}
+	}
+	plan, err := s.copyEnv.ForCopy(ctx, projectID, dir)
+	if err != nil {
+		s.log.Warn("shell terminal: copy environment unavailable", "projectId", projectID, "error", err)
+		return copyenv.Plan{}
+	}
+	if plan.RegistryErr != nil {
+		s.log.Warn("shell terminal: ports not moved", "projectId", projectID, "error", plan.RegistryErr)
+	}
+	return plan
+}
+
+// withCopyPorts is the project's environment inside a copy: its ports moved,
+// and, without the .env values, the moved port numbers those files set.
+func withCopyPorts(projectEnv map[string]string, plan copyenv.Plan, withEnvFiles bool) map[string]string {
+	if plan.ProjectEnv != nil {
+		projectEnv = plan.ProjectEnv
+	}
+	if !withEnvFiles && len(plan.Ports) > 0 {
+		projectEnv = agentlaunch.MergeEnv(plan.Ports, projectEnv)
+	}
+	return projectEnv
+}
+
+// privateRedaction adds the .env values to what errors must not repeat.
+func privateRedaction(projectEnv, private map[string]string) map[string]string {
+	if len(private) == 0 {
+		return projectEnv
+	}
+	out := maps.Clone(private)
+	maps.Copy(out, projectEnv)
+	return out
+}
 
 // ShellRuntime is the slice of the runtime adapter a shell terminal needs:
 // spawn a PTY around an argv, exchange reviewed auth input, tear it down, and
@@ -69,6 +118,7 @@ type SessionWorkspaceLocator interface {
 // User shells survive desktop and daemon restarts. appRunID scopes trusted
 // auth terminals, whose owning authentication flow ends with the app launch.
 type Service struct {
+	copyEnv             CopyEnv
 	runtime             ShellRuntime
 	store               Store
 	projects            ProjectRootLocator
@@ -437,6 +487,12 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 		}
 		title = nextShellTerminalTitle(openTerminals)
 	}
+	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
+	projectEnv = withCopyPorts(projectEnv, plan, in.WithEnvFiles)
+	var private map[string]string
+	if in.WithEnvFiles {
+		private = plan.Files
+	}
 	launch, err := s.prepareUserShell(in.SessionID, in.Shell, projectEnv)
 	if err != nil {
 		return ShellTerminal{}, err
@@ -444,7 +500,8 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 	defer launch.done()
 	argv, env, verifier := launch.argv, launch.env, launch.verifier
 	return s.openTerminal(ctx, openTerminalConfig{
-		argv: argv, env: env, projectEnv: projectEnv, projectID: projectID, sessionID: in.SessionID,
+		privateEnv: private, plan: plan,
+		argv: argv, env: env, projectEnv: privateRedaction(projectEnv, private), projectID: projectID, sessionID: in.SessionID,
 		workingDir: workingDir, title: title, titleExplicit: titleExplicit,
 		previewVerifier: verifier,
 		startOnAttach:   in.StartOnAttach,
@@ -604,6 +661,8 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 	if err != nil {
 		return ShellTerminal{}, fmt.Errorf("run cue command: resolve project environment: %w", err)
 	}
+	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
+	projectEnv = withCopyPorts(projectEnv, plan, false)
 	child := s.pinnedChildEnv(projectEnv)
 	readiness, err := prepareCueShellReadiness(s.dataDir, argv, agentlaunch.MergeEnv(projectEnv, child))
 	if err != nil {
@@ -618,7 +677,7 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 	}
 	env := agentlaunch.MergeEnv(projectEnv, child)
 	terminal, err := s.openTerminal(ctx, openTerminalConfig{argv: readiness.argv, env: env, projectEnv: projectEnv, projectID: projectID,
-		sessionID: in.SessionID, workingDir: workingDir, title: nextShellTerminalTitle(records)})
+		sessionID: in.SessionID, workingDir: workingDir, title: nextShellTerminalTitle(records), plan: plan})
 	if err != nil {
 		return ShellTerminal{}, err
 	}
@@ -787,10 +846,14 @@ func (s *Service) sendInitialInputWhenReady(ctx context.Context, handle ports.Ru
 }
 
 type openTerminalConfig struct {
-	handleID                 string
-	argv                     []string
-	env                      map[string]string
-	projectEnv               map[string]string
+	handleID   string
+	argv       []string
+	env        map[string]string
+	projectEnv map[string]string
+	privateEnv map[string]string
+	plan       copyenv.Plan
+	// envFiles keeps the mark of a terminal whose output is shown again.
+	envFiles                 bool
 	projectID                domain.ProjectID
 	sessionID                domain.SessionID
 	workingDir               string
@@ -835,6 +898,7 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 		WorkspacePath: cfg.workingDir,
 		Argv:          cfg.argv,
 		Env:           cfg.env,
+		PrivateEnv:    cfg.privateEnv,
 		// A user shell's exit is final, just like a trusted command's exit.
 		// Durability across app launches is a separate persistence policy.
 		ExitOnCommandCompletion: true,
@@ -869,6 +933,7 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 		CreatedAt:                 createdAt,
 		PreviewCapabilityVerifier: cfg.previewVerifier,
 		LastAgentHarness:          cfg.lastAgentHarness,
+		EnvFiles:                  cfg.envFiles || (len(cfg.privateEnv) > 0 && !handle.PrivateEnvDropped),
 	}
 	persist := func() error { return s.store.InsertShellTerminal(ctx, rec) }
 	if cfg.replaces != "" {
@@ -898,7 +963,16 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 			tracker.TrackShellTerminal(handle.ID)
 		}
 	}
-	return shellTerminalFromRecord(rec), nil
+	terminal := shellTerminalFromRecord(rec)
+	notice := Notice{
+		BusyPorts:       cfg.plan.Busy,
+		PortsNotMoved:   cfg.plan.RegistryErr != nil,
+		EnvFilesSkipped: handle.PrivateEnvDropped,
+	}
+	if len(notice.BusyPorts) > 0 || notice.PortsNotMoved || notice.EnvFilesSkipped {
+		terminal.Notice = &notice
+	}
+	return terminal, nil
 }
 
 var defaultShellTerminalTitle = regexp.MustCompile(`^Terminal( \d+)?$`)

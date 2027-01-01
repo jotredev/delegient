@@ -423,6 +423,9 @@ func (r *Runtime) Create(ctx context.Context, cfg ports.RuntimeConfig) (ports.Ru
 		return ports.RuntimeHandle{}, r.failedCreatedRuntime(handle, fmt.Errorf("tmux runtime: session %s exited before ready", id))
 	}
 	created = true
+	// The launch environment goes through a file here, so private values are
+	// left out.
+	handle.PrivateEnvDropped = len(cfg.PrivateEnv) > 0
 	return handle, nil
 }
 

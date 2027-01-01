@@ -451,6 +451,7 @@ type conversationSettingsStore interface {
 // Manager coordinates internal session spawn, restore, kill, and cleanup over
 // the outbound ports. User-facing read-model assembly lives in the service package.
 type Manager struct {
+	copyEnv     CopyEnv
 	issueCopies issueCopies
 	// buildCacheMu serializes build cache removals; buildCacheRemovals tracks
 	// the deletions they leave running.
@@ -979,6 +980,8 @@ const (
 
 // Deps are the collaborators a Session Manager needs; New wires them together.
 type Deps struct {
+	// CopyEnv gives workers the ports of their copy. Nil moves nothing.
+	CopyEnv   CopyEnv
 	Runtime   runtimeController
 	Agents    ports.AgentResolver
 	Workspace ports.Workspace
@@ -1066,6 +1069,7 @@ func New(d Deps) *Manager {
 		agents:                         d.Agents,
 		workspace:                      d.Workspace,
 		store:                          d.Store,
+		copyEnv:                        d.CopyEnv,
 		forkSeeds:                      gitForkSeeds{},
 		defaults:                       d.Defaults,
 		chat:                           d.Chat,
@@ -1805,6 +1809,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, true, false)
 		return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnBrowser, err)
 	}
+	m.applyCopyPorts(ctx, env, cfg.ProjectID, cfg.Kind, ws.Path)
 	if cfg.Harness == domain.HarnessMemcode && agentConfig.Model != "" {
 		// The workspace may introduce a native endpoint, so resolve this after
 		// provisioning but before hooks or launch validation see the model.
@@ -7951,6 +7956,12 @@ func (m *Manager) runtimeEnvForHarness(id domain.SessionID, project domain.Proje
 	env, err := m.runtimeEnvChecked(id, project, issue, projectEnv, m.accountOverride(id), harness)
 	if env == nil {
 		return nil, err
+	}
+	if m.copyEnv != nil && id != "" {
+		ctx := context.Background()
+		if rec, found, getErr := m.store.GetSession(ctx, id); getErr == nil && found {
+			m.applyCopyPorts(ctx, env, rec.ProjectID, rec.Kind, rec.Metadata.WorkspacePath)
+		}
 	}
 	if err != nil {
 		m.logger.Warn("session agent account env incomplete", "session", id, "error", err)
