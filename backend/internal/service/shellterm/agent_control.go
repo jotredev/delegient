@@ -39,10 +39,27 @@ func (s *Service) findSessionShell(ctx context.Context, sessionID domain.Session
 		fmt.Sprintf("This session has no terminal %q. Run `delegient pane` to list its terminal tab keys.", handleID))
 }
 
+// refusePrivateShell stops reading or typing into a shell that holds the
+// project's .env values: it is the person's alone.
+func (s *Service) refusePrivateShell(ctx context.Context, handle ports.RuntimeHandle) error {
+	rec, found, err := s.store.SelectShellTerminalByHandleID(ctx, handle.ID)
+	if err != nil {
+		return fmt.Errorf("find session terminal: %w", err)
+	}
+	if found && rec.EnvFiles {
+		return apierr.Forbidden("PANE_TERMINAL_PRIVATE",
+			"This terminal holds the project's .env values, so agents cannot read or type into it. Open your own with `delegient pane split terminal`.")
+	}
+	return nil
+}
+
 // sessionShell returns sessionID's live shell terminal with handleID.
 func (s *Service) sessionShell(ctx context.Context, sessionID domain.SessionID, handleID string) (ports.RuntimeHandle, error) {
 	handle, err := s.findSessionShell(ctx, sessionID, handleID)
 	if err != nil {
+		return ports.RuntimeHandle{}, err
+	}
+	if err := s.refusePrivateShell(ctx, handle); err != nil {
 		return ports.RuntimeHandle{}, err
 	}
 	if alive, aliveErr := s.runtime.IsChildAlive(ctx, handle); aliveErr == nil && !alive {

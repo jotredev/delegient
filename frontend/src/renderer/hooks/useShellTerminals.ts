@@ -3,6 +3,7 @@
 // the workspaces query — they are not sessions, never appear on the board, and
 // must not invalidate session state when they come and go.
 
+import { showShellTerminalNotice } from "../lib/shell-terminal-notice";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { appI18n } from "../i18n";
@@ -263,6 +264,8 @@ export type OpenShellTerminalInput = {
 	sessionId?: string;
 	shell?: string;
 	cloud?: { orgId: string };
+	/** An agent asked for this terminal: it gets no .env values. */
+	withoutEnvFiles?: boolean;
 	/** Tab title, for a strip that numbers its own tabs. */
 	title?: string;
 	/**
@@ -348,6 +351,7 @@ export function useOpenShellTerminal(hostId?: HostId) {
 		cloud,
 		initialInput,
 		optimisticShell,
+		withoutEnvFiles,
 	}: OpenShellTerminalMutationInput): Promise<ShellTerminal> => {
 		if (usePreviewData && !remote) {
 			previewShellSeq += 1;
@@ -388,7 +392,9 @@ export function useOpenShellTerminal(hostId?: HostId) {
 		// daemon that predates cols/rows) the shell waits for this renderer to
 		// attach with its measured grid, so the first prompt is still laid out
 		// for the right width.
-		const body: components["schemas"]["OpenShellTerminalRequest"] = { startOnAttach: true };
+		// A person's terminal in a session's copy gets the project's .env values;
+		// one an agent asked for does not.
+		const body: components["schemas"]["OpenShellTerminalRequest"] = { startOnAttach: true, withEnvFiles: !withoutEnvFiles };
 		const grid = paneTerminalGridHint();
 		if (grid) {
 			body.cols = grid.cols;
@@ -408,6 +414,7 @@ export function useOpenShellTerminal(hostId?: HostId) {
 		if (error) throw error;
 		if (!data) throw new Error("Daemon returned no shell terminal");
 		if (!remote) markTerminalHandleFresh(data.shellTerminal.handleId);
+		showShellTerminalNotice(data.shellTerminal.notice);
 		return toShellTerminal(data.shellTerminal, hostId);
 	};
 
@@ -625,6 +632,7 @@ export function useReopenShellTerminal(hostId?: HostId) {
 	async function requestReopen(handleId: string, resumeAgent?: boolean): Promise<ShellTerminal> {
 		const body: components["schemas"]["ReopenShellTerminalRequest"] = {};
 		if (resumeAgent) body.resumeAgent = true;
+		else body.withEnvFiles = true;
 		const grid = paneTerminalGridHint();
 		if (grid) {
 			body.cols = grid.cols;
@@ -641,6 +649,7 @@ export function useReopenShellTerminal(hostId?: HostId) {
 		if (error) throw error;
 		if (!data) throw new Error("Daemon returned no shell terminal");
 		if (!remote) markTerminalHandleFresh(data.shellTerminal.handleId);
+		showShellTerminalNotice(data.shellTerminal.notice);
 		return toShellTerminal(data.shellTerminal, hostId);
 	}
 }

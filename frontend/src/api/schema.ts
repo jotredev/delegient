@@ -2546,6 +2546,23 @@ export interface paths {
         patch: operations["setProjectPermissions"];
         trace?: never;
     };
+    "/api/v1/projects/{id}/port-variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List, by name only, the variables that hold local ports and the .env files that cannot be used */
+        get: operations["listProjectPortVariables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}/tasks/prepare": {
         parameters: {
             query?: never;
@@ -9556,6 +9573,8 @@ export interface components {
             startOnAttach?: boolean;
             /** @description Tab title for the new shell, for a client that already shows its tab. Trimmed; omitted or empty numbers it after the existing shells (Terminal N). */
             title?: string;
+            /** @description In a session's copy of a project, give the terminal the values of the project's .env files. Only for terminals a person opens: agents cannot read or type into them. Omitted, the terminal gets the copy's ports and nothing else from those files. */
+            withEnvFiles?: boolean;
         };
         OrchestratorDeletionItem: {
             /** @enum {string} */
@@ -9896,6 +9915,9 @@ export interface components {
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;
+            portOverrides?: {
+                [key: string]: string;
+            };
             postCreate?: string[];
             preRemove?: string[];
             reviewers?: components["schemas"]["DomainReviewerConfig"][];
@@ -9912,8 +9934,29 @@ export interface components {
             status: "ok" | "degraded";
         };
         ProjectOrDegraded: components["schemas"]["Project"] | components["schemas"]["DegradedProject"];
+        ProjectPortVariable: {
+            /**
+             * @description ports: the number is both the project's and a service's. values: folders give it different values, so terminals do not get it.
+             * @enum {string}
+             */
+            conflict?: "ports" | "values";
+            /** @description Its ports move in a session's copy. */
+            moved: boolean;
+            name: string;
+            /** @enum {string} */
+            override?: "move" | "keep";
+        };
+        ProjectPortVariablesResponse: {
+            skippedFiles: components["schemas"]["ProjectSkippedFile"][];
+            variables: components["schemas"]["ProjectPortVariable"][];
+        };
         ProjectResponse: {
             project: components["schemas"]["Project"];
+        };
+        ProjectSkippedFile: {
+            path: string;
+            /** @enum {string} */
+            reason: "not_a_file" | "too_large" | "outside_project" | "unreadable";
         };
         ProjectSummary: {
             autoSpawnPauses?: components["schemas"]["AutoSpawnPause"][];
@@ -10186,6 +10229,8 @@ export interface components {
             rows?: number;
             /** @description Shell to launch, as for opening a shell terminal. */
             shell?: string;
+            /** @description As for opening a shell terminal. Ignored with resumeAgent. */
+            withEnvFiles?: boolean;
         };
         ReorderQueuedConversationTurnsRequest: {
             turnIds: string[];
@@ -11161,6 +11206,16 @@ export interface components {
         ShellTerminalEnvelope: {
             shellTerminal: components["schemas"]["ShellTerminalResponse"];
         };
+        ShellTerminalNotice: {
+            /** @description The copy's ports something else is using. */
+            busyPorts?: number[];
+            /** @description The terminal opened without the .env values. */
+            envFilesSkipped?: boolean;
+            /** @description The .env values are more than a process can start with, so the terminal opened without them. */
+            envFilesTooLarge?: boolean;
+            /** @description The port registry is damaged or locked, so the project's ports were not moved. */
+            portsNotMoved?: boolean;
+        };
         ShellTerminalResponse: {
             /** Format: date-time */
             createdAt: string;
@@ -11170,6 +11225,8 @@ export interface components {
              */
             endedAt?: null | string;
             handleId: string;
+            /** @description What the person should know about the terminal just opened in a session's copy. */
+            notice?: components["schemas"]["ShellTerminalNotice"];
             projectId?: string;
             /** @description For an ended shell, the coding agent that was running in it, which reopening with resumeAgent resumes. */
             resumeHarness?: string;
@@ -21357,6 +21414,56 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listProjectPortVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPortVariablesResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

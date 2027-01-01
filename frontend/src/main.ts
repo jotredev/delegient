@@ -153,6 +153,7 @@ import { createDesktopQuitController } from "./main/desktop-quit";
 import { createPowerReporter } from "./main/power-report";
 import { confirmQuitWithWorkers, quitWorkersCopy, type QuitPlanFacts, type QuitSessionFacts } from "./main/quit-workers";
 import { requestDesktopShutdown } from "./main/desktop-shutdown";
+import { applyDevInstance, claimDevPort } from "./main/dev-instance";
 import { createQuitConfirmController } from "./main/quit-confirm";
 import {
 	TRAY_RENDERER_READY_CHANNEL,
@@ -389,12 +390,13 @@ if (disableGpu === "1" || disableGpu === "true" || disableGpu === "yes" || disab
 // keeps this directory open, and two Chromium instances sharing one profile
 // corrupt its LevelDB stores. Mirrors how dev already isolates running.json and
 // the daemon data dir into ~/.delegient/dev.
-// DELEGIENT_DEV_ELECTRON_DIR overrides the dev profile location. The default dev path
-// is shared by every checkout, and Chromium puts a singleton lock in a profile,
-// so a second worktree's `npm run dev` loses requestSingleInstanceLock() and
-// exits immediately. That is a real constraint for a tool built around parallel
-// worktree sessions: two sessions could not both run the app. Packaged builds
-// are deliberately NOT overridable — their profile is part of the install.
+// DELEGIENT_DEV_ELECTRON_DIR overrides the dev profile location. Chromium puts a
+// singleton lock in a profile, so each linked worktree gets its own (see
+// applyDevInstance, which must run before anything reads these variables).
+// Packaged builds are deliberately NOT overridable: their profile is part of
+// the install.
+const devInstance = app.isPackaged ? null : applyDevInstance(process.env, os.homedir(), app.getAppPath());
+const devClaimsPort = devInstance !== null && !process.env.DELEGIENT_PORT;
 app.setPath(
 	"userData",
 	app.isPackaged
@@ -2574,6 +2576,14 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	await repairDevAcpRuntime();
 	if (startCancelled()) {
 		return daemonStatus;
+	}
+	// A copy's port must be free or already its own before anything below probes
+	// it: whatever answers on it may be replaced.
+	if (devInstance && devClaimsPort) {
+		process.env.DELEGIENT_PORT = String(await claimDevPort(devInstance));
+		if (startCancelled()) {
+			return daemonStatus;
+		}
 	}
 
 	// Single chokepoint: make sure the login-shell env is resolved before the

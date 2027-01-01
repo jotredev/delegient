@@ -1,4 +1,5 @@
 import { apiErrorException } from "../lib/api-error-exception";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, FileCode2, Plus, Trash2 } from "@/components/app-icons";
 import { useEffect, useRef, useState } from "react";
@@ -7,6 +8,7 @@ import type { components } from "../../api/schema";
 import { apiClient } from "../lib/api-client";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
+import { ProjectPortSettings } from "./ProjectPortSettings";
 import type { ProjectSettingsSaveState } from "./ProjectSettingsForm";
 import { Button } from "./ui/button";
 import { ProjectSettingsSection } from "@aoagents/product-ui";
@@ -58,7 +60,7 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 	});
 	if (query.isLoading) return <div className="project-settings-form" aria-busy="true" aria-label={t("settings.project.loading")}><section><div className="settings-grouped-rows flex w-full flex-col"><div className="settings-row-bar" /></div></section></div>;
 	if (query.isError || !query.data) return <div className="flex flex-col items-start gap-3 px-(--settings-row-inset)"><p role="alert" className="text-sm text-error">{query.error instanceof Error ? query.error.message : t("settings.project.loadFailed")}</p><Button type="button" variant="quiet" size="sm" onClick={() => void query.refetch()}>{t("settings.project.retry")}</Button></div>;
-	const save = async (env: Record<string, string>) => {
+	const save = (env: Record<string, string>) => inProjectConfigQueue(projectId, async () => {
 		// Refresh before the whole-config PUT so this page cannot erase changes made elsewhere.
 		const current = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 		if (current.error) throw apiErrorException(current.error);
@@ -69,11 +71,14 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 			body: { displayName: project.name, config: { ...project.config, env } },
 		});
 		if (updateError) throw apiErrorException(updateError);
-	};
-	return <VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
-		void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-		void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
-	}} />;
+	});
+	return <div className="flex flex-col gap-6">
+		<VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
+			void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
+		}} />
+		<ProjectPortSettings projectId={projectId} />
+	</div>;
 }
 
 /**
@@ -215,7 +220,7 @@ function VariablesEditor({ initial, description, note, readOnly = false, persist
 		const timer = window.setTimeout(() => { attempted.current = key; mutation.mutate(envDraft); }, 700);
 		return () => window.clearTimeout(timer);
 	}, [activeTab, dirty, mutation, rows]); // eslint-disable-line react-hooks/exhaustive-deps
-	return <form id="project-settings-form" className="project-settings-form flex min-h-full flex-col gap-(--size-settings-section-inner-gap)" onSubmit={(event) => { event.preventDefault(); save(); }}>
+	return <form id="project-settings-form" className="project-settings-form flex flex-col gap-(--size-settings-section-inner-gap)" onSubmit={(event) => { event.preventDefault(); save(); }}>
 		<p className="px-(--settings-row-inset) text-sm leading-5 text-settings-muted">{description}</p>
 		{note ? <p className="px-(--settings-row-inset) text-sm leading-5 text-settings-muted">{note}</p> : null}
 		{readOnly ? <ProjectSettingsSection title={t("settings.project.environmentVariables")} titleHidden grouped>

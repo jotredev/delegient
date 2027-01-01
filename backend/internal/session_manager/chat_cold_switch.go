@@ -90,7 +90,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if hasAgent {
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
-	return start(ctx, ChatStart{
+	return start(ctx, m.withCopyPortsChat(ctx, rec.Metadata.WorkspacePath, ChatStart{
 		SessionID:               rec.ID,
 		ProjectID:               rec.ProjectID,
 		Kind:                    rec.Kind,
@@ -113,5 +113,5 @@ func (m *Manager) LaunchColdChatSwitch(
 			}
 			return launchEnv, nil
 		},
-	})
+	}))
 }

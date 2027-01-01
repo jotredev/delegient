@@ -27,9 +27,12 @@ type ShellTerminalRecord struct {
 	// PreviewCapabilityVerifier authorizes only managed preview lifecycle calls
 	// from this session-scoped shell; the bearer stays in its process environment.
 	PreviewCapabilityVerifier string
-	EndedAt                   *time.Time
-	LastAgentHarness          domain.AgentHarness
-	AgentConversationID       string
+	// EnvFiles marks a shell that received the project's .env values: agents
+	// may not read or type into it.
+	EnvFiles            bool
+	EndedAt             *time.Time
+	LastAgentHarness    domain.AgentHarness
+	AgentConversationID string
 }
 
 // ShellTerminalEnd is what a shell's row keeps when its process ends, so the

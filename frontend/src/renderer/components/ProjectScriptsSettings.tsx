@@ -1,4 +1,5 @@
 import { apiErrorException } from "../lib/api-error-exception";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Plus, Trash2 } from "@/components/app-icons";
 import { Fragment, useEffect, useState } from "react";
@@ -47,7 +48,7 @@ export function ProjectScriptsSettings({ projectId, onSaveState }: { projectId: 
 	if (query.isError || !query.data) return <p role="alert" className="px-(--settings-row-inset) text-sm text-error">{query.error instanceof Error ? query.error.message : t("settings.project.loadFailed")}</p>;
 	const project = query.data;
 	const scratch = project.kind === "scratch";
-	const save = async (steps: ScriptSteps) => {
+	const save = (steps: ScriptSteps) => inProjectConfigQueue(project.id, async () => {
 		// A local step always runs in the project's own workspace; its own time
 		// limit is stored with it, as a Cloud step's is.
 		const scripts = {
@@ -63,7 +64,7 @@ export function ProjectScriptsSettings({ projectId, onSaveState }: { projectId: 
 			body: { displayName: latest.name, config: { ...latest.config, ...scripts } },
 		});
 		if (error) throw apiErrorException(error);
-	};
+	});
 	return <ScriptsEditor key={projectId} projectId={project.id} scratch={scratch} postCreate={localSteps(project.config?.postCreate)} preRemove={localSteps(project.config?.preRemove)}
 		save={save} onSaveState={onSaveState} onSaved={() => {
 			void client.invalidateQueries({ queryKey: ["project", projectId] });

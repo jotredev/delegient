@@ -301,7 +301,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 		controllerCommitted bool
 		completionErr       error
 	)
-	_, err = m.chat.StartChat(ctx, ChatStart{
+	_, err = m.chat.StartChat(ctx, m.withCopyPortsChat(ctx, in.workspace.Path, ChatStart{
 		SessionID:               id,
 		ProviderConversationID:  providerConversationID,
 		ProjectID:               in.cfg.ProjectID,
@@ -372,7 +372,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 				),
 			}, completionErr
 		},
-	})
+	}))
 	if err != nil {
 		if completionErr != nil || controllerCommitted {
 			m.stopChatAfterSpawnFailure(ctx, id)
@@ -668,7 +668,7 @@ func (m *Manager) resumeChatController(
 	if err := m.versionMoveStage(ctx, rec.ID, domain.VersionMoveStarting); err != nil {
 		return RestoreResult{}, err
 	}
-	_, err = m.chat.StartChat(ctx, ChatStart{
+	_, err = m.chat.StartChat(ctx, m.withCopyPortsChat(ctx, ws.Path, ChatStart{
 		AwakeReconnectTarget:    awakeTarget,
 		ReconnectOnly:           reconnectOnly,
 		SessionID:               rec.ID,
@@ -786,7 +786,7 @@ func (m *Manager) resumeChatController(
 				),
 			}, completionErr
 		},
-	})
+	}))
 	if err != nil {
 		if completionErr != nil {
 			m.stopChatBestEffort(ctx, rec.ID)

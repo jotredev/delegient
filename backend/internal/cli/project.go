@@ -113,24 +113,26 @@ type containerReapConfig struct {
 // --config-json. Every domain key must be modeled here, or set-config drops it
 // (TestProjectConfigMirrorsDomainJSONKeys guards this).
 type projectConfig struct {
-	ContainerReap         *containerReapConfig `json:"containerReap,omitempty"`
-	CanonicalRepoURL      string               `json:"canonicalRepoURL,omitempty"`
-	DefaultBranch         string               `json:"defaultBranch,omitempty"`
-	SessionPrefix         string               `json:"sessionPrefix,omitempty"`
-	Env                   map[string]string    `json:"env,omitempty"`
-	Symlinks              []string             `json:"symlinks,omitempty"`
-	PostCreate            []string             `json:"postCreate,omitempty"`
-	PreRemove             []string             `json:"preRemove,omitempty"`
-	AgentRules            string               `json:"agentRules,omitempty"`
-	AgentRulesFile        string               `json:"agentRulesFile,omitempty"`
-	OrchestratorRules     string               `json:"orchestratorRules,omitempty"`
-	OrchestratorRulesFile string               `json:"orchestratorRulesFile,omitempty"`
-	AgentConfig           agentConfig          `json:"agentConfig,omitempty"`
-	Worker                roleOverride         `json:"worker,omitempty"`
-	Orchestrator          roleOverride         `json:"orchestrator,omitempty"`
-	TrackerIntake         trackerIntakeConfig  `json:"trackerIntake,omitempty"`
-	AutoReview            bool                 `json:"autoReview,omitempty"`
-	TerminateOnPRMerge    *bool                `json:"terminateOnPrMerge,omitempty"`
+	ContainerReap    *containerReapConfig `json:"containerReap,omitempty"`
+	CanonicalRepoURL string               `json:"canonicalRepoURL,omitempty"`
+	DefaultBranch    string               `json:"defaultBranch,omitempty"`
+	SessionPrefix    string               `json:"sessionPrefix,omitempty"`
+	Env              map[string]string    `json:"env,omitempty"`
+	// PortOverrides must round-trip so a CLI edit keeps the port corrections.
+	PortOverrides         map[string]string   `json:"portOverrides,omitempty"`
+	Symlinks              []string            `json:"symlinks,omitempty"`
+	PostCreate            []string            `json:"postCreate,omitempty"`
+	PreRemove             []string            `json:"preRemove,omitempty"`
+	AgentRules            string              `json:"agentRules,omitempty"`
+	AgentRulesFile        string              `json:"agentRulesFile,omitempty"`
+	OrchestratorRules     string              `json:"orchestratorRules,omitempty"`
+	OrchestratorRulesFile string              `json:"orchestratorRulesFile,omitempty"`
+	AgentConfig           agentConfig         `json:"agentConfig,omitempty"`
+	Worker                roleOverride        `json:"worker,omitempty"`
+	Orchestrator          roleOverride        `json:"orchestrator,omitempty"`
+	TrackerIntake         trackerIntakeConfig `json:"trackerIntake,omitempty"`
+	AutoReview            bool                `json:"autoReview,omitempty"`
+	TerminateOnPRMerge    *bool               `json:"terminateOnPrMerge,omitempty"`
 	// The auto-fix defaults for new sessions round-trip so a CLI edit keeps them.
 	AutoInjectCI     *bool `json:"autoInjectCI,omitempty"`
 	AutoInjectReview *bool `json:"autoInjectReview,omitempty"`

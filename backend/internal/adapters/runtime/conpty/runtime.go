@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	goruntime "runtime"
 	"strings"
 	"sync"
@@ -179,7 +180,7 @@ func (r *Runtime) Create(ctx context.Context, cfg ports.RuntimeConfig) (ports.Ru
 		return ports.RuntimeHandle{}, conptyCreateFailure(fmt.Errorf("conpty: reserve pty-host ownership for %q: %w", id, err))
 	}
 
-	addr, pid, err := r.spawner(ctx, id, cfg.WorkspacePath, cfg.Argv, cfg.Env,
+	addr, pid, err := r.spawner(ctx, id, cfg.WorkspacePath, cfg.Argv, withPrivateEnv(cfg),
 		HostOptions{StartOnAttach: cfg.StartOnAttach, LazySurface: cfg.LazyStyledOutput, Cols: cfg.InitialCols, Rows: cfg.InitialRows, ReplayFile: cfg.ReplayFile, OutputLines: cfg.OutputLines})
 	spawnedBy := time.Now()
 	if err != nil {
@@ -763,4 +764,15 @@ func (r *Runtime) WatchTerminalTitle(ctx context.Context, handle ports.RuntimeHa
 		return fmt.Errorf("conpty: pty-host protocol version %d: %w", protocolVersion, ports.ErrTerminalTitleUnavailable)
 	}
 	return clientWatchTitle(ctx, sess.addr, func(state TitlePayload) { fn(state.Title) })
+}
+
+// withPrivateEnv is the host process's environment: the private values travel
+// with it, never on its command line. Env wins over them.
+func withPrivateEnv(cfg ports.RuntimeConfig) map[string]string {
+	if len(cfg.PrivateEnv) == 0 {
+		return cfg.Env
+	}
+	env := maps.Clone(cfg.PrivateEnv)
+	maps.Copy(env, cfg.Env)
+	return env
 }

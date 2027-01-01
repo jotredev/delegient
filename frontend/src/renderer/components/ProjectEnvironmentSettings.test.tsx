@@ -131,3 +131,31 @@ it("shows the control plane's message when it refuses a reserved name", async ()
 	expect(cloudPut).toHaveBeenCalledTimes(1);
 	expect(screen.getByLabelText("Name 1")).toHaveValue("anthropic_api_key");
 });
+
+it("runs an environment save and a port correction one after the other, keeping both", async () => {
+	let project = { id: "p", name: "Example", config: { env: { EXISTING: "old" } as Record<string, string>, portOverrides: undefined as Record<string, string> | undefined } };
+	getMock.mockImplementation(async (url: string) => url.endsWith("port-variables")
+		? { data: { variables: [{ name: "PORT", moved: true }], skippedFiles: [] } }
+		: { data: { status: "ok", project: structuredClone(project) } });
+	const pending: Array<() => void> = [];
+	putMock.mockImplementation((_url: string, { body }: { body: { config: typeof project.config } }) => new Promise((resolve) => {
+		pending.push(() => {
+			project = { ...project, config: body.config };
+			resolve({ data: { status: "ok" } });
+		});
+	}));
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+	render(<QueryClientProvider client={client}><ProjectEnvironmentSettings projectId="p" /></QueryClientProvider>);
+	await userEvent.click(await screen.findByRole("combobox", { name: "Port of PORT" }));
+	await userEvent.click(await screen.findByRole("option", { name: "Do not move" }));
+	await waitFor(() => expect(pending).toHaveLength(1));
+	await userEvent.clear(screen.getByLabelText("Value 1"));
+	await userEvent.type(screen.getByLabelText("Value 1"), "new");
+	fireEvent.submit(document.getElementById("project-settings-form")!);
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	expect(pending).toHaveLength(1);
+	pending[0]();
+	await waitFor(() => expect(pending).toHaveLength(2));
+	pending[1]();
+	await waitFor(() => expect(project.config).toEqual({ env: { EXISTING: "new" }, portOverrides: { PORT: "keep" } }));
+});
