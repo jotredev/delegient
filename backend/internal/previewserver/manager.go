@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -291,7 +292,7 @@ func (m *Manager) Start(
 
 	// Planned after the previous server stopped, so its port counts as free.
 	copyPorts := m.copyPorts(ctx, project, workspacePath, cfg)
-	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort)
+	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort, copyPorts.plan.Conflicts)
 	if err != nil {
 		var previewErr Error
 		if errors.As(err, &previewErr) {
@@ -903,8 +904,8 @@ func reservePort(preferred int, auto bool) (int, net.Listener, error) {
 // reserveCopyPort holds the port to launch on. A port a copy moved to must be
 // free on both loopback families: a terminal of the copy may listen on it in a
 // way that does not stop the IPv4 reservation.
-func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool) (int, net.Listener, error) {
-	if preferred != configured && !copyenv.PortFree(ctx, preferred) {
+func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool, reserved []int) (int, net.Listener, error) {
+	if preferred != configured && (slices.Contains(reserved, preferred) || !copyenv.PortFree(ctx, preferred)) {
 		if !auto {
 			return 0, nil, serviceError(
 				"PREVIEW_PORT_IN_USE",

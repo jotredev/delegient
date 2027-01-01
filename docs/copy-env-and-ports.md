@@ -112,7 +112,10 @@ For Next.js:
 
 With `autoPort` the copy's port is tried first; if it is busy, another one is
 used and everything that cited the port follows it. Without `autoPort` a busy
-port fails with `PREVIEW_PORT_IN_USE`.
+port fails with `PREVIEW_PORT_IN_USE`. A port another copy or the main folder
+reserved counts as busy even while nothing listens on it. That rule covers the
+server's own port: an address the preview cites for another service keeps the
+copy's offset, and the daemon logs a warning if another copy reserved it too.
 
 The project's `env` wins over a `.env` port number, `launch.json` `env` wins over
 both, and `PORT` is always the preview's own.

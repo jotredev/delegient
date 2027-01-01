@@ -48,6 +48,9 @@ type Plan struct {
 	Numbers []int
 	// Busy are the copy's ports that something else is using.
 	Busy []int
+	// Conflicts are the moved ports another copy or a main folder reserves too,
+	// those only launch.json names included. Their server may not be up yet.
+	Conflicts []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
 	// TooLarge is set when the files give more than a process can start with;
@@ -334,6 +337,9 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 			continue
 		}
 		moved[port] = to
+		if slices.Contains(collided, to) {
+			plan.Conflicts = append(plan.Conflicts, to)
+		}
 		if s.launchOnly[port] {
 			continue
 		}

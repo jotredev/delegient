@@ -136,3 +136,26 @@ func TestRewriteLeavesServiceNumbersThePlanDidNotMove(t *testing.T) {
 		}
 	}
 }
+
+// Two copies can end up holding the same number; each plan says which, launch.json
+// ports included, whether or not anything listens there yet.
+func TestPlanNamesPortsAnotherCopyReserved(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "PORT=3000\n")
+	one, two := f.copyDir(t, "one"), f.copyDir(t, "two")
+	f.plan(t, one)
+	f.plan(t, two)
+	// The first copy's new launch.json port moves onto the second copy's.
+	write(t, one, launchPath, `{"version":1,"configurations":[{"name":"web","runtimeExecutable":"x","port":3100}]}`)
+	plan := f.plan(t, one)
+	if !slices.Equal(plan.Conflicts, []int{3200}) {
+		t.Fatalf("conflicts = %v", plan.Conflicts)
+	}
+	if len(plan.Busy) != 0 {
+		t.Fatalf("busy = %v, want no notice for a launch.json port", plan.Busy)
+	}
+	write(t, one, ".env", "OTHER_PORT=3100\n")
+	if plan := f.plan(t, one); !slices.Equal(plan.Conflicts, []int{3200}) || !slices.Equal(plan.Busy, []int{3200}) {
+		t.Fatalf("env port: conflicts %v busy %v", plan.Conflicts, plan.Busy)
+	}
+}

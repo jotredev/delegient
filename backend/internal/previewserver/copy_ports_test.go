@@ -352,3 +352,43 @@ func TestPreviewUnmoved(t *testing.T) {
 		})
 	}
 }
+
+// A port another copy reserved is taken even while nothing listens on it: that
+// copy's server may just not have started.
+func TestPreviewPortReservedByAnotherCopy(t *testing.T) {
+	for _, auto := range []bool{false, true} {
+		t.Run("autoPort="+strconv.FormatBool(auto), func(t *testing.T) {
+			api, _ := freePorts(t)
+			f := newCopyFixture(t, "API_PORT="+itoa(api)+"\n", nil)
+			cfg := Configuration{Port: api + 100, AutoPort: auto, RuntimeArgs: []string{"${PORT}"}}
+			one := filepath.Join(f.base, "one")
+			two := filepath.Join(f.base, "two")
+			for _, dir := range []string{one, two} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.manager.copyEnv.ForCopy(t.Context(), "app", dir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var logs bytes.Buffer
+			f.manager.log = slog.New(slog.NewTextHandler(&logs, nil))
+			defer func() {
+				if !strings.Contains(logs.String(), "another copy reserved") {
+					t.Errorf("logs = %q, want the reservation named", logs.String())
+				}
+			}()
+			// The first copy's preview now moves onto the second's API port.
+			dir, out := f.copyDir(t, "one", cfg)
+			if !auto {
+				_, err := f.manager.Start(t.Context(), "one", "app", dir, "", nil)
+				assertPreviewErrorCode(t, err, "PREVIEW_PORT_IN_USE")
+				return
+			}
+			status, env := f.start(t, "one", "app", dir, out)
+			if status.Port == api+200 || env["PORT"] != itoa(status.Port) {
+				t.Fatalf("port = %d, PORT = %q, want one no copy holds", status.Port, env["PORT"])
+			}
+		})
+	}
+}

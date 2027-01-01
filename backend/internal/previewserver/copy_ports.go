@@ -58,6 +58,10 @@ func (m *Manager) copyPorts(ctx context.Context, project domain.ProjectID, dir s
 		return p
 	}
 	p.plan = plan
+	if len(plan.Conflicts) > 0 {
+		// The offset stays, so what cites these ports may reach another copy.
+		m.log.Warn("preview cites ports another copy reserved", "projectID", project, "ports", plan.Conflicts)
+	}
 	command := append([]string{cfg.RuntimeExecutable}, cfg.RuntimeArgs...)
 	for _, digits := range writtenNumbers.FindAllString(strings.Join(command, " "), -1) {
 		if n, err := strconv.Atoi(digits); err == nil {
