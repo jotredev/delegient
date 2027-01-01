@@ -1,0 +1,11 @@
+-- What a planning chat remembers about itself (issue #209): whether its name is
+-- settled, by the person or by its first plan, and whether it was closed because
+-- every one of its plans is implemented, so that unmarking one reopens it.
+
+-- +goose Up
+ALTER TABLE planning_chats ADD COLUMN name_fixed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE planning_chats ADD COLUMN closed_implemented BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- +goose Down
+ALTER TABLE planning_chats DROP COLUMN name_fixed;
+ALTER TABLE planning_chats DROP COLUMN closed_implemented;

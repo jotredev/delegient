@@ -34,6 +34,9 @@ func (s *Service) AddQuestion(ctx context.Context, ideaID, text string, options 
 	if err := checkScope(caller, idea.ProjectID); err != nil {
 		return IdeaDetailView{}, err
 	}
+	if err := s.requireUnimplemented(ctx, ideaID); err != nil {
+		return IdeaDetailView{}, err
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return IdeaDetailView{}, apierr.Invalid("PLANNING_QUESTION_REQUIRED", "A question needs text", nil)
@@ -95,7 +98,13 @@ func (s *Service) AnswerQuestion(ctx context.Context, ideaID, questionID, answer
 	if before.Pending() {
 		waiting = s.closeCard(ctx, idea.ChatSessionID, questionRequestID(ideaID, questionID), answer) && s.isWaiting(questionID)
 	}
-	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID && !waiting
+	view, err := s.Idea(ctx, ideaID)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	// Answering an implemented plan is only a record: its chat is not woken.
+	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID && !waiting &&
+		view.Status != string(domain.PlanningIdeaDone)
 	if _, err := s.store.AnswerPlanningQuestion(ctx, ideaID, questionID, answer, needsDelivery, s.now()); err != nil {
 		return IdeaDetailView{}, apiError(err)
 	}
@@ -169,6 +178,11 @@ func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bo
 		if idea.ChatSessionID != chatID {
 			continue
 		}
+		// An implemented chat keeps what it is owed until a plan is unmarked.
+		implemented, err := s.chatImplemented(ctx, chatID)
+		if err != nil || implemented {
+			return err
+		}
 		chat, ok, err := s.store.GetSession(ctx, chatID)
 		if err != nil || !ok {
 			return err
@@ -204,6 +218,9 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 		return IdeaDetailView{}, err
 	}
 	if err := checkScope(caller, idea.ProjectID); err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := s.requireUnimplemented(ctx, ideaID); err != nil {
 		return IdeaDetailView{}, err
 	}
 	if err := s.store.DeletePlanningQuestion(ctx, ideaID, questionID, s.now()); err != nil {

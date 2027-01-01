@@ -58,6 +58,7 @@ type SessionReader interface {
 type Service struct {
 	// planningAnswers takes the answers of the question cards planning raises.
 	planningAnswers PlanningAnswers
+	chatGate        Gate
 
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
@@ -1618,6 +1619,9 @@ func (s *Service) Send(
 ) (domain.ConversationTurn, error) {
 	record, err := s.requireChatSession(ctx, id)
 	if err != nil {
+		return domain.ConversationTurn{}, err
+	}
+	if err := s.requireOpenChat(ctx, id); err != nil {
 		return domain.ConversationTurn{}, err
 	}
 	if err := validateFileReferenceContent(msg, string(id)); err != nil {
@@ -3220,6 +3224,9 @@ func (s *Service) RetryTurn(
 }
 
 func (s *Service) retryTurn(ctx context.Context, id domain.SessionID, turnID string, autoResume bool) (domain.ConversationTurn, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return domain.ConversationTurn{}, err
+	}
 	controller, release, err := s.workingController(ctx, id)
 	if err != nil {
 		return domain.ConversationTurn{}, err
@@ -3362,6 +3369,9 @@ func (s *Service) relayChatTurn(
 	text, clientMessageID string,
 	options ports.MessageDeliveryOptions,
 ) (string, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return "", err
+	}
 	// Words the person wrote are still AO's delivery, except their answer to a
 	// planning question, which the chat shows as their message.
 	origin := domain.MessageOriginAutomation

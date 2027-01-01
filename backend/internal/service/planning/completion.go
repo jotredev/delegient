@@ -66,6 +66,8 @@ func (l *Launcher) Sweep(ctx context.Context) {
 		if err := l.sweepProject(ctx, domain.ProjectID(project.ID)); err != nil {
 			l.log.Warn("planning: sweep launches", "project", project.ID, "error", err)
 		}
+		// Also what a restart, or an answer still running, left to close.
+		l.SettleChats(ctx, domain.ProjectID(project.ID))
 	}
 }
 
@@ -444,7 +446,9 @@ func (l *Launcher) checkIssues(ctx context.Context, ideaIDs []string) {
 			now := l.now()
 			if err := l.store.SetPlanningIdeaIssueClosed(ctx, id, &now); err != nil {
 				l.log.Warn("planning: record closed issue", "idea", id, "error", err)
+				continue
 			}
+			l.settleAfterWrite(ctx, idea.ChatSessionID)
 		}
 	}
 }

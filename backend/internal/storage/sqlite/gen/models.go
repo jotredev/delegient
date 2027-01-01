@@ -686,10 +686,12 @@ type PRURLAlias struct {
 }
 
 type PlanningChat struct {
-	SessionID string
-	ProjectID string
-	Locale    string
-	CreatedAt time.Time
+	SessionID         string
+	ProjectID         string
+	Locale            string
+	CreatedAt         time.Time
+	NameFixed         bool
+	ClosedImplemented bool
 }
 
 type PlanningIdea struct {

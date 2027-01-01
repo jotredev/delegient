@@ -1435,6 +1435,8 @@ func Run(buildVersion string) (retErr error) {
 	planningSvc.SetPlans(workflowSvc)
 	planningSvc.SetCards(chatSvc)
 	chatSvc.SetPlanningAnswers(planningSvc)
+	chatSvc.SetChatGate(planningSvc)
+	sessionSvc.SetPlanningChats(planningSvc)
 	chatSvc.SetControllerStartedObserver(func(id domain.SessionID) {
 		// Off the start path: delivering sends to the chat that is starting.
 		go func() {
@@ -1444,7 +1446,7 @@ func Run(buildVersion string) (retErr error) {
 	})
 	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
 	sessionSvc.SetLaunchKeeper(planningLauncher)
-	planningSweepDone := startPlanningSweep(ctx, planningLauncher)
+	planningSweepDone := startPlanningSweep(ctx, planningLauncher, cdcPipe.Broadcaster, log)
 	defer func() { stop(); <-planningSweepDone }()
 	stopWorkerQueue := workerQueue.Start(ctx, cdcPipe.Broadcaster)
 	defer stopWorkerQueue()

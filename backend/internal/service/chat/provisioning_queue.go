@@ -22,6 +22,9 @@ func (s *Service) QueueUserMessage(
 	id domain.SessionID,
 	msg ports.ChatUserMessage,
 ) (domain.ConversationTurn, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return domain.ConversationTurn{}, err
+	}
 	record, err := s.requireChatSession(ctx, id)
 	if err != nil {
 		return domain.ConversationTurn{}, err

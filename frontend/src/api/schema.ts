@@ -8536,6 +8536,7 @@ export interface components {
         };
         CreatePlanningIdeaRequest: {
             body?: string;
+            chatName?: string;
             chatSessionId?: string;
             complete?: boolean;
             locale?: string;
@@ -9688,6 +9689,7 @@ export interface components {
             createdAt: string;
             harness: string;
             ideaCount: number;
+            implemented: boolean;
             projectId: string;
             sessionId: string;
             /** @enum {string} */

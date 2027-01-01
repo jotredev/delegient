@@ -25105,6 +25105,8 @@ components:
       properties:
         body:
           type: string
+        chatName:
+          type: string
         chatSessionId:
           type: string
         complete:
@@ -28180,6 +28182,8 @@ components:
           type: string
         ideaCount:
           type: integer
+        implemented:
+          type: boolean
         projectId:
           type: string
         sessionId:
@@ -28205,6 +28209,7 @@ components:
       - ideaCount
       - awaitingAnswer
       - closed
+      - implemented
       - createdAt
       - updatedAt
       type: object

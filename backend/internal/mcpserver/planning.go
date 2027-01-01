@@ -53,6 +53,7 @@ var planningTools = []map[string]any{
 			"ideaId":   planningProperty("string", "The idea to change; omit to create one."),
 			"version":  planningProperty("integer", "The version you read; required with ideaId."),
 			"title":    planningProperty("string", "Short name; required to create."),
+			"chatName": planningProperty("string", "When creating the chat's first idea: a name for this chat by its topic, 3 to 5 words, in the person's language."),
 			"summary":  planningProperty("string", "One or two sentences."),
 			"body":     planningProperty("string", "The whole Markdown document: what it is, why, what is decided, and how we will know it works."),
 			"complete": planningProperty("boolean", "True only when nothing is left to decide."),
@@ -91,6 +92,7 @@ type planningArgs struct {
 	Question string   `json:"question"`
 	Options  []string `json:"options"`
 	Number   int      `json:"number"`
+	ChatName string   `json:"chatName"`
 }
 
 func (s *server) callPlanning(ctx context.Context, name string, raw json.RawMessage) map[string]any {
@@ -149,6 +151,9 @@ func (s *server) planning(ctx context.Context, name string, raw json.RawMessage)
 			body["complete"] = *args.Complete
 		}
 		if args.IdeaID == "" {
+			if args.ChatName != "" {
+				body["chatName"] = args.ChatName
+			}
 			err := daemon.PostJSON(ctx, projectPath+"ideas", body, &out)
 			return out, err
 		}

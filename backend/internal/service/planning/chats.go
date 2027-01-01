@@ -33,10 +33,13 @@ type ChatView struct {
 	Status    string `json:"status" enum:"working,needs_you,idle,closed"`
 	IdeaCount int    `json:"ideaCount"`
 	// AwaitingAnswer is true while the chat or one of its ideas waits on the person.
-	AwaitingAnswer bool      `json:"awaitingAnswer"`
-	Closed         bool      `json:"closed"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	AwaitingAnswer bool `json:"awaitingAnswer"`
+	Closed         bool `json:"closed"`
+	// Implemented: every one of its plans is implemented, so it takes no more
+	// messages.
+	Implemented bool      `json:"implemented"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 // NewChatInput starts a planning chat with its first message.
@@ -92,7 +95,7 @@ func (s *Service) Chats(ctx context.Context, projectID domain.ProjectID) ([]Chat
 	if err != nil {
 		return nil, fmt.Errorf("planning: list chats: %w", err)
 	}
-	ideas, err := s.store.ListPlanningIdeas(ctx, projectID)
+	ideas, err := s.ideaViews(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -103,13 +106,21 @@ func (s *Service) Chats(ctx context.Context, projectID domain.ProjectID) ([]Chat
 	ideaCount := map[domain.SessionID]int{}
 	chatOfIdea := map[string]domain.SessionID{}
 	for _, idea := range ideas {
-		ideaCount[idea.ChatSessionID]++
-		chatOfIdea[idea.ID] = idea.ChatSessionID
+		if idea.ChatSessionID == nil {
+			continue
+		}
+		chat := domain.SessionID(*idea.ChatSessionID)
+		ideaCount[chat]++
+		// An implemented plan no longer waits on anyone.
+		if idea.Status != string(domain.PlanningIdeaDone) {
+			chatOfIdea[idea.ID] = chat
+		}
 	}
+	implemented := implementedChats(ideas)
 	pending := map[domain.SessionID]int{}
 	for _, q := range questions {
-		if q.Pending() {
-			pending[chatOfIdea[q.IdeaID]]++
+		if chat, ok := chatOfIdea[q.IdeaID]; ok && q.Pending() {
+			pending[chat]++
 		}
 	}
 	out := []ChatView{}
@@ -117,7 +128,9 @@ func (s *Service) Chats(ctx context.Context, projectID domain.ProjectID) ([]Chat
 		if rec.Kind != domain.KindPlanner || rec.IsTaskPreparation {
 			continue
 		}
-		out = append(out, chatView(rec, ideaCount[rec.ID], pending[rec.ID]))
+		view := chatView(rec, ideaCount[rec.ID], pending[rec.ID])
+		view.Implemented = implemented[rec.ID]
+		out = append(out, view)
 	}
 	slices.SortStableFunc(out, func(a, b ChatView) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	return out, nil

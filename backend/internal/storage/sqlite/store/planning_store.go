@@ -34,6 +34,35 @@ func (s *Store) PlanningChatLocale(ctx context.Context, session domain.SessionID
 	return locale, err
 }
 
+// PlanningChatState reads what a chat remembers; an unknown chat has nothing.
+func (s *Store) PlanningChatState(ctx context.Context, session domain.SessionID) (domain.PlanningChatState, error) {
+	row, err := s.qr.GetPlanningChatState(ctx, string(session))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.PlanningChatState{}, nil
+	}
+	return domain.PlanningChatState{NameFixed: row.NameFixed, ClosedImplemented: row.ClosedImplemented}, err
+}
+
+// SetPlanningChatNameFixed records that a chat's name no longer changes by
+// itself.
+func (s *Store) SetPlanningChatNameFixed(ctx context.Context, session domain.SessionID, project domain.ProjectID, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.qw.SetPlanningChatNameFixed(ctx, gen.SetPlanningChatNameFixedParams{
+		SessionID: string(session), ProjectID: string(project), CreatedAt: now,
+	})
+}
+
+// SetPlanningChatClosedImplemented records whether a chat was closed because its
+// plans are implemented.
+func (s *Store) SetPlanningChatClosedImplemented(ctx context.Context, session domain.SessionID, project domain.ProjectID, closed bool, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.qw.SetPlanningChatClosedImplemented(ctx, gen.SetPlanningChatClosedImplementedParams{
+		SessionID: string(session), ProjectID: string(project), CreatedAt: now, ClosedImplemented: closed,
+	})
+}
+
 // CreatePlanningIdea stores a new idea and its first version.
 func (s *Store) CreatePlanningIdea(ctx context.Context, idea domain.PlanningIdea) error {
 	s.writeMu.Lock()

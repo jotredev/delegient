@@ -97,7 +97,7 @@ func TestPlanningToolsUseThePlanningRoutes(t *testing.T) {
 	for _, call := range []string{
 		`{"name":"planning_list_ideas","arguments":{}}`,
 		`{"name":"planning_list_ideas","arguments":{"ideaId":"i"}}`,
-		`{"name":"planning_save_idea","arguments":{"title":"T","body":"B"}}`,
+		`{"name":"planning_save_idea","arguments":{"title":"T","body":"B","chatName":"Tema"}}`,
 		`{"name":"planning_save_idea","arguments":{"ideaId":"i","version":2,"complete":true}}`,
 		`{"name":"planning_ask","arguments":{"ideaId":"i","question":"Q","options":["a"]}}`,
 		`{"name":"planning_read_issue","arguments":{"number":7}}`,
@@ -107,7 +107,7 @@ func TestPlanningToolsUseThePlanningRoutes(t *testing.T) {
 	want := []string{
 		`GET projects/p/planning/ideas null`,
 		`GET planning/ideas/i null`,
-		`POST projects/p/planning/ideas {"body":"B","title":"T"}`,
+		`POST projects/p/planning/ideas {"body":"B","chatName":"Tema","title":"T"}`,
 		`PATCH planning/ideas/i {"complete":true,"version":2}`,
 		`WAIT planning/ideas/i/questions?ask=true {"options":["a"],"text":"Q"}`,
 		`GET projects/p/planning/issues/7 null`,

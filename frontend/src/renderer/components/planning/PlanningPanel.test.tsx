@@ -18,6 +18,21 @@ const h = vi.hoisted(() => ({
 	del: vi.fn(),
 	patch: vi.fn(),
 	draft: vi.fn(),
+	from: vi.fn(),
+	reducedMotion: false,
+}));
+vi.mock("gsap", () => ({
+	default: {
+		context: (build: () => void) => {
+			build();
+			return { revert: () => {} };
+		},
+		from: h.from,
+	},
+}));
+vi.mock("motion/react", async (importOriginal) => ({
+	...(await importOriginal<typeof import("motion/react")>()),
+	useReducedMotion: () => h.reducedMotion,
 }));
 
 vi.mock("../../lib/api-client", async (importOriginal) => ({
@@ -73,6 +88,7 @@ const chat = (sessionId: string, title: string, extra: Record<string, unknown> =
 	sessionId,
 	title,
 	projectId: "app",
+	harness: "claude-code",
 	status: "idle",
 	closed: false,
 	awaitingAnswer: false,
@@ -110,6 +126,8 @@ beforeEach(() => {
 	h.holdReads = false;
 	h.navigate.mockReset();
 	h.draft.mockReset();
+	h.from.mockReset();
+	h.reducedMotion = false;
 	h.post.mockReset().mockResolvedValue({ data: {} });
 	h.del.mockReset().mockResolvedValue({ data: {} });
 	h.patch.mockReset().mockResolvedValue({ data: {} });
@@ -117,88 +135,223 @@ beforeEach(() => {
 
 describe("planning column", () => {
 	const three = [chat("s1", "First"), chat("s2", "Second"), chat("s3", "Third")];
+	const plan = (id: string, chatSessionId: string, status = "idea", createdAt = "2026-12-30T15:00:00Z") =>
+		idea(id, { chatSessionId, status, createdAt, pendingQuestions: status === "needs_you" ? 1 : 0, version: 3 });
 
-	it("adds a fourth chat first and selected, without closing the open ones", async () => {
+	const list = async () => {
+		const region = await screen.findByRole("region", { name: "Conversations" });
+		await within(region).findByRole("button", { name: /^First/ });
+		return region;
+	};
+	const toggle = (title: string) => screen.getByRole("button", { name: new RegExp(`^Plans of ${title}`) });
+
+	it("shows the logo of the chat's agent, also after it changes", async () => {
+		h.chats = [chat("s1", "First", { harness: "claude-code" })];
+		show(<PlanningChatList projectId="app" />);
+		const row = within(await list()).getByRole("button", { name: /^First/ });
+		expect(row).toHaveAccessibleName(/Chat with Claude Code/);
+		const claude = row.querySelector("img")?.getAttribute("src");
+		h.chats = [chat("s1", "First", { harness: "codex" })];
+		show(<PlanningChatList projectId="app" />);
+		const again = (await screen.findAllByRole("button", { name: /Chat with Codex/ }))[0];
+		expect(again.querySelector("img")?.getAttribute("src")).not.toBe(claude);
+	});
+
+	it("opens a chat with its plans, folds them with the arrow and keeps one unfolded", async () => {
 		h.chats = three;
+		h.ideas = [plan("Later", "s1", "ready", "2026-12-30T16:00:00Z"), plan("Sooner", "s1"), plan("Other", "s2"), plan("Loose", "")];
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		const region = await list();
+		await user.click(within(region).getByRole("button", { name: /^First/ }));
+		expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId: "app", sessionId: "s1" } });
+		expect(screen.getByRole("heading", { name: "Plans in this conversation" })).toBeVisible();
+		const plans = within(screen.getByRole("list", { name: "Plans in this conversation" })).getAllByRole("listitem");
+		expect(plans.map((item) => item.textContent)).toEqual([expect.stringContaining("Sooner"), expect.stringContaining("Later")]);
+		expect(screen.queryByText("Loose")).not.toBeInTheDocument();
+
+		h.navigate.mockReset();
+		await user.click(toggle("Second"));
+		expect(h.navigate).not.toHaveBeenCalled();
+		expect(screen.getByRole("heading", { name: "Plan in this conversation" })).toBeVisible();
+		expect(screen.queryByText("Sooner")).not.toBeInTheDocument();
+		expect(toggle("Second")).toHaveAttribute("aria-expanded", "true");
+		await user.click(toggle("Second"));
+		expect(screen.queryByText("Other")).not.toBeInTheDocument();
+		// A chat with no plans has nothing to unfold.
+		expect(screen.queryByRole("button", { name: /^Plans of Third/ })).not.toBeInTheDocument();
+
+		await user.click(toggle("First"));
+		await user.click(screen.getByRole("button", { name: /^Sooner/ }));
+		expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/planning/ideas/$ideaId", params: { projectId: "app", ideaId: "Sooner" } });
+	});
+
+	it("tells the six states apart by shape and says them", async () => {
+		h.chats = [chat("s1", "First")];
+		const states = { idea: "To define", ready: "Ready", running: "In progress", paused: "Paused", done: "Implemented", needs_you: "Needs you" };
+		h.ideas = Object.keys(states).map((status) => plan(status, "s1", status));
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		await list();
+		const shapes: Record<string, string> = {};
+		for (const [status, label] of Object.entries(states)) {
+			const row = await screen.findByRole("button", { name: new RegExp(`^${status}.*${label}`) });
+			const mark = row.querySelector("[data-plan-status]");
+			shapes[status] = [mark?.querySelector("svg") ? "?" : "", mark?.querySelectorAll("[data-step=on]").length, mark?.querySelectorAll("[data-step=filling]").length].join();
+		}
+		expect(shapes.idea).toBe(",1,0");
+		expect(shapes.ready).toBe(",2,0");
+		expect(shapes.running).toBe(",2,1");
+		expect(shapes.paused).toBe(",2,0");
+		expect(shapes.done).toBe(",3,0");
+		expect(shapes.needs_you).toBe("?,0,0");
+		// Folded, the question takes the plan icon's place.
+		await userEvent.setup().click(toggle("First"));
+		expect(toggle("First").querySelector("[data-needs-you]")).not.toBeNull();
+		expect(toggle("First")).toHaveAccessibleName(/needs you/i);
+	});
+
+	it("offers only rename and delete for an implemented plan, and view and download for the rest", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Open", "s1"), plan("Built", "s1", "done")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		await list();
+		const items = async (title: string) => {
+			await user.click(await screen.findByRole("button", { name: `Options for ${title}` }));
+			const names = screen.getAllByRole("menuitem").map((item) => item.textContent);
+			await user.keyboard("{Escape}");
+			return names;
+		};
+		expect(await items("Open")).toEqual(["View document", "Download .md"]);
+		expect(await items("Built")).toEqual(["Rename", "Delete"]);
+
+		await user.click(screen.getByRole("button", { name: "Options for Built" }));
+		await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+		const field = await screen.findByRole("textbox", { name: "Plan name" });
+		await user.clear(field);
+		await user.type(field, "Shipped{Enter}");
+		await waitFor(() =>
+			expect(h.patch).toHaveBeenCalledWith("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: "Built" } }, body: { version: 3, title: "Shipped" } }),
+		);
+	});
+
+	it("offers only rename and delete once every plan of a chat is implemented", async () => {
+		h.chats = [chat("s1", "First", { implemented: true, closed: true, status: "closed" }), chat("s2", "Second", { closed: true, status: "closed" })];
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		await list();
+		const items = async (title: string) => {
+			await user.click(screen.getByRole("button", { name: `Options for ${title}` }));
+			const names = screen.getAllByRole("menuitem").map((item) => item.textContent);
+			await user.keyboard("{Escape}");
+			return names;
+		};
+		expect(await items("First")).toEqual(["Rename chat", "Delete chat"]);
+		expect(await items("Second")).toEqual(["Rename chat", "Resume chat", "Delete chat"]);
+	});
+
+	it("leaves no empty row for a new chat, and one list for every state", async () => {
+		h.chats = [chat("s1", "First"), chat("s2", "Second", { closed: true, status: "closed" })];
 		h.pathname = "/projects/app/planning/new";
 		show(<PlanningChatList projectId="app" />);
-		const list = await screen.findByRole("region", { name: "Your chats" });
-		await within(list).findByRole("button", { name: /^First/ });
-		const rows = within(list).getAllByRole("listitem");
-		expect(rows).toHaveLength(4);
-		expect(rows[0]).toHaveTextContent("New chat");
-		expect(within(rows[0]).getByRole("button", { name: /New chat/ })).toHaveAttribute("aria-current", "page");
-		expect(screen.queryByRole("region", { name: "Closed" })).not.toBeInTheDocument();
-		expect(h.post).not.toHaveBeenCalled();
+		const region = await list();
+		expect(within(region).getAllByRole("listitem")).toHaveLength(2);
+		expect(screen.queryByText("New chat", { selector: "li *" })).not.toBeInTheDocument();
+		expect(screen.getAllByRole("region")).toHaveLength(1);
+	});
+
+	it("shows that the agent is working", async () => {
+		h.chats = [chat("s1", "First", { status: "working" })];
+		show(<PlanningChatList projectId="app" />);
+		await list();
+		expect(screen.getByRole("img", { name: "Working" })).toBeInTheDocument();
+	});
+
+	it("animates the plans in, and not with reduced motion", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		const user = userEvent.setup();
+		h.reducedMotion = true;
+		const still = show(<PlanningChatList projectId="app" />);
+		await list();
+		await user.click(await screen.findByRole("button", { name: /^Plans of First/ }));
+		expect(h.from).not.toHaveBeenCalled();
+		still.unmount();
+
+		h.reducedMotion = false;
+		show(<PlanningChatList projectId="app" />);
+		await list();
+		await user.click(await screen.findByRole("button", { name: /^Plans of First/ }));
+		expect(h.from).toHaveBeenCalled();
 	});
 
 	it("is usable from the keyboard, with a name and help on the icon button", async () => {
-		h.chats = [chat("s1", "First")];
-		const user = userEvent.setup();
+		h.chats = three;
 		show(<PlanningChatList projectId="app" />);
-		const options = await screen.findByRole("button", { name: "Options for First" });
+		const user = userEvent.setup();
+		await list();
 		await user.tab();
-		expect(screen.getByRole("button", { name: "New chat" })).toHaveFocus();
+		expect(screen.getByRole("button", { name: /New chat/ })).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/planning/new", params: { projectId: "app" } });
 		await user.tab();
 		await user.tab();
-		expect(screen.getByRole("button", { name: /^First/ })).toHaveFocus();
 		await user.tab();
-		expect(options).toHaveFocus();
+		expect(screen.getByRole("button", { name: "Options for First" })).toHaveFocus();
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Options");
 	});
 
 	it("renames a chat from its menu and lists the new name", async () => {
 		h.chats = [chat("s1", "First")];
-		h.patch.mockImplementation(async (_path, { body }) => {
-			h.chats = [chat("s1", body.displayName)];
+		h.patch.mockImplementation(async () => {
+			h.chats = [chat("s1", "Pricing")];
 			return { data: {} };
 		});
-		const user = userEvent.setup();
 		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Options for First" }));
-		await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
-		const field = screen.getByRole("textbox", { name: "Chat name" });
+		await user.click(screen.getByRole("menuitem", { name: "Rename chat" }));
+		const field = await screen.findByRole("textbox", { name: "Chat name" });
 		await user.clear(field);
-		await user.type(field, "Voice notes{Enter}");
-		expect(h.patch).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", { params: { path: { sessionId: "s1" } }, body: { displayName: "Voice notes" } });
-		expect(await screen.findByRole("button", { name: /^Voice notes/ })).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /^First/ })).not.toBeInTheDocument();
+		await user.type(field, "Pricing{Enter}");
+		expect(h.patch).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", { params: { path: { sessionId: "s1" } }, body: { displayName: "Pricing" } });
+		await screen.findByRole("button", { name: /Pricing.*Chat with/ });
 	});
 
-	it("says ideas are kept before deleting a chat", async () => {
+	it("says plans are kept before deleting a chat", async () => {
 		h.chats = [chat("s1", "First", { closed: true, status: "closed" })];
-		const user = userEvent.setup();
 		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Options for First" }));
-		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-		const dialog = await screen.findByRole("dialog");
-		expect(dialog).toHaveTextContent(/ideas/i);
+		await user.click(screen.getByRole("menuitem", { name: "Delete chat" }));
+		const dialog = await screen.findByRole("dialog", { name: "Delete “First”?" });
+		expect(dialog).toHaveTextContent("Its plans are kept.");
 		expect(h.del).not.toHaveBeenCalled();
 		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-		await waitFor(() => expect(h.del).toHaveBeenCalledTimes(1));
-		// Already closed: nothing to stop first.
-		expect(h.post).not.toHaveBeenCalled();
+		await waitFor(() => expect(h.del).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}", { params: { path: { sessionId: "s1" } } }));
 	});
 
 	it("shows loading, then an empty list", async () => {
 		h.holdReads = true;
 		const { unmount } = show(<PlanningChatList projectId="app" />);
-		expect(screen.getByRole("status")).toHaveTextContent("Loading");
+		expect(screen.getByRole("status")).toHaveTextContent("Loading…");
 		unmount();
 		h.holdReads = false;
 		show(<PlanningChatList projectId="app" />);
 		expect(await screen.findByText("No chats yet")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /All plans/ })).toHaveTextContent("0");
 	});
 
 	it("offers to retry when the chats cannot be read", async () => {
 		h.failReads = true;
-		const user = userEvent.setup();
 		show(<PlanningChatList projectId="app" />);
-		const alert = await screen.findByRole("alert");
+		expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the chats");
 		h.failReads = false;
 		h.chats = [chat("s1", "First")];
-		await user.click(within(alert).getByRole("button", { name: "Retry" }));
-		expect(await screen.findByRole("button", { name: /^First/ })).toBeInTheDocument();
+		await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+		await screen.findByRole("button", { name: /^First/ });
 	});
 });
 

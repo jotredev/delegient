@@ -121,6 +121,16 @@ type PlanningLaunchWork struct {
 	PRs            []PlanningLaunchPR
 }
 
+// PlanningChatState is what a planning chat remembers about itself.
+type PlanningChatState struct {
+	// NameFixed: the person or its first plan named it; it no longer changes by
+	// itself.
+	NameFixed bool
+	// ClosedImplemented: it was closed because its plans are implemented, so
+	// unmarking one reopens it.
+	ClosedImplemented bool
+}
+
 // Planning errors.
 var (
 	ErrPlanningIdeaNotFound     = errors.New("planning idea not found")

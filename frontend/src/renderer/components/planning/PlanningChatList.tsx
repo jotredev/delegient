@@ -1,47 +1,37 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Lightbulb, LoaderCircle, MessageSquare, MoreVertical, Pencil, Play, Plus, QuestionMark, Trash2, X } from "@/components/app-icons";
+import { ChevronDown, ChevronUp, ListTodo, LoaderCircle, MoreVertical, Pencil, Play, Plus, QuestionMark, Trash2, X } from "@/components/app-icons";
 import { MAX_SESSION_DISPLAY_NAME_LEN } from "../../hooks/useSessionRename";
+import { agentLabel } from "../../lib/agent-options";
 import { cn } from "../../lib/utils";
+import { AgentAvatar } from "../AgentAvatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { usePlanningChats, usePlanningIdeas, type PlanningChat } from "./usePlanning";
+import { PlanningChatPlans, ROW_MENU_CLASS } from "./PlanningChatPlans";
+import { usePlanningChats, usePlanningIdeas, type PlanningChat, type PlanningIdea } from "./usePlanning";
 import { usePlanningChatActions } from "./usePlanningChatActions";
 
 const rowClass =
-	"flex w-full min-w-0 items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-(--list-row-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[active=true]:bg-(--list-row-active)";
+	"flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
-function Row({ icon, title, detail, active, onPress, trailing }: { icon: ReactNode; title: string; detail: string; active: boolean; onPress: () => void; trailing?: boolean }) {
-	return (
-		<Pressable className={cn(rowClass, trailing && "group-focus-within/chat:pr-9 group-hover/chat:pr-9")} data-active={active} aria-current={active ? "page" : undefined} onClick={onPress}>
-			<span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-muted-foreground">{icon}</span>
-			<span className="flex min-w-0 flex-col">
-				<span className="truncate text-sm text-foreground" title={title}>{title}</span>
-				<span className="truncate text-xs text-muted-foreground">{detail}</span>
-			</span>
-		</Pressable>
-	);
-}
+type ChatRowProps = {
+	projectId: string;
+	chat: PlanningChat;
+	plans: PlanningIdea[];
+	active: boolean;
+	unfolded: boolean;
+	activeIdea?: string;
+	onOpen: () => void;
+	onToggle: () => void;
+	onDeleted: () => void;
+};
 
-function ChatIcon({ chat }: { chat: PlanningChat }) {
-	switch (chat.status) {
-		case "needs_you":
-			return <QuestionMark aria-hidden="true" className="text-status-in-review" />;
-		case "working":
-			return <LoaderCircle aria-hidden="true" className="animate-spin text-status-working motion-reduce:animate-none" />;
-		case "closed":
-			return <Check aria-hidden="true" />;
-		default:
-			return <MessageSquare aria-hidden="true" />;
-	}
-}
-
-function ChatRow({ chat, active, onOpen, onDeleted }: { chat: PlanningChat; active: boolean; onOpen: () => void; onDeleted: () => void }) {
+function ChatRow({ projectId, chat, plans, active, unfolded, activeIdea, onOpen, onToggle, onDeleted }: ChatRowProps) {
 	const { t } = useTranslation();
 	const { close, resume, remove, rename } = usePlanningChatActions();
 	const [draft, setDraft] = useState<string>();
@@ -49,13 +39,9 @@ function ChatRow({ chat, active, onOpen, onDeleted }: { chat: PlanningChat; acti
 	// Rename hands focus to the field, so the closing menu must not take it back.
 	const renaming = useRef(false);
 	const title = chat.title || t("planning.panel.untitledChat");
-	const count = t("planning.panel.ideaCount", { count: chat.ideaCount });
-	const detail =
-		chat.status === "needs_you"
-			? t("planning.panel.detailNeedsYou", { ideas: count })
-			: chat.status === "working"
-				? t("planning.panel.detailWorking", { ideas: count })
-				: count;
+	const withAgent = t("planning.panel.chatWith", { agent: agentLabel(chat.harness) });
+	const dimmed = chat.closed || chat.implemented;
+	const needsYou = plans.some((plan) => plan.status === "needs_you");
 	const commit = () => {
 		if (draft === undefined) return;
 		setDraft(undefined);
@@ -65,80 +51,121 @@ function ChatRow({ chat, active, onOpen, onDeleted }: { chat: PlanningChat; acti
 		if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
 		if (event.key === "Escape") setDraft(undefined);
 	};
+	const open = unfolded && plans.length > 0;
 	return (
-		<li className="group/chat relative">
-			{draft === undefined ? (
-				<Row icon={<ChatIcon chat={chat} />} title={title} detail={detail} active={active} onPress={onOpen} trailing />
-			) : (
-				<Input
-					autoFocus
-					aria-label={t("planning.panel.chatName")}
-					maxLength={MAX_SESSION_DISPLAY_NAME_LEN}
-					value={draft}
-					onChange={(event) => setDraft(event.target.value)}
-					onKeyDown={onKeyDown}
-					onBlur={commit}
-					onFocus={(event) => event.target.select()}
-				/>
-			)}
-			{draft === undefined ? (
-				<DropdownMenu>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<DropdownMenuTrigger asChild>
-								<Button
-									type="button"
-									variant="quiet"
-									size="icon-xs"
-									aria-label={t("planning.panel.chatOptions", { title })}
-									className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 data-[state=open]:opacity-100"
-								>
-									<MoreVertical aria-hidden="true" />
-								</Button>
-							</DropdownMenuTrigger>
-						</TooltipTrigger>
-						<TooltipContent>{t("planning.panel.options")}</TooltipContent>
-					</Tooltip>
-					<DropdownMenuContent
-						align="start"
-						onCloseAutoFocus={(event) => {
-							if (!renaming.current) return;
-							renaming.current = false;
-							event.preventDefault();
-						}}
-					>
-						<DropdownMenuItem
-							onSelect={() => {
-								renaming.current = true;
-								setDraft(chat.title);
+		<li className={cn("rounded-xl", open && "bg-(--plan-group)")}>
+			<div className={cn("group/row flex items-center rounded-xl pr-1", active ? "bg-(--list-row-active)" : "hover:bg-(--list-row-hover)")}>
+				{draft === undefined ? (
+					<Pressable className={rowClass} data-active={active} aria-current={active ? "page" : undefined} onClick={onOpen}>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<span className={cn("flex size-4 shrink-0", dimmed && "opacity-50")}>
+									<AgentAvatar provider={chat.harness} decorative className="size-4" />
+								</span>
+							</TooltipTrigger>
+							<TooltipContent side="right">{withAgent}</TooltipContent>
+						</Tooltip>
+						<span className={cn("min-w-0 flex-1 truncate", dimmed ? "text-muted-foreground" : "font-medium text-foreground")} title={title}>
+							{title}
+						</span>
+						<span className="sr-only">{withAgent}</span>
+					</Pressable>
+				) : (
+					<Input
+						autoFocus
+						aria-label={t("planning.panel.chatName")}
+						maxLength={MAX_SESSION_DISPLAY_NAME_LEN}
+						value={draft}
+						onChange={(event) => setDraft(event.target.value)}
+						onKeyDown={onKeyDown}
+						onBlur={commit}
+						onFocus={(event) => event.target.select()}
+					/>
+				)}
+				{chat.status === "working" ? (
+					<span role="img" aria-label={t("planning.panel.working")} className="flex shrink-0 px-1">
+						<LoaderCircle aria-hidden="true" className="size-3 animate-spin text-status-working motion-reduce:animate-none" />
+					</span>
+				) : null}
+				{draft === undefined ? (
+					<DropdownMenu>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<DropdownMenuTrigger asChild>
+									<Button
+										type="button"
+										variant="quiet"
+										size="icon-xs"
+										aria-label={t("planning.panel.chatOptions", { title })}
+										className={ROW_MENU_CLASS}
+									>
+										<MoreVertical aria-hidden="true" />
+									</Button>
+								</DropdownMenuTrigger>
+							</TooltipTrigger>
+							<TooltipContent>{t("planning.panel.options")}</TooltipContent>
+						</Tooltip>
+						<DropdownMenuContent
+							align="start"
+							onCloseAutoFocus={(event) => {
+								if (!renaming.current) return;
+								renaming.current = false;
+								event.preventDefault();
 							}}
 						>
-							<Pencil aria-hidden="true" />
-							{t("planning.panel.rename")}
-						</DropdownMenuItem>
-						{chat.closed ? (
-							<DropdownMenuItem onSelect={() => resume.mutate(chat, { onSuccess: onOpen })}>
-								<Play aria-hidden="true" />
-								{t("planning.panel.resume")}
+							<DropdownMenuItem
+								onSelect={() => {
+									renaming.current = true;
+									setDraft(chat.title);
+								}}
+							>
+								<Pencil aria-hidden="true" />
+								{t("planning.panel.renameChat")}
 							</DropdownMenuItem>
+							{chat.implemented ? null : chat.closed ? (
+								<DropdownMenuItem onSelect={() => resume.mutate(chat, { onSuccess: onOpen })}>
+									<Play aria-hidden="true" />
+									{t("planning.panel.resume")}
+								</DropdownMenuItem>
+							) : (
+								<DropdownMenuItem onSelect={() => close.mutate(chat)}>
+									<X aria-hidden="true" />
+									{t("planning.panel.close")}
+								</DropdownMenuItem>
+							)}
+							<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+								<Trash2 aria-hidden="true" />
+								{t("planning.panel.deleteChat")}
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				) : null}
+				{plans.length > 0 ? (
+					<Button
+						type="button"
+						variant="quiet"
+						size="sm"
+						aria-expanded={unfolded}
+						aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count: plans.length })}
+						className="shrink-0 gap-1 px-1.5 text-xs text-muted-foreground tabular-nums"
+						onClick={onToggle}
+					>
+						{needsYou && !unfolded ? (
+							<QuestionMark aria-hidden="true" data-needs-you="" className="text-status-in-review" />
 						) : (
-							<DropdownMenuItem onSelect={() => close.mutate(chat)}>
-								<X aria-hidden="true" />
-								{t("planning.panel.close")}
-							</DropdownMenuItem>
+							<ListTodo aria-hidden="true" />
 						)}
-						<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-							<Trash2 aria-hidden="true" />
-							{t("planning.panel.delete")}
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-			) : null}
+						{plans.length}
+						{unfolded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+					</Button>
+				) : null}
+			</div>
+			{open ? <PlanningChatPlans projectId={projectId} plans={plans} activeIdea={activeIdea} /> : null}
 			<ConfirmDialog
 				open={confirming}
-				onOpenChange={(open) => {
-					setConfirming(open);
-					if (!open) remove.reset();
+				onOpenChange={(next) => {
+					setConfirming(next);
+					if (!next) remove.reset();
 				}}
 				title={t("planning.panel.deleteChatTitle", { title })}
 				description={t("planning.panel.deleteChatDescription")}
@@ -159,7 +186,7 @@ function ChatRow({ chat, active, onOpen, onDeleted }: { chat: PlanningChat; acti
 	);
 }
 
-/** The fixed column of planning: new chat, every idea, open chats and closed ones. */
+/** The fixed column of planning: new chat, every plan and the conversations. */
 export function PlanningChatList({ projectId }: { projectId: string }) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -168,41 +195,42 @@ export function PlanningChatList({ projectId }: { projectId: string }) {
 	const ideas = usePlanningIdeas(projectId);
 	const segments = pathname.split("/").filter(Boolean);
 	const section = segments[segments.indexOf("planning") + 1];
-	const activeChat = section === "chats" ? decodeURIComponent(segments.at(-1) ?? "") : undefined;
-	const open = (chats.data ?? []).filter((chat) => !chat.closed);
-	const closed = (chats.data ?? []).filter((chat) => chat.closed);
+	const last = decodeURIComponent(segments.at(-1) ?? "");
+	const activeChat = section === "chats" ? last : undefined;
+	const activeIdea = section === "ideas" ? last : undefined;
+	// The conversation on screen, or the one the open document came from.
+	const current = activeChat ?? ideas.data?.find((idea) => idea.id === activeIdea)?.chatSessionId ?? undefined;
+	// What the person unfolded or folded, for as long as the same one is current.
+	const [choice, setChoice] = useState<{ at?: string; id: string | null }>();
+	const unfolded = choice && choice.at === current ? choice.id : current;
 	const params = { projectId };
-	const openChat = (sessionId: string) =>
-		void navigate({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId, sessionId } });
 	const goWall = () => void navigate({ to: "/projects/$projectId/planning", params });
-	const openCount = open.length + (section === "new" ? 1 : 0);
-	const rows = (list: PlanningChat[]) =>
-		list.map((chat) => (
-			<ChatRow
-				key={chat.sessionId}
-				chat={chat}
-				active={chat.sessionId === activeChat}
-				onOpen={() => openChat(chat.sessionId)}
-				onDeleted={() => {
-					if (chat.sessionId === activeChat) goWall();
-				}}
-			/>
-		));
+	// In the order they came up in the chat.
+	const plansOf = (sessionId: string) =>
+		(ideas.data ?? []).filter((idea) => idea.chatSessionId === sessionId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	return (
-		<nav aria-label={t("planning.panel.chatsNav")} className="flex w-44 shrink-0 flex-col gap-1 @4xl:w-54 overflow-y-auto rounded-xl bg-(--group) p-2">
-			<Button type="button" variant="primary" className="w-full shrink-0" onClick={() => void navigate({ to: "/projects/$projectId/planning/new", params })}>
+		<nav
+			aria-label={t("planning.panel.chatsNav")}
+			className="flex w-54 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-(--group) p-2 @4xl:w-68 [--plan-group:color-mix(in_srgb,var(--piece)_50%,var(--group))]"
+		>
+			<Button
+				type="button"
+				variant="secondary"
+				className="w-full shrink-0 justify-start"
+				onClick={() => void navigate({ to: "/projects/$projectId/planning/new", params })}
+			>
 				<Plus aria-hidden="true" />
 				{t("planning.panel.newChat")}
 			</Button>
-			<div className="mt-1">
-				<Row
-					icon={<Lightbulb aria-hidden="true" />}
-					title={t("planning.panel.allIdeas")}
-					detail={ideas.data ? t("planning.panel.ideaCount", { count: ideas.data.length }) : "…"}
-					active={section === undefined}
-					onPress={goWall}
-				/>
-			</div>
+			<Pressable
+				className={cn(rowClass, "shrink-0 flex-none", section === undefined ? "bg-(--list-row-active)" : "hover:bg-(--list-row-hover)")}
+				aria-current={section === undefined ? "page" : undefined}
+				onClick={goWall}
+			>
+				<ListTodo aria-hidden="true" className="shrink-0 text-muted-foreground" />
+				<span className="min-w-0 flex-1 truncate text-foreground">{t("planning.panel.allPlans")}</span>
+				<span className="text-xs text-muted-foreground tabular-nums">{ideas.data?.length ?? "…"}</span>
+			</Pressable>
 			{chats.isError ? (
 				<div role="alert" className="flex flex-col items-start gap-1 px-2.5 py-2 text-xs text-destructive">
 					{t("planning.panel.chatsFailed")}
@@ -212,32 +240,34 @@ export function PlanningChatList({ projectId }: { projectId: string }) {
 				</div>
 			) : chats.isPending ? (
 				<p role="status" className="px-2.5 py-2 text-xs text-muted-foreground">{t("planning.panel.loading")}</p>
-			) : null}
-			{openCount > 0 ? (
-				<section aria-label={t("planning.panel.yourChats")}>
-					<h2 className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">
-						{t("planning.panel.yourChats")} {openCount}
-					</h2>
+			) : chats.data.length === 0 ? (
+				<p className="px-2.5 py-2 text-xs text-muted-foreground">{t("planning.panel.noChats")}</p>
+			) : (
+				<section aria-label={t("planning.panel.conversations")}>
+					<h2 className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">{t("planning.panel.conversations")}</h2>
 					<ul className="flex flex-col gap-0.5">
-						{section === "new" ? (
-							<li>
-								<Row icon={<MessageSquare aria-hidden="true" />} title={t("planning.panel.draftChat")} detail={t("planning.panel.draftChatDetail")} active onPress={() => {}} />
-							</li>
-						) : null}
-						{rows(open)}
+						{chats.data.map((chat) => (
+							<ChatRow
+								key={chat.sessionId}
+								projectId={projectId}
+								chat={chat}
+								plans={plansOf(chat.sessionId)}
+								active={chat.sessionId === activeChat}
+								activeIdea={activeIdea}
+								unfolded={chat.sessionId === unfolded}
+								onOpen={() => {
+									setChoice({ at: current, id: chat.sessionId });
+									void navigate({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId, sessionId: chat.sessionId } });
+								}}
+								onToggle={() => setChoice({ at: current, id: chat.sessionId === unfolded ? null : chat.sessionId })}
+								onDeleted={() => {
+									if (chat.sessionId === activeChat) goWall();
+								}}
+							/>
+						))}
 					</ul>
 				</section>
-			) : chats.isSuccess && closed.length === 0 ? (
-				<p className="px-2.5 py-2 text-xs text-muted-foreground">{t("planning.panel.noChats")}</p>
-			) : null}
-			{closed.length > 0 ? (
-				<section aria-label={t("planning.panel.closed")}>
-					<h2 className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">
-						{t("planning.panel.closed")} {closed.length}
-					</h2>
-					<ul className="flex flex-col gap-0.5">{rows(closed)}</ul>
-				</section>
-			) : null}
+			)}
 		</nav>
 	);
 }

@@ -5610,6 +5610,8 @@ type CreatePlanningIdeaRequest struct {
 	// calls set it themselves.
 	ChatSessionID string `json:"chatSessionId,omitempty"`
 	Locale        string `json:"locale,omitempty"`
+	// ChatName is the short name for the chat, used with its first idea.
+	ChatName string `json:"chatName,omitempty"`
 }
 
 // UpdatePlanningIdeaRequest saves a new version of an idea. Omitted fields keep

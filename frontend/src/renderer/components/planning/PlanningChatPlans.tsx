@@ -1,0 +1,185 @@
+import { useNavigate } from "@tanstack/react-router";
+import gsap from "gsap";
+import { useReducedMotion } from "motion/react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Download, Eye, ListTodo, MoreVertical, Pencil, Trash2 } from "@/components/app-icons";
+import { apiClient } from "../../lib/api-client";
+import { apiErrorException } from "../../lib/api-error-exception";
+import { aoBridge } from "../../lib/bridge";
+import { cn } from "../../lib/utils";
+import { useUiStore } from "../../stores/ui-store";
+import { ConfirmDialog } from "../ConfirmDialog";
+import { Button } from "../ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { Input } from "../ui/input";
+import { Pressable } from "../ui/pressable";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { PLAN_STATUS_LABEL, PlanSteps } from "./PlanSteps";
+import { useDeletePlanningIdea, useUpdatePlanningIdea, type PlanningIdea } from "./usePlanning";
+
+/** Row actions take no room until the row is hovered or focused. */
+export const ROW_MENU_CLASS =
+	"w-0 shrink-0 overflow-hidden px-0 opacity-0 group-focus-within/row:w-6 group-focus-within/row:opacity-100 group-hover/row:w-6 group-hover/row:opacity-100 data-[state=open]:w-6 data-[state=open]:opacity-100";
+
+async function downloadPlan(plan: PlanningIdea) {
+	const { data, error } = await apiClient.GET("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: plan.id } } });
+	if (error || !data) throw apiErrorException(error);
+	await aoBridge.planningDocument({ action: "save", ideaId: plan.id, title: data.idea.title, content: data.idea.document });
+}
+
+function PlanRow({ projectId, plan, active }: { projectId: string; plan: PlanningIdea; active: boolean }) {
+	const { t } = useTranslation();
+	const navigate = useNavigate();
+	const update = useUpdatePlanningIdea(plan.id);
+	const remove = useDeletePlanningIdea();
+	const [draft, setDraft] = useState<string>();
+	const [confirming, setConfirming] = useState(false);
+	// Rename hands focus to the field, so the closing menu must not take it back.
+	const renaming = useRef(false);
+	const failed = () => useUiStore.getState().showGlobalToast(t("planning.panel.actionFailed"));
+	const open = () => void navigate({ to: "/projects/$projectId/planning/ideas/$ideaId", params: { projectId, ideaId: plan.id } });
+	const commit = () => {
+		if (draft === undefined) return;
+		setDraft(undefined);
+		const title = draft.trim();
+		if (title && title !== plan.title) update.mutate({ version: plan.version, title }, { onError: failed });
+	};
+	return (
+		<li data-plan-row="" className="group/row relative flex min-h-9 items-center">
+			{draft === undefined ? (
+				<>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Pressable
+								className={cn(
+									"flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg pr-2 pl-2.5 text-caption text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+									active && "font-medium text-foreground",
+								)}
+								aria-current={active ? "page" : undefined}
+								onClick={open}
+							>
+								<span className="relative flex shrink-0 bg-(--plan-group) py-1">
+									<ListTodo aria-hidden="true" className="size-3.5" />
+								</span>
+								<span className="min-w-0 flex-1 truncate">{plan.title}</span>
+								<PlanSteps status={plan.status} />
+							</Pressable>
+						</TooltipTrigger>
+						<TooltipContent side="right">{`${plan.title} · ${t(PLAN_STATUS_LABEL[plan.status])}`}</TooltipContent>
+					</Tooltip>
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								type="button"
+								variant="quiet"
+								size="icon-xs"
+								aria-label={t("planning.panel.ideaOptions", { title: plan.title })}
+								className={ROW_MENU_CLASS}
+							>
+								<MoreVertical aria-hidden="true" />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent
+							align="start"
+							onCloseAutoFocus={(event) => {
+								if (!renaming.current) return;
+								renaming.current = false;
+								event.preventDefault();
+							}}
+						>
+							{plan.status === "done" ? (
+								<>
+									<DropdownMenuItem
+										onSelect={() => {
+											renaming.current = true;
+											setDraft(plan.title);
+										}}
+									>
+										<Pencil aria-hidden="true" />
+										{t("planning.panel.rename")}
+									</DropdownMenuItem>
+									<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+										<Trash2 aria-hidden="true" />
+										{t("planning.panel.delete")}
+									</DropdownMenuItem>
+								</>
+							) : (
+								<>
+									<DropdownMenuItem onSelect={open}>
+										<Eye aria-hidden="true" />
+										{t("planning.chat.viewDocument")}
+									</DropdownMenuItem>
+									<DropdownMenuItem onSelect={() => void downloadPlan(plan).catch(failed)}>
+										<Download aria-hidden="true" />
+										{t("planning.chat.download")}
+									</DropdownMenuItem>
+								</>
+							)}
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</>
+			) : (
+				<Input
+					autoFocus
+					aria-label={t("planning.panel.planName")}
+					maxLength={200}
+					value={draft}
+					onChange={(event) => setDraft(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
+						if (event.key === "Escape") setDraft(undefined);
+					}}
+					onBlur={commit}
+					onFocus={(event) => event.target.select()}
+				/>
+			)}
+			<ConfirmDialog
+				open={confirming}
+				onOpenChange={(next) => {
+					setConfirming(next);
+					if (!next) remove.reset();
+				}}
+				title={t("planning.panel.deleteIdeaTitle", { title: plan.title })}
+				description={t("planning.panel.deletePlanDescription")}
+				confirmLabel={t("planning.panel.delete")}
+				destructive
+				busy={remove.isPending}
+				error={remove.isError ? t("planning.panel.actionFailed") : null}
+				onConfirm={() => remove.mutate(plan.id, { onSuccess: () => setConfirming(false) })}
+			/>
+		</li>
+	);
+}
+
+/** One conversation's plans, joined by a line that draws down as they come in. */
+export function PlanningChatPlans({ projectId, plans, activeIdea }: { projectId: string; plans: PlanningIdea[]; activeIdea?: string }) {
+	const { t } = useTranslation();
+	const heading = useId();
+	const root = useRef<HTMLDivElement>(null);
+	const reducedMotion = useReducedMotion() ?? false;
+	useLayoutEffect(() => {
+		if (reducedMotion || !root.current) return;
+		const context = gsap.context(() => {
+			gsap.from("[data-plan-line]", { scaleY: 0, transformOrigin: "50% 0", duration: 0.5, ease: "power3.out", clearProps: "transform" });
+			gsap.from("[data-plan-row]", { x: -8, opacity: 0, duration: 0.3, stagger: 0.05, ease: "power2.out", clearProps: "transform,opacity" });
+		}, root.current);
+		return () => context.revert();
+	}, [reducedMotion]);
+	return (
+		<div ref={root} className="px-1 pb-2">
+			<h3 id={heading} className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+				{t("planning.panel.chatPlans", { count: plans.length })}
+			</h3>
+			<div className="relative">
+				{/* Behind the icons, from the first plan's to the last one's. */}
+				<span data-plan-line="" aria-hidden="true" className="absolute top-4 bottom-4 left-4 w-px bg-muted-foreground/45" />
+				<ul aria-labelledby={heading}>
+					{plans.map((plan) => (
+						<PlanRow key={plan.id} projectId={projectId} plan={plan} active={plan.id === activeIdea} />
+					))}
+				</ul>
+			</div>
+		</div>
+	);
+}

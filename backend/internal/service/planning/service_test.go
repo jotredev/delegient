@@ -32,6 +32,7 @@ type fakeAgents struct {
 	// stopped is a chat left open with nobody running it, as after a restart.
 	stopped   bool
 	resumed   []domain.SessionID
+	killed    []domain.SessionID
 	resumeErr error
 	// startsOnResume leaves the agent running even though resume reported resumeErr.
 	startsOnResume bool
@@ -444,7 +445,7 @@ func TestStatusAndChatListFollowTheFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chats) != 1 || chats[0].IdeaCount != 1 || chats[0].Status != "idle" || chats[0].AwaitingAnswer {
+	if len(chats) != 1 || chats[0].IdeaCount != 1 || chats[0].Status != "closed" || chats[0].AwaitingAnswer || !chats[0].Implemented {
 		t.Fatalf("chats = %+v", chats)
 	}
 }
