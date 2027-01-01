@@ -164,4 +164,5 @@ Commit `openapi.yaml` and `frontend/src/api/schema.ts` together with the Go chan
 - Branch from `main` unless explicitly continuing an existing PR.
 - Keep one issue per PR. If asked for separate work, create a separate branch and PR.
 - Use conventional commit messages (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- Desktop versions are `0.y.z` GitHub pre-releases, cut only when the person asks; an issue PR never changes the number. Follow [docs/versioning.md](docs/versioning.md).
 - Explain intentional omissions in the PR body, especially when the TypeScript original had more behavior than the Go rewrite domain currently supports.

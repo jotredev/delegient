@@ -4,28 +4,36 @@ Delegient numbers its own releases, starting at `0.1.0`. The number lives in
 `frontend/package.json` (and twice in `frontend/package-lock.json`). The mobile
 app is numbered separately.
 
+Every version is `0.y.z` and a GitHub **pre-release**. There is no 1.0 or
+official release until the person who owns the project decides so.
+
 ## Which number goes up
 
-| The changes since the last version | Next version after `0.1.0` |
-| ---------------------------------- | -------------------------- |
-| Include improvements               | `0.2.0`                    |
-| Are only fixes                     | `0.1.1`                    |
+The number comes from the titles of the pull requests merged since the last tag:
+
+| Those titles include                   | Next version after `0.1.0` |
+| -------------------------------------- | -------------------------- |
+| A `feat` or a breaking change (`!`)    | `0.2.0`                    |
+| Neither                                | `0.1.1`                    |
 
 ## Marking the next version
 
-A version is a GitHub **pre-release**: a tag with its number and the list of
+A version is cut only when the person asks for one; an issue's pull request does
+not change the number. The pre-release is a tag with the number and the list of
 what it brings. It has no installer, and the app is still updated with
 `npm run app`.
 
-1. On a branch, set the number from `frontend/`:
+1. An agent sets the number on a branch, from `frontend/`, and opens a pull
+   request:
 
    ```bash
    npm version 0.2.0 --no-git-tag-version
    ```
 
-2. Open a pull request with that change and merge it into `main`.
-3. Once a person approves it, create the pre-release on the merged commit. The
-   command creates the tag:
+2. The person merges it into `main`.
+3. The agent shows the summary of what the version brings. Only if the person
+   approves it, the agent creates the pre-release on that merged commit of
+   `main`. The command creates the tag:
 
    ```bash
    gh release create v0.2.0 --repo jotredev/delegient --target <commit> \
@@ -34,8 +42,11 @@ what it brings. It has no installer, and the app is still updated with
 
    Attach no files.
 
-4. Open the installed app and check that it shows the new number and does not
-   offer an update.
+4. The person updates the installed app and checks that it shows the new number
+   and does not offer an update.
+
+A published tag is never moved or deleted. If a version turns out wrong, cut
+another one.
 
 Leave `min` and `latest` in `desktop-version-floor.json` empty: there is no
 installer to send anyone to.
