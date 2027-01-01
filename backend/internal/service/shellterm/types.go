@@ -34,6 +34,21 @@ type ShellTerminal struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	EndedAt       *time.Time          `json:"endedAt,omitempty"`
 	ResumeHarness domain.AgentHarness `json:"resumeHarness,omitempty"`
+	// Notice is what the person should know about a terminal just opened. It is
+	// not stored.
+	Notice *Notice `json:"notice,omitempty"`
+}
+
+// Notice reports what a copy's terminal could not be given.
+type Notice struct {
+	// BusyPorts are the copy's ports that something else is using.
+	BusyPorts []int `json:"busyPorts,omitempty"`
+	// PortsNotMoved is set when the port registry is damaged or locked.
+	PortsNotMoved bool `json:"portsNotMoved,omitempty"`
+	// EnvFilesSkipped is set when the terminal opened without the .env values.
+	EnvFilesSkipped bool `json:"envFilesSkipped,omitempty"`
+	// EnvFilesTooLarge is set when the values did not fit a process.
+	EnvFilesTooLarge bool `json:"envFilesTooLarge,omitempty"`
 }
 
 // ReopenShellTerminalInput asks to replace an ended shell with a fresh one in
@@ -43,7 +58,9 @@ type ReopenShellTerminalInput struct {
 	HandleID    string
 	Shell       string
 	ResumeAgent bool
-	Cols, Rows  int
+	// WithEnvFiles passes the .env values again. Resuming an agent never does.
+	WithEnvFiles bool
+	Cols, Rows   int
 }
 
 // OpenShellTerminalInput is the request to open a new shell pane. An empty
@@ -65,6 +82,10 @@ type OpenShellTerminalInput struct {
 	// title it shows, so the tab keeps its name when the shell arrives; empty
 	// numbers it after the existing shells.
 	Title string `json:"title,omitempty"`
+	// WithEnvFiles gives a terminal in a session's copy the values of the
+	// project's .env files. Only the person's own terminals ask for it: one
+	// opened without it gets the copy's ports and nothing else from those files.
+	WithEnvFiles bool `json:"withEnvFiles,omitempty"`
 	// Cols and Rows give the grid the requesting client will show. When both
 	// are set the shell starts immediately at that grid, in parallel with the
 	// client mounting its terminal, instead of waiting for the attach that

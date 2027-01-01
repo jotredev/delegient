@@ -5,6 +5,7 @@
 package controllers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,7 +13,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apispec"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/envelope"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
@@ -21,7 +24,9 @@ import (
 // ProjectsController owns the /projects routes. The controller depends only on
 // projectsvc.Manager; nil keeps routes registered but returns OpenAPI-backed 501s.
 type ProjectsController struct {
-	Mgr projectsvc.Manager
+	// PortVariables lists a project's port variables by name.
+	PortVariables PortVariables
+	Mgr           projectsvc.Manager
 	// Queue serves the project's worker queue and re-evaluates it after its
 	// settings change, so a raised worker limit starts waiting tasks at once.
 	// Nil refuses the queue routes and skips the re-evaluation.
@@ -47,6 +52,7 @@ func (c *ProjectsController) Register(r chi.Router) { //nolint:dupl // route tab
 	r.Get("/projects/{id}", c.get)
 	r.Put("/projects/{id}", c.updateSettings)
 	r.Put("/projects/{id}/config", c.setConfig)
+	r.Get("/projects/{id}/port-variables", c.portVariables)
 	r.Get("/projects/{id}/worker-queue", c.listWorkerQueue)
 	r.Delete("/projects/{id}/worker-queue/{entryId}", c.removeQueuedWorker)
 	r.Patch("/projects/{id}/permissions", c.setPermissions)
@@ -346,4 +352,34 @@ func (c *ProjectsController) forgetPermissions(w http.ResponseWriter, r *http.Re
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, ProjectResponse{Project: p})
+}
+
+// PortVariables reads the variables of a project's .env files and settings by
+// name.
+type PortVariables interface {
+	Variables(ctx context.Context, id domain.ProjectID) ([]copyenv.Variable, []copyenv.Problem, bool, error)
+}
+
+func (c *ProjectsController) portVariables(w http.ResponseWriter, r *http.Request) {
+	if c.PortVariables == nil {
+		apispec.NotImplemented(w, r, "GET", "/api/v1/projects/{id}/port-variables")
+		return
+	}
+	variables, problems, found, err := c.PortVariables.Variables(r.Context(), projectID(r))
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	if !found {
+		envelope.WriteError(w, r, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project"))
+		return
+	}
+	resp := ProjectPortVariablesResponse{Variables: []ProjectPortVariable{}, SkippedFiles: []ProjectSkippedFile{}}
+	for _, v := range variables {
+		resp.Variables = append(resp.Variables, ProjectPortVariable(v))
+	}
+	for _, p := range problems {
+		resp.SkippedFiles = append(resp.SkippedFiles, ProjectSkippedFile(p))
+	}
+	envelope.WriteJSON(w, http.StatusOK, resp)
 }

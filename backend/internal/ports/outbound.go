@@ -269,6 +269,10 @@ type RuntimeConfig struct {
 	WorkspacePath string
 	Argv          []string
 	Env           map[string]string
+	// PrivateEnv is added to the process's environment and kept in memory only:
+	// it never reaches arguments, files or logs. A runtime that cannot honor
+	// that leaves it out and says so in RuntimeHandle.PrivateEnvDropped.
+	PrivateEnv map[string]string
 	// ExitOnCommandCompletion prevents a recovery shell after Argv exits.
 	// User shell terminals and trusted command terminals enable it; it does
 	// not determine whether a terminal survives an app launch. Agent runtimes
@@ -300,6 +304,8 @@ type RuntimeConfig struct {
 // the concrete runtime adapter.
 type RuntimeHandle struct {
 	ID string
+	// PrivateEnvDropped reports that RuntimeConfig.PrivateEnv was left out.
+	PrivateEnvDropped bool
 }
 
 // SupervisedProcessRef identifies the AO-owned supervisor belonging to one

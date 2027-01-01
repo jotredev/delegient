@@ -28,6 +28,13 @@ sees the variable **names**.
 - Do not add `.env*` paths to setup scripts or Conductor-migration steps that copy
   them into a workspace.
 
+## The person's own terminal
+
+A terminal the person opens in a session copy receives the main folder's
+development `.env*` values in memory, without writing them in the copy. Agents
+cannot read or type into that terminal. A worker agent receives at most its copy's
+port numbers. See [`docs/copy-env-and-ports.md`](../../docs/copy-env-and-ports.md).
+
 ## The project `env` field is not protected
 
 The `env` field of the project configuration passes its variables, **with their

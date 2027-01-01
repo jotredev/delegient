@@ -37,6 +37,7 @@ func insertShellTerminalParams(rec shelltermsvc.ShellTerminalRecord) gen.InsertS
 		CommandOwner:              rec.CommandOwner,
 		CreatedAt:                 rec.CreatedAt,
 		PreviewCapabilityVerifier: rec.PreviewCapabilityVerifier,
+		EnvFiles:                  rec.EnvFiles,
 	}
 }
 
@@ -240,6 +241,7 @@ func shellTerminalFromGen(row gen.ShellTerminal) shelltermsvc.ShellTerminalRecor
 		CommandOwner:              row.CommandOwner,
 		CreatedAt:                 row.CreatedAt,
 		PreviewCapabilityVerifier: row.PreviewCapabilityVerifier,
+		EnvFiles:                  row.EnvFiles,
 	}
 	if row.ProjectID != nil {
 		rec.ProjectID = *row.ProjectID

@@ -23,6 +23,7 @@ import (
 	scratchworkspace "github.com/aoagents/agent-orchestrator/backend/internal/adapters/workspace/scratch"
 	"github.com/aoagents/agent-orchestrator/backend/internal/artifactversions"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/deliverytelemetry"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/issuecopy"
@@ -415,6 +416,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	})
 	copies := issuecopy.New(store, cfg.DataDir, log)
 	mgr := sessionmanager.New(sessionmanager.Deps{
+		CopyEnv:             copyenv.NewProjects(store, copyenv.DefaultRegistryDir()),
 		IssueCopies:         copies,
 		Runtime:             runtime,
 		Agents:              agents,

@@ -451,6 +451,7 @@ type conversationSettingsStore interface {
 // Manager coordinates internal session spawn, restore, kill, and cleanup over
 // the outbound ports. User-facing read-model assembly lives in the service package.
 type Manager struct {
+	copyEnv     CopyEnv
 	issueCopies issueCopies
 	// buildCacheMu serializes build cache removals; buildCacheRemovals tracks
 	// the deletions they leave running.
@@ -979,6 +980,8 @@ const (
 
 // Deps are the collaborators a Session Manager needs; New wires them together.
 type Deps struct {
+	// CopyEnv gives workers the ports of their copy. Nil moves nothing.
+	CopyEnv   CopyEnv
 	Runtime   runtimeController
 	Agents    ports.AgentResolver
 	Workspace ports.Workspace
@@ -1066,6 +1069,7 @@ func New(d Deps) *Manager {
 		agents:                         d.Agents,
 		workspace:                      d.Workspace,
 		store:                          d.Store,
+		copyEnv:                        d.CopyEnv,
 		forkSeeds:                      gitForkSeeds{},
 		defaults:                       d.Defaults,
 		chat:                           d.Chat,
@@ -1944,7 +1948,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	defer releaseCodexAdmission()
 	started := BeginSpawnStep(ctx, SpawnStepAgentStart)
-	handle, err := m.runtime.Create(ctx, ports.RuntimeConfig{
+	handle, err := m.launchRuntime(ctx, rec, ws.Path, nil, ports.RuntimeConfig{
 		SessionID:     id,
 		WorkspacePath: ws.Path,
 		Argv:          argv,
@@ -4749,11 +4753,7 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	if err := m.versionMoveStage(ctx, rec.ID, domain.VersionMoveStarting); err != nil {
 		return RestoreResult{}, err
 	}
-	if restartHandle == nil {
-		handle, err = m.runtime.Create(ctx, runtimeCfg)
-	} else {
-		handle, err = m.restartRuntime(ctx, *restartHandle, runtimeCfg)
-	}
+	handle, err = m.launchRuntime(ctx, rec, ws.Path, restartHandle, runtimeCfg)
 	if err != nil {
 		m.cleanupSystemPromptDir(rec.ID)
 		return RestoreResult{}, relaunchFailed("runtime", fmt.Errorf("%s %s: runtime: %w", operation, rec.ID,

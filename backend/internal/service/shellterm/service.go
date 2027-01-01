@@ -19,6 +19,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/terminalui"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
 	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -69,6 +70,7 @@ type SessionWorkspaceLocator interface {
 // User shells survive desktop and daemon restarts. appRunID scopes trusted
 // auth terminals, whose owning authentication flow ends with the app launch.
 type Service struct {
+	copyEnv             CopyEnv
 	runtime             ShellRuntime
 	store               Store
 	projects            ProjectRootLocator
@@ -437,6 +439,12 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 		}
 		title = nextShellTerminalTitle(openTerminals)
 	}
+	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
+	projectEnv = withCopyPorts(projectEnv, plan)
+	var private map[string]string
+	if in.WithEnvFiles {
+		private = plan.Files
+	}
 	launch, err := s.prepareUserShell(in.SessionID, in.Shell, projectEnv)
 	if err != nil {
 		return ShellTerminal{}, err
@@ -444,7 +452,8 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 	defer launch.done()
 	argv, env, verifier := launch.argv, launch.env, launch.verifier
 	return s.openTerminal(ctx, openTerminalConfig{
-		argv: argv, env: env, projectEnv: projectEnv, projectID: projectID, sessionID: in.SessionID,
+		privateEnv: private, plan: plan, envTooLarge: in.WithEnvFiles && plan.TooLarge,
+		argv: argv, env: env, projectEnv: privateRedaction(projectEnv, private), projectID: projectID, sessionID: in.SessionID,
 		workingDir: workingDir, title: title, titleExplicit: titleExplicit,
 		previewVerifier: verifier,
 		startOnAttach:   in.StartOnAttach,
@@ -604,6 +613,8 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 	if err != nil {
 		return ShellTerminal{}, fmt.Errorf("run cue command: resolve project environment: %w", err)
 	}
+	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
+	projectEnv = withCopyPorts(projectEnv, plan)
 	child := s.pinnedChildEnv(projectEnv)
 	readiness, err := prepareCueShellReadiness(s.dataDir, argv, agentlaunch.MergeEnv(projectEnv, child))
 	if err != nil {
@@ -618,7 +629,7 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 	}
 	env := agentlaunch.MergeEnv(projectEnv, child)
 	terminal, err := s.openTerminal(ctx, openTerminalConfig{argv: readiness.argv, env: env, projectEnv: projectEnv, projectID: projectID,
-		sessionID: in.SessionID, workingDir: workingDir, title: nextShellTerminalTitle(records)})
+		sessionID: in.SessionID, workingDir: workingDir, title: nextShellTerminalTitle(records), plan: plan})
 	if err != nil {
 		return ShellTerminal{}, err
 	}
@@ -787,10 +798,16 @@ func (s *Service) sendInitialInputWhenReady(ctx context.Context, handle ports.Ru
 }
 
 type openTerminalConfig struct {
-	handleID                 string
-	argv                     []string
-	env                      map[string]string
-	projectEnv               map[string]string
+	handleID   string
+	argv       []string
+	env        map[string]string
+	projectEnv map[string]string
+	privateEnv map[string]string
+	plan       copyenv.Plan
+	// envTooLarge says the .env values asked for did not fit a process.
+	envTooLarge bool
+	// envFiles keeps the mark of a terminal whose output is shown again.
+	envFiles                 bool
 	projectID                domain.ProjectID
 	sessionID                domain.SessionID
 	workingDir               string
@@ -835,6 +852,7 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 		WorkspacePath: cfg.workingDir,
 		Argv:          cfg.argv,
 		Env:           cfg.env,
+		PrivateEnv:    cfg.privateEnv,
 		// A user shell's exit is final, just like a trusted command's exit.
 		// Durability across app launches is a separate persistence policy.
 		ExitOnCommandCompletion: true,
@@ -869,6 +887,7 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 		CreatedAt:                 createdAt,
 		PreviewCapabilityVerifier: cfg.previewVerifier,
 		LastAgentHarness:          cfg.lastAgentHarness,
+		EnvFiles:                  cfg.envFiles || (len(cfg.privateEnv) > 0 && !handle.PrivateEnvDropped),
 	}
 	persist := func() error { return s.store.InsertShellTerminal(ctx, rec) }
 	if cfg.replaces != "" {
@@ -898,7 +917,17 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 			tracker.TrackShellTerminal(handle.ID)
 		}
 	}
-	return shellTerminalFromRecord(rec), nil
+	terminal := shellTerminalFromRecord(rec)
+	notice := Notice{
+		BusyPorts:        cfg.plan.Busy,
+		PortsNotMoved:    cfg.plan.RegistryErr != nil,
+		EnvFilesSkipped:  handle.PrivateEnvDropped,
+		EnvFilesTooLarge: cfg.envTooLarge,
+	}
+	if len(notice.BusyPorts) > 0 || notice.PortsNotMoved || notice.EnvFilesSkipped || notice.EnvFilesTooLarge {
+		terminal.Notice = &notice
+	}
+	return terminal, nil
 }
 
 var defaultShellTerminalTitle = regexp.MustCompile(`^Terminal( \d+)?$`)

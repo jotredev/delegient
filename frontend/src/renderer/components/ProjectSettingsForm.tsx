@@ -26,6 +26,8 @@ import { ProjectSettingsEditor, type ProjectAgentPickerProps, type ProjectSettin
 import { CloudProjectSettingsAdapter } from "./CloudProjectSettingsForm";
 import { SettingsRow } from "./settings/SettingsRow";
 import { Button } from "./ui/button";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 
 type Project = components["schemas"]["Project"];
 type ProjectConfig = components["schemas"]["ProjectConfig"];
@@ -168,7 +170,13 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 	const activeOrchestrators = liveOrchestrators(workspace?.sessions ?? []);
 	const agentsQuery = useAgentReadinessQuery(true, hostId);
 	useEnsureAgentReadiness({ hostId });
-	const persist = async (values: ProjectSettingsDraft, baseline: ProjectSettingsDraft) => {
+	const persist = (values: ProjectSettingsDraft, baseline: ProjectSettingsDraft) => inProjectConfigQueue(projectId, async () => {
+		// Build on what is stored now: the other tabs save variables, port
+		// corrections and scripts that this screen's copy may not have yet.
+		const current = await (hostId ? clientForHost(hostId) : apiClient).GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
+		if (current.error) throw apiErrorException(current.error);
+		if (current.data?.status !== "ok" || !current.data.project) throw new AoError("PROJECT_DEGRADED", t("settings.project.degraded"));
+		const config = (current.data.project as Project).config ?? {};
 		const displayName = values.displayName.trim();
 		const { model: _legacyModel, mode: _legacyMode, effort: _legacyEffort, permissions: _legacyPermissions, ...sharedAgentConfig } = config.agentConfig ?? {};
 		const existingReviewer = config.reviewers?.[0];
@@ -267,7 +275,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		if (error) throw apiErrorException(error);
 		const stored = data?.project?.config?.orchestrator;
 		return { values: { ...values, orchestratorAgent: stored?.agent ?? values.orchestratorAgent, orchestratorModel: stored?.agentConfig?.model ?? next.orchestrator?.agentConfig?.model ?? "" } };
-	};
+	}, hostId);
 	const save = async (values: ProjectSettingsDraft, baseline: ProjectSettingsDraft) => {
 		try {
 			const result = await persist(values, baseline);

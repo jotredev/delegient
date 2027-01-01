@@ -779,6 +779,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersUpdateShellTerminalRequest":            "UpdateShellTerminalRequest",
 	"ControllersReopenShellTerminalRequest":            "ReopenShellTerminalRequest",
 	"ControllersShellTerminalResponse":                 "ShellTerminalResponse",
+	"ControllersShellTerminalNotice":                   "ShellTerminalNotice",
+	"ControllersProjectPortVariablesResponse":          "ProjectPortVariablesResponse",
+	"ControllersProjectPortVariable":                   "ProjectPortVariable",
+	"ControllersProjectSkippedFile":                    "ProjectSkippedFile",
 	"ControllersListShellTerminalsResponse":            "ListShellTerminalsResponse",
 	"ControllersTerminalShellResponse":                 "TerminalShellResponse",
 	"ControllersTerminalShellsResponse":                "TerminalShellsResponse",
@@ -3831,6 +3835,17 @@ func projectOperations() []operation {
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/projects/{id}/port-variables", id: "listProjectPortVariables", tag: "projects",
+			summary:    "List, by name only, the variables that hold local ports and the .env files that cannot be used",
+			pathParams: []any{controllers.ProjectIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ProjectPortVariablesResponse{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
 			},
 		},
 		{

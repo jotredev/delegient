@@ -1989,7 +1989,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	);
 	// ⌘D's action, set further down; tab menus reuse it.
 	// An agent's `delegient pane split terminal` uses it too, with its own anchor.
-	const splitNewTerminalRef = useRef<(side: SplitSide, anchorKey?: string) => string | undefined>(() => undefined);
+	const splitNewTerminalRef = useRef<(side: SplitSide, anchorKey?: string, withoutEnvFiles?: boolean) => string | undefined>(() => undefined);
 	// Tab menus split their tab beside the one on screen, as dropping it on
 	// that pane's edge does; the tab on screen splits off a new terminal, as
 	// ⌘D does. Only while split panes are on.
@@ -2284,10 +2284,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 
 	// ⌘D opens a new terminal to the right of the focused pane and ⌘⇧D one
 	// below it, splitting the tab on screen if it is not split yet.
-	splitNewTerminalRef.current = (side, anchorKey) => {
+	splitNewTerminalRef.current = (side, anchorKey, withoutEnvFiles) => {
 		if (!session || isOrchestrator || !splitPanes) return undefined;
 		const anchor = anchorKey ?? (splittableKeys.has(selectedTabKey) ? selectedTabKey : SESSION_TAB_KEY);
-		const shell = openShellTerminal.open({ projectId: session.workspaceId, sessionId, cloud: session.cloud });
+		const shell = openShellTerminal.open({ projectId: session.workspaceId, sessionId, cloud: session.cloud, withoutEnvFiles });
 		if (!shell) return undefined;
 		const key = shell.handleId;
 		updateGroups((current) => splitBeside(current, anchor, key, side));
@@ -2364,7 +2364,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			const side: SplitSide = request.side ?? "right";
 			if (tab === "terminal") {
 				if (isOrchestrator) throw new PaneCommandError("UNSUPPORTED", "The orchestrator's view does not open split terminals.");
-				const opened = splitNewTerminalRef.current(side, anchor);
+				const opened = splitNewTerminalRef.current(side, anchor, true);
 				if (!opened) throw new PaneCommandError("TERMINAL_NOT_OPENED", "The Delegient window could not open a terminal.");
 				// A new shell is a placeholder until the daemon creates it. Wait for
 				// the real terminal to be listed: its key is the one later commands

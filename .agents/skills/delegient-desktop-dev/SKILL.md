@@ -11,8 +11,8 @@ Run the Electron application from the current checkout and verify it in the nati
 
 Ask only when the request does not make the desired data source clear.
 
-- Use **isolated mode** by default for implementation and destructive testing. The default launch gives each checkout `~/.delegient/dev/run-<checkout>/` (data, run file, Electron profile) and a free port from 3500-3599. The foreground fallback uses the shared port `3002`, `~/.delegient/dev/running.json`, `~/.delegient/dev/data`, and `~/.delegient/dev/electron`.
-- Use **real-data mode** only when the user explicitly asks to see this machine's actual Delegient projects or sessions. Start the checkout's dev daemon on the isolated dev port/run file while pointing `DELEGIENT_DATA_DIR` at the real Delegient data directory. This is a separate daemon process using real data; do not describe it as the installed app's daemon.
+- Use **isolated mode** by default for implementation and destructive testing. `npm run dev` in a linked worktree gives that checkout its own `~/.delegient/dev/run-<checkout>-<hash>/` (data, run file, Electron profile) and a daemon port from 3500-3999. The main checkout uses the shared port `3002`, `~/.delegient/dev/running.json`, `~/.delegient/dev/data`, and `~/.delegient/dev/electron`.
+- Use **real-data mode** only when the user explicitly asks to see this machine's actual Delegient projects or sessions. Start the checkout's dev daemon on the isolated dev port/run file while pointing `DELEGIENT_DATA_DIR` at the real Delegient data directory with `DELEGIENT_DEV_REAL_DATA=1`. This is a separate daemon process using real data; do not describe it as the installed app's daemon.
 - Never try to attach an unpackaged Electron app directly to a packaged daemon from another checkout. The supervisor intentionally rejects daemon identity mismatches.
 - Warn before actions in real-data mode that create, terminate, rename, or otherwise mutate sessions. Merely opening and inspecting the UI is expected.
 - Real-data mode reads the same database as the installed app, and only one daemon can own a data directory. Quit the packaged app first: while its daemon runs, the dev daemon waits for the data-dir lock (9 x `DELEGIENT_SHUTDOWN_TIMEOUT` + 18s, 108s by default) and then exits with code 75. The dev window is marked with an `Agent Orchestrator (dev)` title, an orange-badged `DEV` dock icon, and an in-app `dev` badge — verify those markers before acting.
@@ -39,53 +39,36 @@ Keep Electron Forge's output and restart input available: run it in a foreground
 
 ### Isolated mode (default)
 
-Give each checkout its own data directory, run file, Electron profile and port, so it never collides with another worktree's dev app or with the installed app. On macOS/Linux, from the repository root after `npm run dev:warm`:
+`npm run dev` isolates itself: in a linked worktree it uses this checkout's own data directory, run file, Electron profile and daemon port, and it ignores values that point to the installed app and, in a Delegient terminal, values inherited from another copy. Any other path you set is kept. It never shuts down a daemon that is not its own: a busy port is skipped, and a second start in the same copy exits without touching the first. Deleting a worktree leaves its data in `~/.delegient/dev/run-*`; remove that folder by hand. On macOS/Linux, from the repository root after `npm run dev:warm`:
 
 ```bash
 NAME=$(basename "$(git rev-parse --show-toplevel)" | tr ".:" "--")
-BASE=$HOME/.delegient/dev/run-$NAME
-PORT=$(for p in $(seq 3500 3599); do lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null || { echo $p; break; }; done)
-mkdir -p "$BASE"
 cd frontend
 tmux -L delegient-dev new-session -d -s "$NAME" \
-  "env -u DELEGIENT_SESSION_ID DELEGIENT_DATA_DIR=$BASE/data DELEGIENT_RUN_FILE=$BASE/running.json DELEGIENT_DEV_ELECTRON_DIR=$BASE/electron DELEGIENT_PORT=$PORT npm run dev 2>&1 | tee $BASE.log"
+  "env -u DELEGIENT_SESSION_ID npm run dev 2>&1 | tee /tmp/delegient-dev-$NAME.log"
 ```
 
-Wait for `Launched Electron app` and `daemon listening` on `$PORT` in `$BASE.log` (about 25 s from a warm checkout). Restart the main process with `tmux -L delegient-dev send-keys -t "$NAME" rs Enter`. Report the branch, port and data directory.
+Wait for `Launched Electron app` and `daemon listening` in that log (about 25 s from a warm checkout). Restart the main process with `tmux -L delegient-dev send-keys -t "$NAME" rs Enter`. Report the branch, port and data directory.
 
-Without tmux, or on Windows, run Forge in the foreground with the shared isolated dev paths instead:
-
-```bash
-cd frontend
-env -u DELEGIENT_DATA_DIR -u DELEGIENT_RUN_FILE -u DELEGIENT_PORT npm run dev
-```
-
-On PowerShell:
-
-```powershell
-Set-Location frontend
-Remove-Item Env:DELEGIENT_DATA_DIR, Env:DELEGIENT_RUN_FILE, Env:DELEGIENT_PORT -ErrorAction SilentlyContinue
-npm run dev
-```
+Without tmux, or on Windows, run `npm run dev` in `frontend/` in the foreground.
 
 ### Real-data mode
 
 First resolve and report the actual data directory. In an Delegient worker session, `DELEGIENT_DATA_DIR` normally already identifies it. Otherwise the repository default is the absolute path corresponding to `~/.delegient/data`.
 
-Keep the real data directory but remove inherited port/run-file overrides so the dev app retains its own daemon handshake and port:
+Ask for the real data explicitly; the run file and port stay this checkout's own:
 
 ```bash
 cd frontend
-env -u DELEGIENT_RUN_FILE -u DELEGIENT_PORT DELEGIENT_DATA_DIR="${DELEGIENT_DATA_DIR:-$HOME/.delegient/data}" npm run dev
+DELEGIENT_DEV_REAL_DATA=1 DELEGIENT_DATA_DIR="$HOME/.delegient/data" npm run dev
 ```
 
 PowerShell equivalent:
 
 ```powershell
 Set-Location frontend
-$realAoData = if ($env:DELEGIENT_DATA_DIR) { $env:DELEGIENT_DATA_DIR } else { Join-Path $HOME ".delegient/data" }
-Remove-Item Env:DELEGIENT_RUN_FILE, Env:DELEGIENT_PORT -ErrorAction SilentlyContinue
-$env:DELEGIENT_DATA_DIR = $realAoData
+$env:DELEGIENT_DEV_REAL_DATA = "1"
+$env:DELEGIENT_DATA_DIR = Join-Path $HOME ".delegient/data"
 npm run dev
 ```
 
@@ -96,7 +79,7 @@ Do not print unrelated environment variables: Orchestrator-managed sessions may 
 Wait for all of these signals:
 
 - Electron Forge reports `Launched Electron app`.
-- The daemon reports `daemon listening` on the chosen port (`$PORT` for the default launch, `127.0.0.1:3002` for the shared paths) unless it explicitly reports another bound port.
+- The daemon reports `daemon listening` on the chosen port (3500-3999 in a linked worktree, `127.0.0.1:3002` in the main checkout) unless it explicitly reports another bound port.
 - The renderer makes successful requests such as `/api/v1/projects` and `/api/v1/sessions`.
 - The native Electron window shows the checkout's UI. A Vite URL opened in a normal browser is not equivalent because it lacks the Electron preload bridge.
 
@@ -142,26 +125,9 @@ Once one PR merges, prefer rebasing the remaining PR onto current `main`; the no
 - `delegient preview` controls the Delegient Browser panel; it does not launch the desktop shell.
 - `npm run dev:web` is useful for browser-only renderer work but does not provide Electron APIs or native chrome.
 - Renderer URLs can move from `5173` when a port is occupied. Trust Forge's printed URL rather than assuming one.
-- Multiple dev instances share `~/.delegient/dev/electron` by default, and Chromium's
-  singleton lock lives in the profile, so a second checkout's `npm run dev`
-  loses `requestSingleInstanceLock()` and exits immediately with code 0. To run
-  two worktrees at once, give each its own daemon port, profile, run file, and
-  data dir:
-
-  ```bash
-  DELEGIENT_PORT=<free-port> \
-    DELEGIENT_DEV_ELECTRON_DIR="$HOME/.delegient/dev/<name>/electron" \
-    DELEGIENT_RUN_FILE="$HOME/.delegient/dev/<name>/running.json" \
-    DELEGIENT_DATA_DIR="$HOME/.delegient/dev/<name>/data" \
-    npm run dev
-  ```
-
-  Without all four the instances still collide, on the profile lock, the run
-  file, the daemon's SQLite data, or the daemon port: with `DELEGIENT_PORT` unset
-  every dev instance uses 3002, and the one that starts second shuts down the
-  first one's daemon to take the port.
+- Two worktrees can run `npm run dev` at once with no variables to set. A checkout outside any Git worktree, or two launches of the main checkout, still share the `~/.delegient/dev` paths.
 - After merging `main`, `npm run dev` re-syncs `node_modules` with `package-lock.json` on its own before building. If the window still shows a Vite `Failed to resolve import` overlay for a package the merge added, stop the app, run `npm ci` in `frontend/`, and relaunch.
-- An inherited `DELEGIENT_DATA_DIR` changes dev mode from isolated data to real data. Always choose and report the mode instead of inheriting it accidentally.
+- An inherited `DELEGIENT_DATA_DIR` inside `~/.delegient` is ignored; real data needs `DELEGIENT_DEV_REAL_DATA=1`. Always choose and report the mode.
 - Repeated `/healthz/` 404 entries from external probes can be noisy; readiness is determined by Electron's daemon status and successful API traffic, not by log volume.
 
 ## Completion report

@@ -1212,6 +1212,7 @@ type ShellTerminal struct {
 	EndedAt                   sql.NullTime
 	LastAgentHarness          string
 	AgentConversationID       string
+	EnvFiles                  bool
 }
 
 type TelemetryEvent struct {
