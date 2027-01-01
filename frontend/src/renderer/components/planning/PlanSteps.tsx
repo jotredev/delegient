@@ -13,12 +13,13 @@ export const PLAN_STATUS_LABEL: Record<IdeaStatus, MessageKey> = {
 	needs_you: "planning.panel.planStatus.needsYou",
 };
 
-/** How many of the three steps are lit, and in what colour. */
-const STEPS: Record<Exclude<IdeaStatus, "needs_you">, { on: number; tone: string }> = {
+/** How many of the three steps are reached, and how they are painted. */
+const STEPS: Record<Exclude<IdeaStatus, "needs_you">, { on: number; tone: string; hollow?: boolean }> = {
 	idea: { on: 1, tone: "bg-muted-foreground" },
 	ready: { on: 2, tone: "bg-status-ready" },
 	running: { on: 2, tone: "bg-status-working" },
-	paused: { on: 2, tone: "bg-muted-foreground" },
+	// Outlined, so it differs from "ready" without colour.
+	paused: { on: 2, tone: "border border-muted-foreground", hollow: true },
 	done: { on: 3, tone: "bg-status-merged/70" },
 };
 
@@ -33,17 +34,17 @@ export function PlanSteps({ status }: { status: IdeaStatus }) {
 				<QuestionMark aria-hidden="true" className="size-3.5 self-center text-status-in-review" />
 			) : (
 				HEIGHTS.map((height, index) => {
-					const { on, tone } = STEPS[status];
+					const { on, tone, hollow } = STEPS[status];
 					const lit = index < on;
 					return (
 						<span
 							key={height}
 							aria-hidden="true"
-							data-step={lit ? "on" : "off"}
+							data-step={lit ? (hollow ? "hollow" : "on") : "off"}
 							className={cn("relative w-1 overflow-hidden rounded-[1px]", height, lit ? tone : "bg-foreground/15")}
 						>
 							{status === "running" && index === on ? (
-								// With reduced motion it stays half full.
+								// It never reaches the top: a full third step means implemented.
 								<span data-step="filling" className="plan-step-filling absolute inset-0 origin-bottom bg-status-working" />
 							) : null}
 						</span>

@@ -8995,9 +8995,9 @@ html[data-window-inactive="true"] .multi-step-loader__shimmer {
 	animation-play-state: running, paused !important;
 }
 
-/* Planning: the third step of a plan in progress fills and empties. */
+/* Planning: the third step of a plan in progress fills and empties, never to the top. */
 .plan-step-filling {
-	scale: 1 0.5;
+	scale: 1 0.4;
 }
 @media (prefers-reduced-motion: no-preference) {
 	.plan-step-filling {
@@ -9009,6 +9009,6 @@ html[data-window-inactive="true"] .multi-step-loader__shimmer {
 		scale: 1 0.1;
 	}
 	to {
-		scale: 1 1;
+		scale: 1 0.6;
 	}
 }

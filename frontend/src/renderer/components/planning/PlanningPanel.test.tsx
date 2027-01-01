@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -197,18 +198,26 @@ describe("planning column", () => {
 		for (const [status, label] of Object.entries(states)) {
 			const row = await screen.findByRole("button", { name: new RegExp(`^${status}.*${label}`) });
 			const mark = row.querySelector("[data-plan-status]");
-			shapes[status] = [mark?.querySelector("svg") ? "?" : "", mark?.querySelectorAll("[data-step=on]").length, mark?.querySelectorAll("[data-step=filling]").length].join();
+			shapes[status] = [mark?.querySelector("svg") ? "?" : "", mark?.querySelectorAll("[data-step=on]").length, mark?.querySelectorAll("[data-step=filling]").length, mark?.querySelectorAll("[data-step=hollow]").length].join();
 		}
-		expect(shapes.idea).toBe(",1,0");
-		expect(shapes.ready).toBe(",2,0");
-		expect(shapes.running).toBe(",2,1");
-		expect(shapes.paused).toBe(",2,0");
-		expect(shapes.done).toBe(",3,0");
-		expect(shapes.needs_you).toBe("?,0,0");
+		expect(shapes.idea).toBe(",1,0,0");
+		expect(shapes.ready).toBe(",2,0,0");
+		expect(shapes.running).toBe(",2,1,0");
+		expect(shapes.paused).toBe(",0,0,2");
+		expect(shapes.done).toBe(",3,0,0");
+		expect(shapes.needs_you).toBe("?,0,0,0");
 		// Folded, the question takes the plan icon's place.
 		await userEvent.setup().click(toggle("First"));
 		expect(toggle("First").querySelector("[data-needs-you]")).not.toBeNull();
 		expect(toggle("First")).toHaveAccessibleName(/needs you/i);
+	});
+
+	it("never shows the filling step of a plan in progress as full", () => {
+		const css = readFileSync("src/renderer/styles.css", "utf8");
+		const rules = css.slice(css.indexOf(".plan-step-filling {"));
+		const levels = [...rules.matchAll(/scale: 1 ([\d.]+);/g)].map((match) => Number(match[1]));
+		expect(levels).toHaveLength(3);
+		expect(Math.max(...levels)).toBeLessThanOrEqual(0.6);
 	});
 
 	it("offers only rename and delete for an implemented plan, and view and download for the rest", async () => {
