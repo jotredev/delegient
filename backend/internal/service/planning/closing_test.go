@@ -321,6 +321,10 @@ func TestAQueuedMessageWaitsAndLeavesWhenThePlanIsUnmarked(t *testing.T) {
 	idea := f.idea()
 	chats.queued = true
 	f.done(idea.ID, true)
+	// The turn that was running ends and the chat asks to send the queue.
+	if err := f.svc.AdmitQueue(context.Background(), f.chat); err == nil {
+		t.Fatal("an implemented chat may not send its queue")
+	}
 	if f.takesMessages(f.chat) || len(f.agents.killed) != 0 {
 		t.Fatalf("killed = %v with a message queued; or it still takes messages", f.agents.killed)
 	}
@@ -356,7 +360,7 @@ func TestAnImplementedChatWaitsOnlyForALiveTurn(t *testing.T) {
 		f.activity(f.chat, domain.ActivityWaitingInput)
 		f.done(idea.ID, true)
 		list, err := f.svc.Chats(context.Background(), "p")
-		if err != nil || len(list) != 1 || list[0].Status != "idle" {
+		if err != nil || len(list) != 1 || list[0].Status != "idle" || list[0].AwaitingAnswer {
 			t.Fatalf("chats = %+v, %v; want idle so the composer goes", list, err)
 		}
 	})

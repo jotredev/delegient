@@ -148,3 +148,9 @@ func TestATurnBeingDispatchedIsLiveWork(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func (closedChats) AdmitQueue(context.Context, domain.SessionID) error { return errClosedByPlanning }
+
+func (c *laterClosedChats) AdmitQueue(ctx context.Context, id domain.SessionID) error {
+	return c.RequireOpenChat(ctx, id)
+}

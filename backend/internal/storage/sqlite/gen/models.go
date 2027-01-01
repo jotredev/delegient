@@ -692,6 +692,7 @@ type PlanningChat struct {
 	CreatedAt         time.Time
 	NameFixed         bool
 	ClosedImplemented bool
+	QueueHeld         bool
 }
 
 type PlanningIdea struct {

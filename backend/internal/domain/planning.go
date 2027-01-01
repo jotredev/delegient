@@ -129,6 +129,9 @@ type PlanningChatState struct {
 	// ClosedImplemented: it was closed because its plans are implemented, so
 	// unmarking one reopens it.
 	ClosedImplemented bool
+	// QueueHeld: Planning refused to send its queued messages, which reopening
+	// therefore sends. A queue paused by a failed turn is not held.
+	QueueHeld bool
 }
 
 // Planning errors.

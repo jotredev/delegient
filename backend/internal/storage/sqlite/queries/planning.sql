@@ -143,7 +143,7 @@ UPDATE planning_idea_launches SET orchestrator_session_id = sqlc.arg(to_id)
 WHERE orchestrator_session_id = sqlc.arg(from_id);
 
 -- name: GetPlanningChatState :one
-SELECT name_fixed, closed_implemented FROM planning_chats WHERE session_id = ?;
+SELECT name_fixed, closed_implemented, queue_held FROM planning_chats WHERE session_id = ?;
 
 -- name: SetPlanningChatNameFixed :exec
 INSERT INTO planning_chats (session_id, project_id, created_at, name_fixed)
@@ -154,3 +154,8 @@ ON CONFLICT (session_id) DO UPDATE SET name_fixed = TRUE;
 INSERT INTO planning_chats (session_id, project_id, created_at, closed_implemented)
 VALUES (?, ?, ?, ?)
 ON CONFLICT (session_id) DO UPDATE SET closed_implemented = excluded.closed_implemented;
+
+-- name: SetPlanningChatQueueHeld :exec
+INSERT INTO planning_chats (session_id, project_id, created_at, queue_held)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (session_id) DO UPDATE SET queue_held = excluded.queue_held;

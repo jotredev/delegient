@@ -921,6 +921,23 @@ func Run(buildVersion string) (retErr error) {
 		sessionSvc.SetGitHubRepositoryResolver(githubRepos)
 	}
 	planningSvc := newPlanning(store, sessionSvc, wiredSessMgr, cfg.DataDir, log)
+	// Bound before anything in the background can reach them: automations, report
+	// delivery and boot reconciliation all ask whether a chat is still open.
+	workerQueue := newWorkerQueue(store, sessionSvc, log)
+	workflowSvc, workflowTracker := newWorkflow(store, sessionSvc, workerQueue, log)
+	planningSvc.SetPlans(workflowSvc)
+	planningSvc.SetCards(chatSvc)
+	chatSvc.SetPlanningAnswers(planningSvc)
+	chatSvc.SetChatGate(planningSvc)
+	planningSvc.SetChats(chatSvc)
+	sessionSvc.SetPlanningChats(planningSvc)
+	chatSvc.SetControllerStartedObserver(func(id domain.SessionID) {
+		// Off the start path: delivering sends to the chat that is starting.
+		go func() {
+			defer sentryobs.RecoverBackground()
+			planningSvc.ChatAgentStarted(ctx, id)
+		}()
+	})
 	projectSvc := projectsvc.NewWithDeps(projectsvc.Deps{Store: store, Sessions: planningTeardown{Service: sessionSvc, planning: planningSvc}, DefaultHarness: domain.AgentHarness(cfg.Agent), PreferredAgent: preferredProjectAgent(agentSvc), Telemetry: telemetrySink, Milestones: installMilestones(cfg), Logger: log, GitHubRepos: githubRepos})
 	// Neither project creation nor session start saves an uninstalled fallback:
 	// when no launchable agent is found, empty roles stay empty so the next
@@ -1431,22 +1448,8 @@ func Run(buildVersion string) (retErr error) {
 	// Devices are a Developer mode preview: the desktop turns them on through
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
-	workerQueue := newWorkerQueue(store, sessionSvc, log)
-	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, workerQueue, cdcPipe.Broadcaster, log)
+	stopWorkflow := startWorkflowTracker(ctx, workflowTracker, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
-	planningSvc.SetPlans(workflowSvc)
-	planningSvc.SetCards(chatSvc)
-	chatSvc.SetPlanningAnswers(planningSvc)
-	chatSvc.SetChatGate(planningSvc)
-	planningSvc.SetChats(chatSvc)
-	sessionSvc.SetPlanningChats(planningSvc)
-	chatSvc.SetControllerStartedObserver(func(id domain.SessionID) {
-		// Off the start path: delivering sends to the chat that is starting.
-		go func() {
-			defer sentryobs.RecoverBackground()
-			planningSvc.ChatAgentStarted(ctx, id)
-		}()
-	})
 	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
 	sessionSvc.SetLaunchKeeper(planningLauncher)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher, cdcPipe.Broadcaster, log)

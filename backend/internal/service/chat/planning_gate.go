@@ -10,6 +10,9 @@ import (
 // Gate refuses messages to a planning chat whose plans are all implemented.
 type Gate interface {
 	RequireOpenChat(ctx context.Context, id domain.SessionID) error
+	// AdmitQueue is asked before queued messages are sent; a refusal leaves
+	// them pending.
+	AdmitQueue(ctx context.Context, id domain.SessionID) error
 }
 
 // SetChatGate late-binds Planning's gate. Call it before serving.
@@ -20,6 +23,13 @@ func (s *Service) requireOpenChat(ctx context.Context, id domain.SessionID) erro
 		return nil
 	}
 	return s.chatGate.RequireOpenChat(ctx, id)
+}
+
+func (s *Service) admitQueue(ctx context.Context, id domain.SessionID) error {
+	if s.chatGate == nil {
+		return nil
+	}
+	return s.chatGate.AdmitQueue(ctx, id)
 }
 
 // HasQueued reports a message still waiting to be sent.
@@ -51,6 +61,13 @@ func (s *Service) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, e
 		return true, nil
 	}
 	return s.store.HasPendingConversationInteractions(ctx, conversation.ID)
+}
+
+func (c *Controller) admitQueuedTurns(ctx context.Context) error {
+	if c.admitQueue == nil {
+		return nil
+	}
+	return c.admitQueue(ctx, c.sessionID)
 }
 
 // requireOpenChat guards the dispatches a controller makes on its own, which

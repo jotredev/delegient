@@ -1,0 +1,297 @@
+package chat_test
+
+// The real chat and planning services together over one store, one case per
+// combination of chat state, queue and action. Two rules decide them all: a chat
+// with live work is not stopped, and only the queue Planning held is resumed.
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
+	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
+)
+
+type planningSessions struct {
+	planning.Sessions
+	w *planningWorld
+}
+
+func (s planningSessions) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
+	s.w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = true })
+	return true, s.w.h.st.SettleOrphanedTurns(ctx, id, s.w.h.clock)
+}
+
+func (s planningSessions) Restore(context.Context, domain.SessionID) (sessionsvc.RestoreOutcome, error) {
+	s.w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = false })
+	return sessionsvc.RestoreOutcome{}, nil
+}
+
+type planningWorld struct {
+	t    *testing.T
+	h    *harness
+	p    *planning.Service
+	dir  string
+	idea string
+}
+
+func newPlanningWorld(t *testing.T) *planningWorld {
+	w := &planningWorld{t: t, h: newHarness(t), dir: t.TempDir()}
+	w.update(func(rec *domain.SessionRecord) {
+		rec.Kind = domain.KindPlanner
+		rec.Activity.State = domain.ActivityIdle
+	})
+	w.restart()
+	idea, err := w.p.CreateIdea(context.Background(), testProject, planning.IdeaInput{Title: "Offline"}, planning.Actor{Session: testSession})
+	w.must(err)
+	w.idea = idea.ID
+	return w
+}
+
+// restart builds Planning anew over the same store, as a daemon start does.
+func (w *planningWorld) restart() {
+	w.p = planning.New(planning.Deps{Store: w.h.st, Sessions: planningSessions{w: w}, DataDir: w.dir})
+	w.h.svc.SetChatGate(w.p)
+	w.p.SetChats(w.h.svc)
+}
+
+func (w *planningWorld) must(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *planningWorld) record() domain.SessionRecord {
+	w.t.Helper()
+	rec, ok, err := w.h.st.GetSession(context.Background(), testSession)
+	if err != nil || !ok {
+		w.t.Fatalf("session: %v, %v", ok, err)
+	}
+	return rec
+}
+
+func (w *planningWorld) update(change func(*domain.SessionRecord)) {
+	w.t.Helper()
+	rec := w.record()
+	change(&rec)
+	w.must(w.h.st.UpdateSession(context.Background(), rec))
+}
+
+func (w *planningWorld) activity(state domain.ActivityState) {
+	w.update(func(rec *domain.SessionRecord) { rec.Activity.State = state })
+}
+
+func (w *planningWorld) send(text string) {
+	w.t.Helper()
+	_, err := w.h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{
+		Text: text, ClientMessageID: text, Origin: domain.MessageOriginHuman,
+	})
+	w.must(err)
+}
+
+// respond leaves the agent answering a first message.
+func (w *planningWorld) respond() {
+	w.send("first")
+	w.h.conv.emit(ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: "provider-turn-1"})
+	w.activity(domain.ActivityActive)
+}
+
+// end finishes the first turn and waits until the controller is done with it.
+func (w *planningWorld) end(state domain.TurnState, cause error) {
+	w.t.Helper()
+	w.h.conv.emit(ports.ChatEvent{Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1", TurnState: state, Err: cause})
+	w.settled()
+	if errors.Is(cause, ports.ErrChatAuthRequired) {
+		w.activity(domain.ActivityWaitingInput)
+	} else {
+		w.activity(domain.ActivityIdle)
+	}
+}
+
+func (w *planningWorld) settled() {
+	w.t.Helper()
+	w.h.awaitSnapshot(w.t, func(s store.ConversationSnapshot) bool {
+		return len(s.Turns) > 0 && s.Turns[0].State != domain.TurnStateRunning
+	})
+	controller, err := w.h.svc.Controller(testSession)
+	w.must(err)
+	// Takes the dispatch lock, so the completion's drain has finished.
+	_, _ = controller.RetryTurn(context.Background(), "none")
+}
+
+func (w *planningWorld) implement(done bool) {
+	w.t.Helper()
+	_, err := w.p.SetDone(context.Background(), w.idea, done)
+	w.must(err)
+}
+
+func (w *planningWorld) sweep() { w.p.SettleChats(context.Background(), testProject) }
+
+func (w *planningWorld) expect(stopped bool, sent int) {
+	w.t.Helper()
+	if got := w.record().IsTerminated; got != stopped {
+		w.t.Errorf("stopped = %v, want %v", got, stopped)
+	}
+	if got := w.h.conv.sentTexts(); len(got) != sent {
+		w.t.Errorf("provider got %v, want %d messages", got, sent)
+	}
+}
+
+// queued answers with two follow-ups waiting behind the first message.
+func (w *planningWorld) queued() {
+	w.respond()
+	w.send("second")
+	w.send("third")
+}
+
+// held leaves the queue waiting because the last plan was implemented mid-answer.
+func (w *planningWorld) held() {
+	w.queued()
+	w.implement(true)
+	w.end(domain.TurnStateCompleted, nil)
+}
+
+func TestImplementingAndUnmarkingAChat(t *testing.T) {
+	for name, run := range map[string]func(*planningWorld){
+		"idle, empty queue": func(w *planningWorld) {
+			w.implement(true)
+			w.expect(true, 0)
+			w.implement(false)
+			w.expect(false, 0)
+		},
+		"dispatched before the turn starts": func(w *planningWorld) {
+			entered, release := make(chan struct{}), make(chan struct{})
+			w.h.conv.onSend = func(string) { close(entered); <-release }
+			sent := make(chan error, 1)
+			go func() {
+				_, err := w.h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{
+					Text: "first", ClientMessageID: "first", Origin: domain.MessageOriginHuman,
+				})
+				sent <- err
+			}()
+			<-entered
+			w.implement(true)
+			w.sweep()
+			stopped := w.record().IsTerminated
+			close(release)
+			w.must(<-sent)
+			if stopped {
+				w.t.Fatal("stopped during the dispatch")
+			}
+			w.end(domain.TurnStateCompleted, nil)
+			w.sweep()
+			w.expect(true, 1)
+		},
+		"answering": func(w *planningWorld) {
+			w.respond()
+			w.implement(true)
+			w.sweep()
+			w.expect(false, 1)
+			w.end(domain.TurnStateCompleted, nil)
+			w.sweep()
+			w.expect(true, 1)
+		},
+		"waiting on a card": func(w *planningWorld) {
+			w.respond()
+			w.h.conv.emit(ports.ChatEvent{
+				Kind: ports.ChatEventApprovalRequested, ProviderTurnID: "provider-turn-1",
+				ProviderItemID: "card", RequestID: "card", Summary: "Approve",
+			})
+			w.h.awaitSnapshot(w.t, func(s store.ConversationSnapshot) bool { return len(s.Activities) == 1 })
+			w.activity(domain.ActivityWaitingInput)
+			w.implement(true)
+			w.sweep()
+			w.expect(false, 1)
+		},
+		"waiting for sign-in": func(w *planningWorld) {
+			w.respond()
+			w.end(domain.TurnStateFailed, ports.ErrChatAuthRequired)
+			w.implement(true)
+			w.expect(true, 1)
+		},
+		"starting up": func(w *planningWorld) {
+			_, err := w.h.st.SetSessionProvisionState(context.Background(), testSession, domain.SessionProvisionProvisioning, "", w.h.clock)
+			w.must(err)
+			w.implement(true)
+			w.sweep()
+			w.expect(false, 0)
+		},
+		"closed by the person": func(w *planningWorld) {
+			w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = true })
+			w.implement(true)
+			w.implement(false)
+			w.sweep()
+			w.expect(true, 0)
+		},
+		"held queue, swept and unmarked": func(w *planningWorld) {
+			w.held()
+			w.sweep()
+			w.sweep()
+			w.expect(false, 1)
+			w.implement(false)
+			w.expect(false, 2)
+		},
+		"held queue, unmarked before any sweep": func(w *planningWorld) {
+			w.held()
+			w.implement(false)
+			w.expect(false, 2)
+		},
+		"held queue, daemon restart": func(w *planningWorld) {
+			w.held()
+			w.sweep()
+			w.restart()
+			w.sweep()
+			w.expect(false, 1)
+			w.implement(false)
+			w.expect(false, 2)
+		},
+		"held queue, delivery fails": func(w *planningWorld) {
+			w.held()
+			w.sweep()
+			w.h.conv.sendErr = errors.New("offline")
+			w.implement(false)
+			w.h.conv.sendErr = nil
+			w.sweep()
+			w.sweep()
+			w.expect(false, 1)
+			if waiting, err := w.h.svc.HasQueued(context.Background(), testSession); err != nil || !waiting {
+				w.t.Fatalf("the rest of the queue = %v, %v; want still paused", waiting, err)
+			}
+		},
+		"queue paused by a failed turn": func(w *planningWorld) {
+			w.queued()
+			w.end(domain.TurnStateFailed, errors.New("outage"))
+			w.implement(true)
+			w.sweep()
+			w.implement(false)
+			w.sweep()
+			w.expect(false, 1)
+		},
+		"queue paused by sign-in": func(w *planningWorld) {
+			w.queued()
+			w.end(domain.TurnStateFailed, ports.ErrChatAuthRequired)
+			w.implement(true)
+			w.sweep()
+			w.implement(false)
+			w.sweep()
+			w.expect(false, 1)
+		},
+		"queue paused, daemon restart": func(w *planningWorld) {
+			w.queued()
+			w.end(domain.TurnStateFailed, errors.New("outage"))
+			w.implement(true)
+			w.restart()
+			w.sweep()
+			w.implement(false)
+			w.sweep()
+			w.expect(false, 1)
+		},
+	} {
+		t.Run(name, func(t *testing.T) { run(newPlanningWorld(t)) })
+	}
+}

@@ -33,6 +33,7 @@ type Store interface {
 	PlanningChatState(ctx context.Context, session domain.SessionID) (domain.PlanningChatState, error)
 	SetPlanningChatNameFixed(ctx context.Context, session domain.SessionID, project domain.ProjectID, now time.Time) error
 	SetPlanningChatClosedImplemented(ctx context.Context, session domain.SessionID, project domain.ProjectID, closed bool, now time.Time) error
+	SetPlanningChatQueueHeld(ctx context.Context, session domain.SessionID, project domain.ProjectID, held bool, now time.Time) error
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
 
 	CreatePlanningIdea(ctx context.Context, idea domain.PlanningIdea) error

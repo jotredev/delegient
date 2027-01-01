@@ -60,6 +60,32 @@ func (s *Service) RequireOpenChat(ctx context.Context, id domain.SessionID) erro
 	return apierr.Conflict("PLANNING_CHAT_IMPLEMENTED", "Every plan of this chat is implemented; unmark one to continue it", nil)
 }
 
+// AdmitQueue decides whether a chat's queued messages may be sent now, and
+// records when Planning is what holds them: only that queue is resumed.
+func (s *Service) AdmitQueue(ctx context.Context, id domain.SessionID) error {
+	rec, ok, err := s.store.GetSession(ctx, id)
+	if err != nil || !ok || rec.Kind != domain.KindPlanner {
+		return err
+	}
+	implemented, err := s.chatImplemented(ctx, id)
+	if err != nil {
+		return err
+	}
+	held := false
+	if implemented {
+		if held, err = s.hasQueued(ctx, id); err != nil {
+			return err
+		}
+	}
+	if err := s.store.SetPlanningChatQueueHeld(ctx, id, rec.ProjectID, held, s.now()); err != nil {
+		return err
+	}
+	if implemented {
+		return s.RequireOpenChat(ctx, id)
+	}
+	return nil
+}
+
 // Chats is what the chat service knows about a planning conversation.
 type Chats interface {
 	// HasLiveWork reports a running turn or a card still waiting on the person.
@@ -110,19 +136,28 @@ func (s *Service) closeChat(ctx context.Context, rec domain.SessionRecord) error
 }
 
 // reopenChat keeps the mark until the chat is open again, so a failure is
-// retried by the next sweep.
+// retried by the next sweep. It sends only a queue Planning held, and the chat
+// service admits it before sending, so a failed delivery is not followed by the
+// next message.
 func (s *Service) reopenChat(ctx context.Context, rec domain.SessionRecord) error {
 	state, err := s.store.PlanningChatState(ctx, rec.ID)
-	if err != nil || !state.ClosedImplemented {
+	if err != nil || (!state.ClosedImplemented && !state.QueueHeld) {
 		return err
 	}
-	if rec.IsTerminated {
+	switch {
+	case rec.IsTerminated:
+		// A chat the person closed is never brought back.
+		if !state.ClosedImplemented {
+			return nil
+		}
 		if _, err := s.sessions.Restore(ctx, rec.ID); err != nil {
 			return err
 		}
-	} else if queued, err := s.hasQueued(ctx, rec.ID); err != nil {
-		return err
-	} else if queued {
+		// Stopping it left nothing queued to hold.
+		if err := s.store.SetPlanningChatQueueHeld(ctx, rec.ID, rec.ProjectID, false, s.now()); err != nil {
+			return err
+		}
+	case state.QueueHeld && s.chats != nil:
 		if err := s.chats.DrainQueued(ctx, rec.ID); err != nil {
 			return err
 		}
@@ -179,7 +214,7 @@ func (s *Service) SettleChats(ctx context.Context, projectID domain.ProjectID) {
 				warn(err)
 				continue
 			}
-			if !state.ClosedImplemented {
+			if !state.ClosedImplemented && !state.QueueHeld {
 				continue
 			}
 		}
