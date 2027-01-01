@@ -398,7 +398,7 @@ func TestPreviewPortReservedByAnotherCopy(t *testing.T) {
 // picked at random.
 func TestReserveCopyPortSkipsTakenPicks(t *testing.T) {
 	var refused []int
-	port, listener, err := reserveCopyPort(t.Context(), 0, 0, true, func(p int) bool {
+	port, listener, err := reserveCopyPort(t.Context(), 0, 0, true, false, func(p int) bool {
 		if len(refused) == 3 {
 			return false
 		}
@@ -494,6 +494,108 @@ func TestLateClaimDoesNotBlockTheHolder(t *testing.T) {
 				t.Fatalf("reserved = %v, want the late copy to see %d", late.Reserved, api+200)
 			}
 			dir, out := f.copyDir(t, "two", Configuration{Port: api, RuntimeArgs: []string{"${PORT}"}})
+			if status, _ := f.start(t, "two", "app", dir, out); status.Port != api+200 {
+				t.Fatalf("port = %d, want %d", status.Port, api+200)
+			}
+		})
+	}
+}
+
+// Past the limit of picks nothing is handed out or left open.
+func TestReserveCopyPortGivesUp(t *testing.T) {
+	var refused []int
+	_, listener, err := reserveCopyPort(t.Context(), 0, 0, true, false, func(p int) bool {
+		refused = append(refused, p)
+		return true
+	})
+	assertPreviewErrorCode(t, err, "PREVIEW_PORT_UNAVAILABLE")
+	if listener != nil {
+		t.Fatal("a listener was returned")
+	}
+	// The first call asks about the preferred port, which is none.
+	for _, port := range refused[1:] {
+		if !copyenv.PortFree(t.Context(), port) {
+			t.Fatalf("port %d is still held", port)
+		}
+	}
+	if len(refused) != maxPortPicks+1 {
+		t.Fatalf("asked %d times", len(refused))
+	}
+}
+
+// autoPort checks the configured number too, unless the command writes it.
+func TestReserveCopyPortConfiguredNumberTaken(t *testing.T) {
+	configured, _ := freePorts(t)
+	for _, written := range []bool{false, true} {
+		port, listener, err := reserveCopyPort(t.Context(), configured, configured, true, written,
+			func(p int) bool { return p == configured })
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = listener.Close()
+		if (port == configured) != written {
+			t.Fatalf("written %v: port = %d", written, port)
+		}
+	}
+}
+
+// One copy already holds 65500 by moving 65400; another's 65500 cannot move, and
+// autoPort must not settle there while the first server has yet to start.
+func TestPreviewAutoPortConfiguredNumberHeldByAnotherCopy(t *testing.T) {
+	f := newCopyFixture(t, "", nil)
+	one := filepath.Join(f.base, "one")
+	writeFile(t, filepath.Join(one, ".delegient", "launch.json"), `{"configurations":[{"port":65400,"autoPort":true}]}`)
+	plan, err := f.manager.copyEnv.ForCopy(t.Context(), "app", one)
+	if err != nil || plan.Moved[65400] != 65500 {
+		t.Fatalf("plan: %v %v", plan.Moved, err)
+	}
+	dir, out := f.copyDir(t, "two", Configuration{Port: 65500, AutoPort: true})
+	status, env := f.start(t, "two", "app", dir, out)
+	if status.Port == 65500 || env["PORT"] != itoa(status.Port) {
+		t.Fatalf("port = %d, PORT = %q", status.Port, env["PORT"])
+	}
+}
+
+// Two copies come to one number. Whoever had it keeps it however often they are
+// planned, and the other is told every time.
+func TestTwoCopiesTakingTurnsOverOnePort(t *testing.T) {
+	for _, lateFirst := range []bool{false, true} {
+		t.Run("late copy plans first="+strconv.FormatBool(lateFirst), func(t *testing.T) {
+			api, _ := freePorts(t)
+			f := newCopyFixture(t, "API_PORT="+itoa(api)+"\n", nil)
+			late, owner := filepath.Join(f.base, "one"), filepath.Join(f.base, "two")
+			plan := func(dir string) copyenv.Plan {
+				p, err := f.manager.copyEnv.ForCopy(t.Context(), "app", dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return p
+			}
+			for _, dir := range []string{late, owner} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				plan(dir)
+			}
+			writeFile(t, filepath.Join(late, ".env"), "OTHER_PORT="+itoa(api+100)+"\n")
+			order := []string{owner, late}
+			if lateFirst {
+				order = []string{late, owner}
+			}
+			for turn := range 3 {
+				for _, dir := range order {
+					busy := plan(dir).Busy
+					if clashes := slices.Contains(busy, api+200); clashes != (dir == late) {
+						t.Fatalf("turn %d, %s: busy = %v", turn, filepath.Base(dir), busy)
+					}
+				}
+			}
+			cfg := Configuration{Port: api + 100, RuntimeArgs: []string{"${PORT}"}}
+			dir, _ := f.copyDir(t, "one", cfg)
+			_, err := f.manager.Start(t.Context(), "one", "app", dir, "", nil)
+			assertPreviewErrorCode(t, err, "PREVIEW_PORT_IN_USE")
+			cfg.Port = api
+			dir, out := f.copyDir(t, "two", cfg)
 			if status, _ := f.start(t, "two", "app", dir, out); status.Port != api+200 {
 				t.Fatalf("port = %d, want %d", status.Port, api+200)
 			}

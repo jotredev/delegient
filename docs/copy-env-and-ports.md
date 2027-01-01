@@ -115,13 +115,25 @@ For Next.js:
 
 With `autoPort` the copy's port is tried first; if it is busy, another one is
 used and everything that cited the port follows it. Without `autoPort` a busy
-port fails with `PREVIEW_PORT_IN_USE`. A port another copy or a main folder
-reserved counts as busy even while nothing listens on it, and `autoPort` does not
-pick one. The number stays with whoever reserved it first, so a
-copy that comes to it later does not block the holder. That rule covers the
-server's own port: an address the preview cites
-for another service keeps the copy's offset, and the daemon logs a warning if
-another copy reserved it too.
+port fails with `PREVIEW_PORT_IN_USE`. A port that clashes for the copy (below)
+counts as busy even while nothing listens on it. `autoPort` never settles on one,
+the configured number included, unless that number is written in the command; if
+every port it tries clashes, it fails with `PREVIEW_PORT_UNAVAILABLE`. An address
+the preview only cites keeps the copy's offset, and the daemon logs a warning if
+it clashes.
+
+## Who has a port
+
+Two copies can come to the same number when a project's ports change after each
+chose its offset.
+
+- A moved port has one owner among the copies: the first that reserved it. A later
+  one sees the clash, and its terminals say so each time they open, but it does
+  not record the port. It takes it once the owner lets it go or is deleted.
+- The owner never sees a clash for it, whatever another copy asks later. A main
+  folder always keeps its own ports, even ones a copy owns.
+- A fixed preview port is the same number in every copy. Copies share it without a
+  notice, and it does not take a port from the copy that owns it as a moved one.
 
 The project's `env` wins over a `.env` port number, `launch.json` `env` wins over
 both, and `PORT` is always the preview's own.

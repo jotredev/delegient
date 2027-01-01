@@ -48,8 +48,8 @@ type Plan struct {
 	Numbers []int
 	// Busy are the copy's ports that something else is using.
 	Busy []int
-	// Reserved are the ports other copies and main folders hold, whether or not
-	// anything listens there yet. A preview does not take one.
+	// Reserved are the ports this copy may not take, held by another copy or a
+	// main folder whether or not anything listens there yet.
 	Reserved []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
@@ -334,11 +334,11 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	addMain(in.MainRoot, read(ctx, Input{MainRoot: in.MainRoot, ProjectEnv: in.ProjectEnv, Overrides: in.Overrides}))
 	reg := registry{dir: m.RegistryDir, lockWait: 2 * time.Second, free: free}
 	copyRoot := canonical(in.CopyRoot)
-	offset, others, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
+	offset, clashes, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
 	if err != nil {
 		return fail(err)
 	}
-	plan.Reserved = slices.Sorted(maps.Keys(others))
+	plan.Reserved = slices.Sorted(maps.Keys(clashes))
 	moved := map[int]int{}
 	for _, port := range base {
 		to := port + offset
@@ -353,7 +353,7 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 			continue
 		}
 		plan.Numbers = append(plan.Numbers, to)
-		if others[to] || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
+		if clashes[to] || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
 			plan.Busy = append(plan.Busy, to)
 		}
 	}
