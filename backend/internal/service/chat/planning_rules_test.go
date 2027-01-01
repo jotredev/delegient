@@ -11,6 +11,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
@@ -142,6 +143,22 @@ func (w *planningWorld) expect(stopped bool, sent int) {
 	}
 }
 
+// disconnect loses the provider connection without proof that its work ended,
+// which leaves no controller and any running turn as it was.
+func (w *planningWorld) disconnect() {
+	w.t.Helper()
+	w.h.conv.emit(ports.ChatEvent{
+		Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerStopped,
+		Err: ports.ErrChatRecoveryInconclusive,
+	})
+	w.must(w.h.conv.Close())
+	w.h.ctrl.Wait()
+	w.activity(domain.ActivityExited)
+	if _, err := w.h.svc.Controller(testSession); !errors.Is(err, chatsvc.ErrNoController) {
+		w.t.Fatalf("controller after losing the connection: %v", err)
+	}
+}
+
 // queued answers with two follow-ups waiting behind the first message.
 func (w *planningWorld) queued() {
 	w.respond()
@@ -220,6 +237,20 @@ func TestImplementingAndUnmarkingAChat(t *testing.T) {
 			w.implement(true)
 			w.sweep()
 			w.expect(false, 0)
+		},
+		"connection lost mid-answer": func(w *planningWorld) {
+			w.respond()
+			w.disconnect()
+			w.implement(true)
+			w.sweep()
+			w.expect(false, 1)
+		},
+		"connection lost after the answer": func(w *planningWorld) {
+			w.respond()
+			w.end(domain.TurnStateCompleted, nil)
+			w.disconnect()
+			w.implement(true)
+			w.expect(true, 1)
 		},
 		"closed by the person": func(w *planningWorld) {
 			w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = true })

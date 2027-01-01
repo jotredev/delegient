@@ -57,8 +57,17 @@ func (s *Service) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, e
 	if err != nil {
 		return false, err
 	}
-	if controller, err := s.Controller(id); err == nil && controller.dispatchingOrBusy() {
-		return true, nil
+	if controller, err := s.Controller(id); err == nil {
+		if controller.dispatchingOrBusy() {
+			return true, nil
+		}
+	} else {
+		// A lost connection drops the controller but not the provider's work: the
+		// turn stays running until a reconnect settles it, as hibernation reads it.
+		running, err := s.store.ListVisibleRunningTurnProviderIDs(ctx, conversation.ID)
+		if err != nil || len(running) > 0 {
+			return len(running) > 0, err
+		}
 	}
 	return s.store.HasPendingConversationInteractions(ctx, conversation.ID)
 }
