@@ -1,0 +1,131 @@
+// Gives `npm run dev` in each linked worktree its own data, run file, Electron
+// profile and daemon port, all under ~/.delegient/dev, so copies of this
+// repository run at once and none reaches the installed app's daemon.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import net from "node:net";
+import path from "node:path";
+
+export type DevInstance = {
+	checkoutRoot: string;
+	stateDir: string;
+	runFile: string;
+	portsDir: string;
+};
+
+const FIRST_PORT = 3500;
+const PORT_COUNT = 500;
+const PATH_KEYS = ["DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_DEV_ELECTRON_DIR"] as const;
+
+function isInside(parent: string, child: string): boolean {
+	const relative = path.relative(parent, path.resolve(child));
+	return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+function findCheckout(from: string): { root: string; linked: boolean } | null {
+	for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
+		const git = path.join(dir, ".git");
+		if (existsSync(git)) return { root: dir, linked: statSync(git).isFile() };
+		if (path.dirname(dir) === dir) return null;
+	}
+}
+
+// applyDevInstance rewrites env for a dev run started from appPath. Anything it
+// inherited that points into ~/.delegient but is not this checkout's own belongs
+// to another Delegient (the installed app, or another copy) and is dropped.
+// Returns the instance when this checkout owns its state, so it needs a port.
+export function applyDevInstance(env: NodeJS.ProcessEnv, home: string, appPath: string): DevInstance | null {
+	const checkout = findCheckout(appPath);
+	if (!checkout) return null;
+	const delegientHome = path.join(home, ".delegient");
+	const devDir = path.join(delegientHome, "dev");
+	const slug = path.basename(checkout.root).replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 24);
+	const hash = createHash("sha256").update(checkout.root).digest("hex").slice(0, 6);
+	const stateDir = checkout.linked ? path.join(devDir, `run-${slug}-${hash}`) : devDir;
+	const own = {
+		DELEGIENT_DATA_DIR: path.join(stateDir, "data"),
+		DELEGIENT_RUN_FILE: path.join(stateDir, "running.json"),
+		DELEGIENT_DEV_ELECTRON_DIR: path.join(stateDir, "electron"),
+	};
+
+	let inherited = false;
+	for (const key of PATH_KEYS) {
+		const value = env[key]?.trim();
+		if (!value || !isInside(delegientHome, value) || path.resolve(value) === own[key]) continue;
+		// Real data is an explicit choice; its run file and profile stay our own.
+		if (key === "DELEGIENT_DATA_DIR" && env.DELEGIENT_DEV_REAL_DATA === "1") continue;
+		delete env[key];
+		inherited = true;
+	}
+	if (inherited) {
+		delete env.DELEGIENT_PORT;
+		delete env.DELEGIENT_APP_RUN_ID;
+	}
+	if (!checkout.linked) return null;
+	// Paths outside ~/.delegient are a deliberate lab setup: leave it whole.
+	const realData = env.DELEGIENT_DEV_REAL_DATA === "1";
+	if (PATH_KEYS.some((key) => env[key] && path.resolve(env[key]) !== own[key] && !(realData && key === "DELEGIENT_DATA_DIR"))) {
+		return null;
+	}
+	for (const key of PATH_KEYS) env[key] ||= own[key];
+	return { checkoutRoot: checkout.root, stateDir, runFile: own.DELEGIENT_RUN_FILE, portsDir: path.join(devDir, "ports") };
+}
+
+function portIsFree(port: number): Promise<boolean> {
+	return new Promise((resolve) => {
+		const server = net.createServer();
+		server.once("error", () => resolve(false));
+		server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+	});
+}
+
+function runsOwnDaemon(instance: DevInstance, port: number): boolean {
+	try {
+		const info = JSON.parse(readFileSync(instance.runFile, "utf8")) as { pid?: number; port?: number };
+		if (info.port !== port || !info.pid) return false;
+		process.kill(info.pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+// claimPort records the port for this checkout. Creating the file is atomic, so
+// two copies launching at once cannot both take it; a claim whose checkout is
+// gone is released.
+function claimPort(instance: DevInstance, port: number): boolean {
+	const claim = path.join(instance.portsDir, String(port));
+	for (let attempt = 0; attempt < 2; attempt += 1) {
+		try {
+			writeFileSync(claim, instance.checkoutRoot, { flag: "wx" });
+			return true;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+		const owner = readFileSync(claim, "utf8");
+		if (owner === instance.checkoutRoot) return true;
+		if (!owner || existsSync(owner)) return false;
+		rmSync(claim, { force: true });
+	}
+	return false;
+}
+
+// claimDevPort returns this checkout's daemon port: the one it had, if it is
+// free or its own daemon holds it, else another free one. A port somebody else
+// listens on is never returned, so startup never replaces their daemon.
+export async function claimDevPort(instance: DevInstance, isFree: (port: number) => Promise<boolean> = portIsFree): Promise<number> {
+	mkdirSync(instance.portsDir, { recursive: true });
+	mkdirSync(instance.stateDir, { recursive: true });
+	const usable = async (port: number) => runsOwnDaemon(instance, port) || (await isFree(port));
+	const mine = readdirSync(instance.portsDir).filter(
+		(name) => readFileSync(path.join(instance.portsDir, name), "utf8") === instance.checkoutRoot,
+	);
+	for (const name of mine) {
+		if (await usable(Number(name))) return Number(name);
+		rmSync(path.join(instance.portsDir, name), { force: true });
+	}
+	for (let port = FIRST_PORT; port < FIRST_PORT + PORT_COUNT; port += 1) {
+		if ((await isFree(port)) && claimPort(instance, port)) return port;
+	}
+	throw new Error(`No free port for the dev daemon between ${FIRST_PORT} and ${FIRST_PORT + PORT_COUNT - 1}.`);
+}
