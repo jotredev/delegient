@@ -97,7 +97,7 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 	if own >= 0 {
 		offset = entries[own].Offset
 		for _, port := range moved(offset) {
-			if used[port] && !slices.Contains(entries[own].Ports, port) {
+			if used[port] {
 				collided = append(collided, port)
 			}
 		}

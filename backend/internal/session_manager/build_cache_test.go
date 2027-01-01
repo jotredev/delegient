@@ -66,13 +66,13 @@ func TestBuildCacheEnvIsSharedByOneOrchestratorOnly(t *testing.T) {
 	st.sessions["mer-solo"] = domain.SessionRecord{ID: "mer-solo", ProjectID: "mer", Kind: domain.KindWorker}
 
 	for id, orchestrator := range map[domain.SessionID]string{"mer-o1": "mer-o1", "mer-w1": "mer-o1", "mer-o2": "mer-o2", "mer-w2": "mer-o2"} {
-		env := m.runtimeEnv(context.Background(), id, "mer", "", nil)
+		env := m.runtimeEnv(id, "mer", "", nil)
 		base := filepath.Join(dataDir, "caches", orchestrator)
 		if env["GOCACHE"] != filepath.Join(base, "go-build") || env["GOLANGCI_LINT_CACHE"] != filepath.Join(base, "golangci-lint") {
 			t.Errorf("%s: GOCACHE=%q GOLANGCI_LINT_CACHE=%q", id, env["GOCACHE"], env["GOLANGCI_LINT_CACHE"])
 		}
 	}
-	env := m.runtimeEnv(context.Background(), "mer-solo", "mer", "", nil)
+	env := m.runtimeEnv("mer-solo", "mer", "", nil)
 	if _, set := env["GOCACHE"]; set {
 		t.Errorf("a session without an orchestrator got GOCACHE=%q", env["GOCACHE"])
 	}
@@ -130,7 +130,7 @@ func TestBuildCacheEnvKeepsWhatThePersonOrProjectDefines(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(t)
 			}
-			env := m.runtimeEnv(context.Background(), "mer-o1", "mer", "", tc.project)
+			env := m.runtimeEnv("mer-o1", "mer", "", tc.project)
 			if env["GOCACHE"] != tc.wantGo {
 				t.Errorf("GOCACHE=%q, want %q", env["GOCACHE"], tc.wantGo)
 			}
@@ -145,7 +145,7 @@ func TestBuildCacheEnvReplacesAValueDelegientSetItself(t *testing.T) {
 	m, st, dataDir := cacheManager(t)
 	cacheFamily(st, "mer-o1")
 	t.Setenv("GOCACHE", filepath.Join(dataDir, "caches", "mer-other", "go-build"))
-	env := m.runtimeEnv(context.Background(), "mer-o1", "mer", "", nil)
+	env := m.runtimeEnv("mer-o1", "mer", "", nil)
 	if want := filepath.Join(dataDir, "caches", "mer-o1", "go-build"); env["GOCACHE"] != want {
 		t.Errorf("GOCACHE=%q, want %q", env["GOCACHE"], want)
 	}
@@ -302,7 +302,7 @@ func TestSuccessorKeepsThePredecessorsBuildCache(t *testing.T) {
 
 	want := filepath.Join(dir, "go-build")
 	for _, id := range []domain.SessionID{"mer-o2", "mer-w1"} {
-		if got := m.runtimeEnv(context.Background(), id, "mer", "", nil)["GOCACHE"]; got != want {
+		if got := m.runtimeEnv(id, "mer", "", nil)["GOCACHE"]; got != want {
 			t.Errorf("%s: GOCACHE=%q, want %q", id, got, want)
 		}
 	}
@@ -325,7 +325,7 @@ func TestBuildsNormallyAfterTheCacheIsRemoved(t *testing.T) {
 	}
 	m, st, dataDir := cacheManager(t)
 	cacheFamily(st, "mer-o1")
-	gocache := m.runtimeEnv(context.Background(), "mer-o1", "mer", "", nil)["GOCACHE"]
+	gocache := m.runtimeEnv("mer-o1", "mer", "", nil)["GOCACHE"]
 	module := t.TempDir()
 	for name, content := range map[string]string{"go.mod": "module demo\n\ngo 1.22\n", "demo.go": "package demo\n"} {
 		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o600); err != nil {

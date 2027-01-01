@@ -3132,9 +3132,10 @@ type ProjectSkippedFile struct {
 
 // ShellTerminalNotice reports what a copy's terminal could not be given.
 type ShellTerminalNotice struct {
-	BusyPorts       []int `json:"busyPorts,omitempty" description:"The copy's ports something else is using."`
-	PortsNotMoved   bool  `json:"portsNotMoved,omitempty" description:"The port registry is damaged or locked, so the project's ports were not moved."`
-	EnvFilesSkipped bool  `json:"envFilesSkipped,omitempty" description:"The terminal opened without the .env values."`
+	BusyPorts        []int `json:"busyPorts,omitempty" description:"The copy's ports something else is using."`
+	PortsNotMoved    bool  `json:"portsNotMoved,omitempty" description:"The port registry is damaged or locked, so the project's ports were not moved."`
+	EnvFilesSkipped  bool  `json:"envFilesSkipped,omitempty" description:"The terminal opened without the .env values."`
+	EnvFilesTooLarge bool  `json:"envFilesTooLarge,omitempty" description:"The .env values are more than a process can start with, so the terminal opened without them."`
 }
 
 // ReopenShellTerminalRequest is the body of POST /api/v1/shell-terminals/{handleId}/reopen.

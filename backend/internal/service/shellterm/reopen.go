@@ -115,7 +115,7 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 	defer launch.done()
 
 	cfg := openTerminalConfig{
-		privateEnv: private, plan: plan,
+		privateEnv: private, plan: plan, envTooLarge: withEnvFiles && plan.TooLarge,
 		argv: launch.argv, env: launch.env, projectEnv: privateRedaction(projectEnv, private), projectID: projectID, sessionID: rec.SessionID,
 		workingDir: workingDir, title: rec.Title, titleExplicit: rec.TitleExplicit,
 		previewVerifier:  launch.verifier,

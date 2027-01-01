@@ -32020,6 +32020,10 @@ components:
         envFilesSkipped:
           description: The terminal opened without the .env values.
           type: boolean
+        envFilesTooLarge:
+          description: The .env values are more than a process can start with, so
+            the terminal opened without them.
+          type: boolean
         portsNotMoved:
           description: The port registry is damaged or locked, so the project's ports
             were not moved.

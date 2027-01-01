@@ -47,6 +47,8 @@ type Notice struct {
 	PortsNotMoved bool `json:"portsNotMoved,omitempty"`
 	// EnvFilesSkipped is set when the terminal opened without the .env values.
 	EnvFilesSkipped bool `json:"envFilesSkipped,omitempty"`
+	// EnvFilesTooLarge is set when the values did not fit a process.
+	EnvFilesTooLarge bool `json:"envFilesTooLarge,omitempty"`
 }
 
 // ReopenShellTerminalInput asks to replace an ended shell with a fresh one in

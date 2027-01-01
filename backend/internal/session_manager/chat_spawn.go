@@ -149,7 +149,7 @@ func (m *Manager) runRecordBackgroundTask(ctx context.Context, rec domain.Sessio
 	config := ports.AgentConfig{
 		Model: rec.Metadata.Model, Effort: rec.Metadata.Effort, Permissions: backgroundTaskPermissions(rec.Harness),
 	}
-	env, err := m.runtimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, nil, rec.Harness)
+	env, err := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, nil, rec.Harness)
 	if err != nil {
 		return "", err
 	}
@@ -252,12 +252,11 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 	}
 	// Chat Service retains this unprivileged base environment. The bearer is
 	// minted inside its per-session launch gate and is never cached for reuse.
-	env, err := m.runtimeEnvForHarness(ctx, id, in.record.ProjectID, in.record.IssueID, in.project.Config.Env, in.record.Harness)
+	env, err := m.runtimeEnvForHarness(id, in.record.ProjectID, in.record.IssueID, in.project.Config.Env, in.record.Harness)
 	if err != nil {
 		m.rollbackSeedSpawnWorkspace(ctx, in.record, in.workspace, in.workspaceProject, false, in.promptQueued)
 		return domain.SessionRecord{}, wrapSpawnStage(id, ErrChatController, err)
 	}
-	m.applyCopyPorts(ctx, env, in.record.ProjectID, in.record.Kind, in.workspace.Path)
 	if agent, ok := m.agents.Agent(in.cfg.Harness); ok {
 		m.augmentAgentRuntimeEnv(agent, env)
 		// Chat launches go through the same workspace preparation as terminal
@@ -302,7 +301,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 		controllerCommitted bool
 		completionErr       error
 	)
-	_, err = m.chat.StartChat(ctx, ChatStart{
+	_, err = m.chat.StartChat(ctx, m.withCopyPortsChat(ctx, in.workspace.Path, ChatStart{
 		SessionID:               id,
 		ProviderConversationID:  providerConversationID,
 		ProjectID:               in.cfg.ProjectID,
@@ -373,7 +372,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 				),
 			}, completionErr
 		},
-	})
+	}))
 	if err != nil {
 		if completionErr != nil || controllerCommitted {
 			m.stopChatAfterSpawnFailure(ctx, id)
@@ -610,7 +609,7 @@ func (m *Manager) resumeChatController(
 			return RestoreResult{}, relaunchFailed("browser capability", fmt.Errorf("%s %s: browser capability: %w", operation, rec.ID, err))
 		}
 	} else {
-		env, err = m.runtimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
+		env, err = m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
 		if err != nil {
 			return RestoreResult{}, relaunchFailed("launch environment", fmt.Errorf("%s %s: %w", operation, rec.ID, err))
 		}
@@ -669,7 +668,7 @@ func (m *Manager) resumeChatController(
 	if err := m.versionMoveStage(ctx, rec.ID, domain.VersionMoveStarting); err != nil {
 		return RestoreResult{}, err
 	}
-	_, err = m.chat.StartChat(ctx, ChatStart{
+	_, err = m.chat.StartChat(ctx, m.withCopyPortsChat(ctx, ws.Path, ChatStart{
 		AwakeReconnectTarget:    awakeTarget,
 		ReconnectOnly:           reconnectOnly,
 		SessionID:               rec.ID,
@@ -787,7 +786,7 @@ func (m *Manager) resumeChatController(
 				),
 			}, completionErr
 		},
-	})
+	}))
 	if err != nil {
 		if completionErr != nil {
 			m.stopChatBestEffort(ctx, rec.ID)

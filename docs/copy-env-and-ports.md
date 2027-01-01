@@ -36,7 +36,9 @@ file and a link leaving the project are skipped and listed in the project settin
 Quotes, `export`, multiline values and comments work as in dotenv. `${NAME}` is
 replaced only when `NAME` is defined in those files; any other `$` stays as written. A value that passes
 64 KiB once resolved, or takes too much work to resolve, is left out and its file is
-listed as too large.
+listed as too large. When all the values together pass 512 KiB, which a process cannot
+reliably start with, the terminal opens without any of them, says so, and the
+settings list those files as too large. The moved ports are kept.
 
 Names that change how a shell or a tool runs are never set, among them `PATH`,
 `HOME`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS1`, `SHELLOPTS`,
@@ -80,6 +82,8 @@ names it; the offset does not change.
   `PORT=4000` in `api`): one terminal cannot carry both, so the variable is not set.
   Keep distinct names, or let each app read its own `.env` file in the copy.
 - A `.env` file a copy's tool reads by itself is not rewritten by Delegient.
+- **Setup and cleanup scripts** (`postCreate`, `preRemove`) and **previews** receive
+  the ports unmoved.
 - **Other processes of your user** can read a terminal's environment (`ps -E`), and
   the local terminal stream has no per-agent authentication. The agent restriction
   covers Delegient's own commands, not a hostile program.

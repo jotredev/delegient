@@ -93,3 +93,40 @@ func TestSpawnKeepsThePinnedPathWhileMovingPorts(t *testing.T) {
 		t.Fatalf("PATH = %q, want the daemon's folder first", got["PATH"])
 	}
 }
+
+// A new chat worker has no saved workspace until its controller is ready, and
+// the environment prepared for the launch replaces the one built before it.
+func TestPreparedChatLaunchKeepsTheCopyPorts(t *testing.T) {
+	base := t.TempDir()
+	main, dir := filepath.Join(base, "main"), filepath.Join(base, "copy")
+	for _, d := range []string{main, dir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(main, ".env"), []byte("PORT=3000\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	launcher := &recordingLauncher{}
+	m, st, _ := newChatManager(launcher)
+	ws, ok := m.workspace.(*fakeWorkspace)
+	if !ok {
+		t.Fatalf("workspace = %T", m.workspace)
+	}
+	ws.path = dir
+	record := st.projects["mer"]
+	record.Path = main
+	record.Config.Env = map[string]string{"ADMIN_PORT": "7000"}
+	st.projects["mer"] = record
+	m.copyEnv = copyenv.NewProjects(projectsOf{record}, filepath.Join(base, "registry"))
+
+	if _, _, _, err := m.Spawn(context.Background(), ports.SpawnConfig{
+		ProjectID: "mer", Kind: domain.KindWorker, Harness: domain.HarnessCodex, RequestedMode: domain.SessionModeChat,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := launcher.started[0].Env
+	if got["PORT"] != "3100" || got["ADMIN_PORT"] != "7100" {
+		t.Fatalf("PORT = %q, ADMIN_PORT = %q, want 3100 and 7100", got["PORT"], got["ADMIN_PORT"])
+	}
+}

@@ -334,6 +334,10 @@ func TestLaterCollisionWarnsAndKeepsTheOffset(t *testing.T) {
 	if plan.Files["API_PORT"] != "4100" || len(plan.Busy) != 1 || plan.Busy[0] != 4100 {
 		t.Fatalf("files = %v, busy = %v", plan.Files, plan.Busy)
 	}
+	// It is said again for as long as the other reservation stands.
+	if again := f.plan(t, one); len(again.Busy) != 1 || again.Busy[0] != 4100 || again.Files["API_PORT"] != "4100" {
+		t.Fatalf("second time: files = %v, busy = %v", again.Files, again.Busy)
+	}
 }
 
 func TestBusyPortsWarnUnlessTheCopyHoldsThem(t *testing.T) {

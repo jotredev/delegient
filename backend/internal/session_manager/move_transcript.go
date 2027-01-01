@@ -122,7 +122,7 @@ func (m *Manager) cloudTranscriptOptions(ctx context.Context, rec domain.Session
 		return nativetransfer.ClaudeExportOptions{}, ErrCloudTranscriptUnsupported
 	}
 	// The session's account decides which config folder holds its conversation.
-	configDir, err := m.nativeConfigDir(ctx, rec.Harness, m.runtimeEnv(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env))
+	configDir, err := m.nativeConfigDir(ctx, rec.Harness, m.runtimeEnv(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env))
 	if err != nil {
 		return nativetransfer.ClaudeExportOptions{}, err
 	}
@@ -216,7 +216,7 @@ func (m *Manager) openCodeExport(ctx context.Context, rec domain.SessionRecord, 
 			return nil, "", err
 		}
 	}
-	data, err := t.ExportConversation(ctx, id, m.runtimeEnv(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env))
+	data, err := t.ExportConversation(ctx, id, m.runtimeEnv(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env))
 	if err != nil {
 		return nil, "", err
 	}

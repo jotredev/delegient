@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Overrides a person sets per variable name.
@@ -96,7 +97,8 @@ func refs(name, text string) []ref {
 	var found []ref
 	offset := 0
 	for _, element := range strings.Split(text, ",") {
-		start := offset + len(element) - len(strings.TrimLeft(element, " \t"))
+		// The same whitespace rule as the match below, or the offsets drift.
+		start := offset + len(element) - len(strings.TrimLeftFunc(element, unicode.IsSpace))
 		offset += len(element) + 1
 		m := localAddress.FindStringSubmatchIndex(strings.TrimSpace(element))
 		if m == nil {

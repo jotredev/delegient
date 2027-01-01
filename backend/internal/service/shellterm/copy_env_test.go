@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -57,13 +58,13 @@ func (l locator) CueCommandSessionTarget(context.Context, domain.SessionID) (she
 }
 
 type env struct {
-	svc                     *shellterm.Service
-	rt                      *copyRuntime
-	session                 domain.SessionID
-	projects                *copyenv.Projects
-	store                   *sqlite.Store
-	logs                    *bytes.Buffer
-	dataDir, copy, registry string
+	svc                           *shellterm.Service
+	rt                            *copyRuntime
+	session                       domain.SessionID
+	projects                      *copyenv.Projects
+	store                         *sqlite.Store
+	logs                          *bytes.Buffer
+	dataDir, main, copy, registry string
 }
 
 func newEnv(t *testing.T) env {
@@ -99,7 +100,7 @@ func newEnv(t *testing.T) env {
 	svc := shellterm.NewService(rt, store, loc, loc, dataDir, "run", slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	projects := copyenv.NewProjects(store, registry)
 	svc.SetCopyEnv(projects)
-	return env{svc: svc, rt: rt, session: session.ID, projects: projects, store: store, logs: logs, dataDir: dataDir, copy: copyDir, registry: registry}
+	return env{svc: svc, rt: rt, session: session.ID, projects: projects, store: store, logs: logs, dataDir: dataDir, main: main, copy: copyDir, registry: registry}
 }
 
 func (e env) open(t *testing.T, withEnvFiles bool) (shellterm.ShellTerminal, ports.RuntimeConfig) {
@@ -208,6 +209,29 @@ func TestRuntimeThatCannotKeepValuesSaysSo(t *testing.T) {
 	}
 	if _, err := e.svc.SessionTerminalOutput(context.Background(), e.session, terminal.HandleID, 10); err != nil {
 		t.Fatalf("no value was passed, so nothing is blocked: %v", err)
+	}
+}
+
+func TestValuesTooLargeForAProcessOpenTheTerminalAndSaySo(t *testing.T) {
+	e := newEnv(t)
+	var body strings.Builder
+	body.WriteString("PORT=3000\n")
+	for i := range 10 {
+		fmt.Fprintf(&body, "V%d=%s\n", i, strings.Repeat("y", 60<<10))
+	}
+	if err := os.WriteFile(filepath.Join(e.main, ".env"), []byte(body.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	terminal, cfg := e.open(t, true)
+	if len(cfg.PrivateEnv) != 0 || cfg.Env["PORT"] != "3100" {
+		t.Fatalf("values = %d, PORT = %q", len(cfg.PrivateEnv), cfg.Env["PORT"])
+	}
+	if terminal.Notice == nil || !terminal.Notice.EnvFilesTooLarge || terminal.Notice.EnvFilesSkipped {
+		t.Fatalf("notice = %+v", terminal.Notice)
+	}
+	// A terminal that never asked for the values is not told about them.
+	if without, _ := e.open(t, false); without.Notice != nil && without.Notice.EnvFilesTooLarge {
+		t.Fatalf("notice = %+v", without.Notice)
 	}
 }
 

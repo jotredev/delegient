@@ -5,11 +5,42 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // CopyEnv plans the environment of a session's copy of a project.
 type CopyEnv interface {
 	ForCopy(ctx context.Context, id domain.ProjectID, dir string) (copyenv.Plan, error)
+}
+
+// launchRuntime starts, or restarts, an agent's terminal. It and
+// withCopyPortsChat are the only places a worker's copy ports are applied, so
+// no way of preparing an environment can leave them out. copyDir is the copy's
+// root, which need not be the folder the agent starts in.
+func (m *Manager) launchRuntime(ctx context.Context, rec domain.SessionRecord, copyDir string, restart *ports.RuntimeHandle, cfg ports.RuntimeConfig) (ports.RuntimeHandle, error) {
+	m.applyCopyPorts(ctx, cfg.Env, rec.ProjectID, rec.Kind, copyDir)
+	if restart == nil {
+		return m.runtime.Create(ctx, cfg)
+	}
+	return m.restartRuntime(ctx, *restart, cfg)
+}
+
+// withCopyPortsChat gives a chat launch the ports of its copy, now and on every
+// environment prepared for it again.
+func (m *Manager) withCopyPortsChat(ctx context.Context, copyDir string, start ChatStart) ChatStart {
+	project, kind := start.ProjectID, start.Kind
+	m.applyCopyPorts(ctx, start.Env, project, kind, copyDir)
+	if prepare := start.PrepareControllerEnv; prepare != nil {
+		start.PrepareControllerEnv = func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
+			env, err := prepare(launchCtx, expected)
+			if err != nil {
+				return nil, err
+			}
+			m.applyCopyPorts(launchCtx, env, project, kind, copyDir)
+			return env, nil
+		}
+	}
+	return start
 }
 
 // applyCopyPorts gives a worker the ports of its copy: the moved port numbers

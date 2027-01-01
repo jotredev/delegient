@@ -212,7 +212,7 @@ func shellTerminalResponse(t shelltermsvc.ShellTerminal) ShellTerminalResponse {
 		ResumeHarness: string(t.ResumeHarness),
 	}
 	if n := t.Notice; n != nil {
-		out.Notice = &ShellTerminalNotice{BusyPorts: n.BusyPorts, PortsNotMoved: n.PortsNotMoved, EnvFilesSkipped: n.EnvFilesSkipped}
+		out.Notice = &ShellTerminalNotice{BusyPorts: n.BusyPorts, PortsNotMoved: n.PortsNotMoved, EnvFilesSkipped: n.EnvFilesSkipped, EnvFilesTooLarge: n.EnvFilesTooLarge}
 	}
 	return out
 }

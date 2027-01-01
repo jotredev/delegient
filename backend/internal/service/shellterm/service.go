@@ -452,7 +452,7 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 	defer launch.done()
 	argv, env, verifier := launch.argv, launch.env, launch.verifier
 	return s.openTerminal(ctx, openTerminalConfig{
-		privateEnv: private, plan: plan,
+		privateEnv: private, plan: plan, envTooLarge: in.WithEnvFiles && plan.TooLarge,
 		argv: argv, env: env, projectEnv: privateRedaction(projectEnv, private), projectID: projectID, sessionID: in.SessionID,
 		workingDir: workingDir, title: title, titleExplicit: titleExplicit,
 		previewVerifier: verifier,
@@ -804,6 +804,8 @@ type openTerminalConfig struct {
 	projectEnv map[string]string
 	privateEnv map[string]string
 	plan       copyenv.Plan
+	// envTooLarge says the .env values asked for did not fit a process.
+	envTooLarge bool
 	// envFiles keeps the mark of a terminal whose output is shown again.
 	envFiles                 bool
 	projectID                domain.ProjectID
@@ -917,11 +919,12 @@ func (s *Service) openTerminal(ctx context.Context, cfg openTerminalConfig) (She
 	}
 	terminal := shellTerminalFromRecord(rec)
 	notice := Notice{
-		BusyPorts:       cfg.plan.Busy,
-		PortsNotMoved:   cfg.plan.RegistryErr != nil,
-		EnvFilesSkipped: handle.PrivateEnvDropped,
+		BusyPorts:        cfg.plan.Busy,
+		PortsNotMoved:    cfg.plan.RegistryErr != nil,
+		EnvFilesSkipped:  handle.PrivateEnvDropped,
+		EnvFilesTooLarge: cfg.envTooLarge,
 	}
-	if len(notice.BusyPorts) > 0 || notice.PortsNotMoved || notice.EnvFilesSkipped {
+	if len(notice.BusyPorts) > 0 || notice.PortsNotMoved || notice.EnvFilesSkipped || notice.EnvFilesTooLarge {
 		terminal.Notice = &notice
 	}
 	return terminal, nil

@@ -78,7 +78,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if err != nil {
 		return fmt.Errorf("switch %s: workspace roots: %w", id, err)
 	}
-	env, err := m.runtimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, target)
+	env, err := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, target)
 	if err != nil {
 		return fmt.Errorf("switch %s: agent env: %w", id, err)
 	}
@@ -90,7 +90,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if hasAgent {
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
-	return start(ctx, ChatStart{
+	return start(ctx, m.withCopyPortsChat(ctx, rec.Metadata.WorkspacePath, ChatStart{
 		SessionID:               rec.ID,
 		ProjectID:               rec.ProjectID,
 		Kind:                    rec.Kind,
@@ -113,5 +113,5 @@ func (m *Manager) LaunchColdChatSwitch(
 			}
 			return launchEnv, nil
 		},
-	})
+	}))
 }

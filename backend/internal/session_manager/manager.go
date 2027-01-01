@@ -1809,7 +1809,6 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, true, false)
 		return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnBrowser, err)
 	}
-	m.applyCopyPorts(ctx, env, cfg.ProjectID, cfg.Kind, ws.Path)
 	if cfg.Harness == domain.HarnessMemcode && agentConfig.Model != "" {
 		// The workspace may introduce a native endpoint, so resolve this after
 		// provisioning but before hooks or launch validation see the model.
@@ -1949,7 +1948,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	defer releaseCodexAdmission()
 	started := BeginSpawnStep(ctx, SpawnStepAgentStart)
-	handle, err := m.runtime.Create(ctx, ports.RuntimeConfig{
+	handle, err := m.launchRuntime(ctx, rec, ws.Path, nil, ports.RuntimeConfig{
 		SessionID:     id,
 		WorkspacePath: ws.Path,
 		Argv:          argv,
@@ -4754,11 +4753,7 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	if err := m.versionMoveStage(ctx, rec.ID, domain.VersionMoveStarting); err != nil {
 		return RestoreResult{}, err
 	}
-	if restartHandle == nil {
-		handle, err = m.runtime.Create(ctx, runtimeCfg)
-	} else {
-		handle, err = m.restartRuntime(ctx, *restartHandle, runtimeCfg)
-	}
+	handle, err = m.launchRuntime(ctx, rec, ws.Path, restartHandle, runtimeCfg)
 	if err != nil {
 		m.cleanupSystemPromptDir(rec.ID)
 		return RestoreResult{}, relaunchFailed("runtime", fmt.Errorf("%s %s: runtime: %w", operation, rec.ID,
@@ -7944,23 +7939,18 @@ func spawnEnvForOS(id domain.SessionID, project domain.ProjectID, issue domain.I
 // command, which fails every callback and silently kills activity tracking).
 // When the pin cannot be applied the inherited PATH is kept and a warning is
 // logged so the degradation isn't silent.
-func (m *Manager) runtimeEnv(ctx context.Context, id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string) map[string]string {
-	env, _ := m.runtimeEnvForHarness(ctx, id, project, issue, projectEnv, "")
+func (m *Manager) runtimeEnv(id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string) map[string]string {
+	env, _ := m.runtimeEnvForHarness(id, project, issue, projectEnv, "")
 	return env
 }
 
 // runtimeEnvForHarness is runtimeEnv for a session of harness, which decides
 // the AO-stored provider keys it receives (providerkeys.ForSession). An empty
 // harness receives every key.
-func (m *Manager) runtimeEnvForHarness(ctx context.Context, id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string, harness domain.AgentHarness) (map[string]string, error) {
+func (m *Manager) runtimeEnvForHarness(id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string, harness domain.AgentHarness) (map[string]string, error) {
 	env, err := m.runtimeEnvChecked(id, project, issue, projectEnv, m.accountOverride(id), harness)
 	if env == nil {
 		return nil, err
-	}
-	if m.copyEnv != nil && id != "" {
-		if rec, found, getErr := m.store.GetSession(ctx, id); getErr == nil && found {
-			m.applyCopyPorts(ctx, env, rec.ProjectID, rec.Kind, rec.Metadata.WorkspacePath)
-		}
 	}
 	if err != nil {
 		m.logger.Warn("session agent account env incomplete", "session", id, "error", err)
@@ -8174,12 +8164,12 @@ func pinRuntimePermissionEnv(env map[string]string, mode domain.PermissionMode) 
 	env[EnvPermissionMode] = string(ports.NormalizePermissionMode(mode))
 }
 
-func (m *Manager) launchRuntimeEnv(ctx context.Context, id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string) (map[string]string, string, error) {
-	return m.launchRuntimeEnvForHarness(ctx, id, project, issue, projectEnv, "")
+func (m *Manager) launchRuntimeEnv(id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string) (map[string]string, string, error) {
+	return m.launchRuntimeEnvForHarness(id, project, issue, projectEnv, "")
 }
 
-func (m *Manager) launchRuntimeEnvForHarness(ctx context.Context, id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string, harness domain.AgentHarness) (map[string]string, string, error) {
-	env, err := m.runtimeEnvForHarness(ctx, id, project, issue, projectEnv, harness)
+func (m *Manager) launchRuntimeEnvForHarness(id domain.SessionID, project domain.ProjectID, issue domain.IssueID, projectEnv map[string]string, harness domain.AgentHarness) (map[string]string, string, error) {
+	env, err := m.runtimeEnvForHarness(id, project, issue, projectEnv, harness)
 	if err != nil {
 		return nil, "", err
 	}
@@ -8205,7 +8195,7 @@ func (m *Manager) prepareWorkerLaunchEnv(
 	rec domain.SessionRecord,
 	projectEnv map[string]string,
 ) (domain.SessionRecord, map[string]string, error) {
-	env, verifier, err := m.launchRuntimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, projectEnv, rec.Harness)
+	env, verifier, err := m.launchRuntimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, projectEnv, rec.Harness)
 	if err != nil {
 		return rec, nil, err
 	}
@@ -8225,7 +8215,7 @@ func (m *Manager) prepareChatControllerEnv(
 	projectEnv map[string]string,
 	expected domain.SessionControllerOwner,
 ) (domain.SessionRecord, map[string]string, error) {
-	env, verifier, err := m.launchRuntimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, projectEnv, rec.Harness)
+	env, verifier, err := m.launchRuntimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, projectEnv, rec.Harness)
 	if err != nil {
 		return rec, nil, err
 	}
@@ -8639,7 +8629,7 @@ func (m *Manager) cleanupAgentWorkspace(ctx context.Context, rec domain.SessionR
 	}
 	env := spawnEnv(rec.ID, rec.ProjectID, rec.IssueID, m.dataDir, nil)
 	if project, err := m.loadProject(ctx, rec.ProjectID); err == nil {
-		resolved, envErr := m.runtimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
+		resolved, envErr := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
 		if envErr == nil {
 			env = resolved
 		} else {

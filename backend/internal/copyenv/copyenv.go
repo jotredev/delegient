@@ -42,6 +42,9 @@ type Plan struct {
 	Busy []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
+	// TooLarge is set when the files give more than a process can start with;
+	// Files is then empty and Ports stays.
+	TooLarge bool
 }
 
 // Variable is how the settings show one variable: names only.
@@ -80,6 +83,7 @@ type scan struct {
 	refs      []ref
 	decisions map[int]decision
 	problems  []Problem
+	tooLarge  bool
 }
 
 func read(ctx context.Context, in Input) scan {
@@ -126,11 +130,35 @@ func read(ctx context.Context, in Input) scan {
 		s.conflicts = append(s.conflicts, name)
 	}
 	sort.Strings(s.conflicts)
+	s.checkTotal(folders)
 	for name, text := range in.ProjectEnv {
 		s.refs = append(s.refs, refs(name, text)...)
 	}
 	s.decisions = decide(s.refs, in.Overrides)
 	return s
+}
+
+// checkTotal marks the scan when its values are more than one process takes,
+// and lists the files they come from.
+func (s *scan) checkTotal(folders []folder) {
+	total := 0
+	for name, text := range s.values {
+		if !blocked.MatchString(name) {
+			total += len(name) + len(text) + 2
+		}
+	}
+	if s.tooLarge = total > maxEnvTotal; !s.tooLarge {
+		return
+	}
+	files := map[string]bool{}
+	for _, f := range folders {
+		for _, v := range f.values {
+			files[v.file] = true
+		}
+	}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		s.problems = append(s.problems, Problem{Path: file, Reason: ReasonTooBig})
+	}
 }
 
 func (s scan) ports(move bool) []int {
@@ -206,6 +234,9 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 	}
 	for name, text := range plan.ProjectEnv {
 		plan.ProjectEnv[name] = rewrite(name, text, moved)
+	}
+	if s.tooLarge {
+		plan.Files, plan.TooLarge = nil, true
 	}
 	return plan
 }

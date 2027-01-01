@@ -566,7 +566,7 @@ func (m *Manager) forkNativeSessionFile(ctx context.Context, rec domain.SessionR
 	}
 	var env map[string]string
 	if project, err := m.loadProject(ctx, rec.ProjectID); err == nil {
-		env = m.runtimeEnv(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env)
+		env = m.runtimeEnv(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env)
 	}
 	dir, err := configs.NativeSessionConfigDir(ctx, env)
 	if err != nil || dir == "" {

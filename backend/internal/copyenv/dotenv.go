@@ -51,6 +51,9 @@ var reference = regexp.MustCompile(`\\\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?-[^{}]
 const (
 	// maxExpandedValue bounds one value once its references are resolved.
 	maxExpandedValue = 64 << 10
+	// maxEnvTotal bounds everything the files give one process. macOS allows
+	// about 1 MiB of arguments and environment, shared with the rest of it.
+	maxEnvTotal = 512 << 10
 	// maxValueWork bounds what resolving one value reads and writes, so a chain
 	// that doubles at every step ends without costing the other values theirs;
 	// maxExpansionWork bounds a whole scan.
@@ -81,11 +84,14 @@ func (e *expander) top(name string, v value, scopes []map[string]value) (string,
 // in order. Anything else stays as written: a key may contain "$". It is false
 // for a value that would pass the limits.
 func (e *expander) expand(v value, scopes []map[string]value, seen map[string]bool) (string, bool) {
+	if len(v.text) > maxExpandedValue {
+		return "", false
+	}
 	if v.literal || !strings.Contains(v.text, "$") {
 		return v.text, true
 	}
 	// Each step costs something, even one that resolves to nothing.
-	if !e.spend(len(v.text)+64) || e.ctx.Err() != nil || len(v.text) > maxExpandedValue || len(seen) > maxExpansionDepth {
+	if !e.spend(len(v.text)+64) || e.ctx.Err() != nil || len(seen) > maxExpansionDepth {
 		return "", false
 	}
 	var out strings.Builder

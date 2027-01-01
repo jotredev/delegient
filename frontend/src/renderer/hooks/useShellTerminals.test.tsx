@@ -872,4 +872,15 @@ describe("project .env values in a copy's terminals", () => {
 		expect(toast).toHaveBeenCalledWith(title, expect.any(String), "info");
 		toast.mockRestore();
 	});
+
+	it("gives only the title when the values were too large", async () => {
+		const toast = vi.spyOn(useUiStore.getState(), "showGlobalToast");
+		postMock.mockResolvedValue({ data: { shellTerminal: { ...shells[0], notice: { envFilesTooLarge: true } } } });
+		const { result } = renderHook(() => useOpenShellTerminal(), { wrapper });
+		await act(async () => {
+			await result.current.mutateAsync({ sessionId: "s" });
+		});
+		expect(toast).toHaveBeenCalledWith("Terminal opened without .env variables", undefined, "info");
+		toast.mockRestore();
+	});
 });

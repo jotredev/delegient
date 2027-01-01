@@ -42,6 +42,45 @@ func TestCancelledRequestKeepsNoOffset(t *testing.T) {
 	}
 }
 
+// A value with nothing to expand is held to the same limit.
+func TestLongValuesWithoutReferencesAreLeftOut(t *testing.T) {
+	long := strings.Repeat("x", maxExpandedValue+1)
+	for name, line := range map[string]string{"quoted literal": "BIG='" + long + "'", "no dollar": "BIG=" + long} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			write(t, f.main, ".env", line+"\nPLAIN=kept\n")
+			plan := f.plan(t, f.copyDir(t, "one"))
+			if _, ok := plan.Files["BIG"]; ok || plan.Files["PLAIN"] != "kept" {
+				t.Fatalf("BIG kept = %t, PLAIN = %q", ok, plan.Files["PLAIN"])
+			}
+			_, problems := f.manager.Variables(context.Background(), Input{MainRoot: f.main})
+			if len(problems) != 1 || problems[0] != (Problem{Path: ".env", Reason: ReasonTooBig}) {
+				t.Fatalf("problems = %v", problems)
+			}
+		})
+	}
+}
+
+// Values that are fine one by one can be too much together for a process to
+// start with. The copy keeps its ports and none of the values.
+func TestValuesThatDoNotFitAProcessAreLeftOut(t *testing.T) {
+	f := newFixture(t)
+	var body strings.Builder
+	body.WriteString("PORT=3000\n")
+	for i := range 10 {
+		fmt.Fprintf(&body, "V%d=%s\n", i, strings.Repeat("y", 60<<10))
+	}
+	write(t, f.main, ".env", body.String())
+	plan := f.plan(t, f.copyDir(t, "one"))
+	if !plan.TooLarge || len(plan.Files) != 0 || plan.Ports["PORT"] != "3100" {
+		t.Fatalf("too large = %t, values = %d, ports = %v", plan.TooLarge, len(plan.Files), plan.Ports)
+	}
+	_, problems := f.manager.Variables(context.Background(), Input{MainRoot: f.main})
+	if len(problems) != 1 || problems[0] != (Problem{Path: ".env", Reason: ReasonTooBig}) {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
 func TestExpansionIsBounded(t *testing.T) {
 	f := newFixture(t)
 	var body strings.Builder

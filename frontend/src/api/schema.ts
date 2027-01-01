@@ -11211,6 +11211,8 @@ export interface components {
             busyPorts?: number[];
             /** @description The terminal opened without the .env values. */
             envFilesSkipped?: boolean;
+            /** @description The .env values are more than a process can start with, so the terminal opened without them. */
+            envFilesTooLarge?: boolean;
             /** @description The port registry is damaged or locked, so the project's ports were not moved. */
             portsNotMoved?: boolean;
         };
