@@ -197,7 +197,12 @@ func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bo
 		}
 		quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
 		// The message ID makes the chat keep one copy however often this runs.
-		if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, ports.PlanningAnswerMessagePrefix+question.ID, start); err != nil {
+		err = s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, ports.PlanningAnswerMessagePrefix+question.ID, start)
+		// Implemented since the check above: the answer stays owed.
+		if apierr.IsCode(err, domain.PlanningChatImplementedCode) {
+			return nil
+		}
+		if err != nil {
 			return fmt.Errorf("send to chat %s: %w", chat.ID, err)
 		}
 		if err := s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now()); err != nil {

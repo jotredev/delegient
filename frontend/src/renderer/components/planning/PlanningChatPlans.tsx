@@ -11,7 +11,7 @@ import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -103,6 +103,7 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 										<Pencil aria-hidden="true" />
 										{t("planning.panel.rename")}
 									</DropdownMenuItem>
+									<DropdownMenuSeparator />
 									<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
 										<Trash2 aria-hidden="true" />
 										{t("planning.panel.delete")}

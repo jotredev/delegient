@@ -57,33 +57,31 @@ func (s *Service) RequireOpenChat(ctx context.Context, id domain.SessionID) erro
 	if err != nil || !implemented {
 		return err
 	}
-	return apierr.Conflict("PLANNING_CHAT_IMPLEMENTED", "Every plan of this chat is implemented; unmark one to continue it", nil)
+	return apierr.Conflict(domain.PlanningChatImplementedCode, "Every plan of this chat is implemented; unmark one to continue it", nil)
 }
 
 // AdmitQueue decides whether a chat's queued messages may be sent now, and
-// records when Planning is what holds them: only that queue is resumed.
-func (s *Service) AdmitQueue(ctx context.Context, id domain.SessionID) error {
+// records when Planning is what holds them: only that queue is resumed. Holding
+// one is not an error.
+func (s *Service) AdmitQueue(ctx context.Context, id domain.SessionID) (bool, error) {
 	rec, ok, err := s.store.GetSession(ctx, id)
 	if err != nil || !ok || rec.Kind != domain.KindPlanner {
-		return err
+		return err == nil, err
 	}
 	implemented, err := s.chatImplemented(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	held := false
 	if implemented {
 		if held, err = s.hasQueued(ctx, id); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if err := s.store.SetPlanningChatQueueHeld(ctx, id, rec.ProjectID, held, s.now()); err != nil {
-		return err
+		return false, err
 	}
-	if implemented {
-		return s.RequireOpenChat(ctx, id)
-	}
-	return nil
+	return !implemented, nil
 }
 
 // Chats is what the chat service knows about a planning conversation.

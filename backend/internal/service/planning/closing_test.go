@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
@@ -322,7 +326,7 @@ func TestAQueuedMessageWaitsAndLeavesWhenThePlanIsUnmarked(t *testing.T) {
 	chats.queued = true
 	f.done(idea.ID, true)
 	// The turn that was running ends and the chat asks to send the queue.
-	if err := f.svc.AdmitQueue(context.Background(), f.chat); err == nil {
+	if ok, err := f.svc.AdmitQueue(context.Background(), f.chat); err != nil || ok {
 		t.Fatal("an implemented chat may not send its queue")
 	}
 	if f.takesMessages(f.chat) || len(f.agents.killed) != 0 {
@@ -421,5 +425,30 @@ func TestASweepReadsTheProjectOnce(t *testing.T) {
 	svc.SettleChats(context.Background(), "p")
 	if store.reads != 1 {
 		t.Fatalf("idea lists = %d, want 1", store.reads)
+	}
+}
+
+// A plan implemented between the check and the send refuses it: the answer stays
+// owed, and nothing is logged as a failure.
+func TestARefusedAnswerDeliveryIsNotAFailure(t *testing.T) {
+	f := newFixture(t)
+	var logged strings.Builder
+	f.svc = planning.New(planning.Deps{
+		Store: f.store, Sessions: f.agents, Messenger: f.agents, DataDir: f.dir,
+		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&logged, nil)),
+	})
+	f.agents.sendErr = apierr.Conflict(domain.PlanningChatImplementedCode, "implemented", nil)
+	idea := f.idea()
+	ctx := context.Background()
+	asked, err := f.svc.AddQuestion(ctx, idea.ID, "Where?", nil, planning.Actor{Session: f.chat})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.AnswerQuestion(ctx, idea.ID, asked.Questions[0].ID, "Phones", planning.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.DeliverPendingAnswers(ctx)
+	if pending, err := f.store.ListUndeliveredPlanningAnswers(ctx); err != nil || len(pending) != 1 || logged.Len() != 0 {
+		t.Fatalf("pending = %d, %v; logged %q", len(pending), err, logged.String())
 	}
 }

@@ -362,6 +362,22 @@ describe("planning column", () => {
 		}
 	});
 
+	it("sets Delete apart from the other actions in every menu", async () => {
+		h.chats = [chat("s1", "First"), chat("s2", "Second", { implemented: true, closed: true, status: "closed" })];
+		h.ideas = [plan("Built", "s1", "done")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		await list();
+		for (const name of ["Options for Built", "Options for First", "Options for Second"]) {
+			await user.click(await screen.findByRole("button", { name }));
+			const remove = screen.getByRole("menuitem", { name: /^Delete/ });
+			expect(remove.previousElementSibling, name).toHaveAttribute("role", "separator");
+			expect(screen.getAllByRole("separator"), name).toHaveLength(1);
+			await user.keyboard("{Escape}");
+		}
+	});
+
 	it("leaves no empty row for a new chat, and one list for every state", async () => {
 		h.chats = [chat("s1", "First"), chat("s2", "Second", { closed: true, status: "closed" })];
 		h.pathname = "/projects/app/planning/new";

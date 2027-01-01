@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -504,7 +506,8 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		return ctx.Err()
 	}
 	// A future deadline is read again after usageLimitEarlyCheckEvery, or when it arrives.
-	notDue := errors.Is(err, domain.ErrConversationAutoResumeNotDue)
+	// An implemented planning chat keeps the consent until a plan is unmarked.
+	notDue := errors.Is(err, domain.ErrConversationAutoResumeNotDue) || apierr.IsCode(err, domain.PlanningChatImplementedCode)
 	if notDue {
 		err = nil
 	} else if permanentUsageLimitResumeError(err) {

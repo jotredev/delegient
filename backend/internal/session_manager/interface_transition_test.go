@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+
 	_ "modernc.org/sqlite"
 
 	agyagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/agy"
@@ -579,6 +581,7 @@ type transitionChat struct {
 	preflightRelease chan struct{}
 	relayMessages    []string
 	relayIDs         []string
+	relayErr         error
 	supportsChat     bool
 	switchMarks      []string // account moves that told the chat why its turn stopped
 	boundaries       []string // degraded-handoff notices recorded in the timeline
@@ -791,7 +794,7 @@ func (*transitionChat) StartChatTurn(context.Context, domain.SessionID, string) 
 func (c *transitionChat) RelaySessionChatTurn(_ context.Context, _ domain.SessionID, text, clientMessageID string, _ ports.MessageDeliveryOptions) (string, error) {
 	c.relayMessages = append(c.relayMessages, text)
 	c.relayIDs = append(c.relayIDs, clientMessageID)
-	return "", nil
+	return "", c.relayErr
 }
 func (*transitionChat) HasLiveChatController(domain.SessionID) bool { return false }
 func (c *transitionChat) StopChat(_ context.Context, _ domain.SessionID) error {
@@ -3441,5 +3444,31 @@ func TestInterfaceTransitionAgyFailsWhenSourceDatabaseMissing(t *testing.T) {
 	}
 	if status.ReasonCode != "NATIVE_SESSION_MISSING" {
 		t.Fatalf("status.ReasonCode = %q, want NATIVE_SESSION_MISSING", status.ReasonCode)
+	}
+}
+
+// Planning refusing a queued message leaves it in the outbox, without an error.
+func TestTransitionMessageWaitsForAnImplementedPlanningChat(t *testing.T) {
+	manager, store, _, chat, _ := newTransitionManager(t, domain.SessionModeChat)
+	now := time.Now()
+	transition := domain.SessionInterfaceTransition{
+		ID: "transition-completed", SessionID: "session-1",
+		SourceMode: domain.SessionModeTUI, TargetMode: domain.SessionModeChat,
+		Policy: domain.SessionInterfaceTransitionDrain, Phase: domain.SessionInterfaceTransitionCompleted,
+		CreatedAt: now, UpdatedAt: now, CompletedAt: now,
+	}
+	store.transitions[transition.ID] = transition
+	if err := store.EnqueueSessionInterfaceTransitionMessage(
+		context.Background(), transition.ID, "held-1", "one more", now, ports.MessageDeliveryOptions{},
+	); err != nil {
+		t.Fatal(err)
+	}
+	chat.relayErr = apierr.Conflict(domain.PlanningChatImplementedCode, "implemented", nil)
+	if err := manager.deliverAllTransitionMessages(context.Background()); err != nil {
+		t.Fatalf("refusal reported as a failure: %v", err)
+	}
+	pending, err := store.ListPendingSessionInterfaceTransitionMessages(context.Background(), transition.ID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %+v, %v", pending, err)
 	}
 }

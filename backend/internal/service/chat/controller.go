@@ -221,7 +221,7 @@ type Controller struct {
 	// a thread title its own agent chooses never becomes its label.
 	// openChat is the service's planning gate.
 	openChat     func(context.Context, domain.SessionID) error
-	admitQueue   func(context.Context, domain.SessionID) error
+	admitQueue   func(context.Context, domain.SessionID) (bool, error)
 	orchestrator bool
 	reviewID     string
 	conversation domain.ConversationRecord
@@ -2465,8 +2465,9 @@ func (c *Controller) drainLockedWithLimit(ctx context.Context, allowDispatch boo
 		return nil
 	}
 
-	// A planning chat implemented mid-response keeps its queue pending.
-	if err := c.admitQueuedTurns(ctx); err != nil {
+	// A planning chat implemented mid-response keeps its queue pending. That is
+	// not a failure: a wake, a stop or a start that drains must not settle it.
+	if ok, err := c.admitQueuedTurns(ctx); err != nil || !ok {
 		return err
 	}
 

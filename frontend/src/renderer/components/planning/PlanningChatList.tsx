@@ -8,7 +8,7 @@ import { cn } from "../../lib/utils";
 import { AgentAvatar } from "../AgentAvatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -136,6 +136,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 									{t("planning.panel.close")}
 								</DropdownMenuItem>
 							)}
+							<DropdownMenuSeparator />
 							<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
 								<Trash2 aria-hidden="true" />
 								{t("planning.panel.deleteChat")}

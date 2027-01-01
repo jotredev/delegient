@@ -7,7 +7,11 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -40,8 +44,10 @@ type planningWorld struct {
 	idea string
 }
 
-func newPlanningWorld(t *testing.T) *planningWorld {
-	w := &planningWorld{t: t, h: newHarness(t), dir: t.TempDir()}
+func newPlanningWorld(t *testing.T) *planningWorld { return newPlanningWorldOn(t, newHarness(t)) }
+
+func newPlanningWorldOn(t *testing.T, h *harness) *planningWorld {
+	w := &planningWorld{t: t, h: h, dir: t.TempDir()}
 	w.update(func(rec *domain.SessionRecord) {
 		rec.Kind = domain.KindPlanner
 		rec.Activity.State = domain.ActivityIdle
@@ -252,6 +258,16 @@ func TestImplementingAndUnmarkingAChat(t *testing.T) {
 			w.implement(true)
 			w.expect(true, 1)
 		},
+		"recovery still inconclusive after a daemon restart": func(w *planningWorld) {
+			w.respond()
+			// A new daemon that has not reconnected yet: no controller, turn running.
+			w.h.svc = chatsvc.New(chatsvc.Options{Store: w.h.st, Reader: fullSnapshotReader(w.h.st), Sessions: w.h.st})
+			w.restart()
+			w.activity(domain.ActivityExited)
+			w.implement(true)
+			w.sweep()
+			w.expect(false, 1)
+		},
 		"closed by the person": func(w *planningWorld) {
 			w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = true })
 			w.implement(true)
@@ -263,6 +279,8 @@ func TestImplementingAndUnmarkingAChat(t *testing.T) {
 			w.held()
 			w.sweep()
 			w.sweep()
+			// Waking, stopping and provisioning all drain: a held queue is no failure.
+			w.must(w.h.svc.DrainQueued(context.Background(), testSession))
 			w.expect(false, 1)
 			w.implement(false)
 			w.expect(false, 2)
@@ -325,4 +343,76 @@ func TestImplementingAndUnmarkingAChat(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) { run(newPlanningWorld(t)) })
 	}
+}
+
+// hibernate puts the chat's agent to sleep and wires a service that wakes it,
+// holding the wake until release is closed.
+func hibernate(t *testing.T) (w *planningWorld, resumed *fakeConversation, release chan struct{}, woken *atomic.Bool) {
+	h, _ := settledHibernationHarness(t, domain.TurnStateCompleted)
+	ctx := context.Background()
+	w = newPlanningWorldOn(t, h)
+	w.update(func(rec *domain.SessionRecord) { rec.Kind = domain.KindWorker })
+	if slept, err := h.svc.HibernateChat(ctx, testSession); err != nil || !slept {
+		t.Fatalf("hibernate = %v, %v", slept, err)
+	}
+	w.update(func(rec *domain.SessionRecord) { rec.Kind = domain.KindPlanner })
+	resumed, release, woken = newFakeConversation(), make(chan struct{}), &atomic.Bool{}
+	wake := chatsvc.New(chatsvc.Options{
+		Store: h.st, Reader: fullSnapshotReader(h.st), Sessions: h.st,
+		Drivers: fakeRegistry{driver: fakeDriver{conv: resumed}}, NewID: uuid.NewString, Now: h.now,
+	})
+	t.Cleanup(func() { _ = wake.Stop(context.Background(), testSession) })
+	wake.SetWakeCallback(func(ctx context.Context, id domain.SessionID) error {
+		<-release
+		record, _, err := h.st.GetSession(ctx, id)
+		if err != nil {
+			return err
+		}
+		if applied, err := h.st.SetSessionHibernated(ctx, id, record.Revision, nil); err != nil || !applied {
+			return errors.New("could not clear hibernation marker")
+		}
+		_, err = wake.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex, WorkspacePath: t.TempDir()})
+		woken.Store(true)
+		return err
+	})
+	h.svc = wake
+	w.restart()
+	return w, resumed, release, woken
+}
+
+func TestImplementingAHibernatedChat(t *testing.T) {
+	t.Run("asleep", func(t *testing.T) {
+		w, resumed, _, _ := hibernate(t)
+		w.implement(true)
+		w.sweep()
+		if !w.record().IsTerminated {
+			t.Fatal("a sleeping chat with nothing queued was not closed")
+		}
+		w.implement(false)
+		if w.record().IsTerminated || len(resumed.sentTexts()) != 0 {
+			t.Fatalf("stopped = %v, sent %v", w.record().IsTerminated, resumed.sentTexts())
+		}
+	})
+	t.Run("waking with a queued message", func(t *testing.T) {
+		w, resumed, release, woken := hibernate(t)
+		ctx := context.Background()
+		w.send("wake up")
+		w.implement(true)
+		w.sweep()
+		close(release)
+		for deadline := time.Now().Add(5 * time.Second); !woken.Load(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("never woke")
+			}
+		}
+		// The wake drains right after its callback returns.
+		time.Sleep(300 * time.Millisecond)
+		if waiting, err := w.h.svc.HasQueued(ctx, testSession); err != nil || !waiting || len(resumed.sentTexts()) != 0 {
+			t.Fatalf("queued = %v, %v; sent %v", waiting, err, resumed.sentTexts())
+		}
+		w.implement(false)
+		if got := resumed.sentTexts(); len(got) != 1 {
+			t.Fatalf("sent %v after unmarking", got)
+		}
+	})
 }

@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -402,6 +404,10 @@ func (s *Service) retryAccountHandoff(ctx context.Context, store accountHandoffS
 	}
 	if ctx.Err() != nil {
 		return false, ctx.Err()
+	}
+	// Not a failed attempt: the retry waits for the planning chat to reopen.
+	if apierr.IsCode(err, domain.PlanningChatImplementedCode) {
+		return false, nil
 	}
 	if permanentUsageLimitResumeError(err) {
 		s.log.Info("account handoff: retry withdrawn", "session", h.sessionID, "turn", h.turnID, "error", err)

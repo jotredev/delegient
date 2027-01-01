@@ -172,3 +172,7 @@ func DerivePlanningIdeaStatus(f PlanningIdeaFacts) PlanningIdeaStatus {
 		return PlanningIdeaNew
 	}
 }
+
+// PlanningChatImplementedCode refuses a message to a planning chat whose plans
+// are all implemented. Nothing that meets it counts it as a failed delivery.
+const PlanningChatImplementedCode = "PLANNING_CHAT_IMPLEMENTED"
