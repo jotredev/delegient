@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { AoError } from "../../../packages/shared/telemetry/ao-error";
 
 export type DevInstance = {
 	checkoutRoot: string;
@@ -144,5 +145,5 @@ export async function claimDevPort(instance: DevInstance, isFree: (port: number)
 	for (let port = FIRST_PORT; port < FIRST_PORT + PORT_COUNT; port += 1) {
 		if ((await isFree(port)) && claimPort(instance, port)) return port;
 	}
-	throw new Error(`No free port for the dev daemon between ${FIRST_PORT} and ${FIRST_PORT + PORT_COUNT - 1}.`);
+	throw new AoError("DEV_PORT_UNAVAILABLE", `No free port for the dev daemon between ${FIRST_PORT} and ${FIRST_PORT + PORT_COUNT - 1}.`);
 }

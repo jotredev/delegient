@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ProjectSettingsSection } from "@aoagents/product-ui";
 import type { components } from "../../api/schema";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -36,7 +37,7 @@ export function ProjectPortSettings({ projectId }: { projectId: string }) {
 			// Refresh before the whole-config PUT so this cannot erase changes made elsewhere.
 			const current = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 			if (current.error) throw apiErrorException(current.error);
-			if (current.data?.status !== "ok" || !current.data.project) throw new Error(t("settings.project.degraded"));
+			if (current.data?.status !== "ok" || !current.data.project) throw new AoError("PROJECT_DEGRADED", t("settings.project.degraded"));
 			const project = current.data.project as Project;
 			const portOverrides = { ...project.config?.portOverrides };
 			if (override === "auto") delete portOverrides[name];
