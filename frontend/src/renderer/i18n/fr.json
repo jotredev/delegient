@@ -3505,6 +3505,7 @@
 	"files.error.workspaceMissing": "Cet espace de travail n'existe plus. Restaurez son dossier, puis réessayez.",
 	"files.workspacePending": "Préparation de l'espace de travail de cette session…",
 	"files.workspaceGone": "Le dossier de l'espace de travail de cette session n'est pas sur le disque.",
+	"files.issueCopyHeld": "Cette copie contient des modifications non enregistrées, elle n’est donc pas mise à jour.",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

@@ -496,6 +496,12 @@ func (m *Manager) DeleteSession(ctx context.Context, id domain.SessionID, cleanu
 	} else if len(rows) > 0 && !m.workspaceCleanupSettled(ctx, rec) {
 		return fmt.Errorf("delete %s: %w", id, ErrWorkspaceNotReleased)
 	}
+	if err := m.removeIssueCopy(ctx, rec, false); err != nil {
+		if errors.Is(err, ports.ErrWorkspaceDirty) {
+			err = ErrWorkspaceNotReleased
+		}
+		return fmt.Errorf("delete %s: %w", id, err)
+	}
 	if m.usageFlusher != nil {
 		m.usageFlusher.Flush(ctx)
 	}

@@ -3963,6 +3963,7 @@
 	"files.error.workspaceMissing": "Bu çalışma alanı artık yok. Klasörünü geri yükleyip yeniden deneyin.",
 	"files.workspacePending": "Bu oturumun çalışma alanı hazırlanıyor…",
 	"files.workspaceGone": "Bu oturumun çalışma alanı klasörü diskte yok.",
+	"files.issueCopyHeld": "Bu kopyada kaydedilmemiş değişiklikler var, bu yüzden güncellenmiyor.",
 	"files.error.searchWorkspace": "Çalışma alanı dosyalarında aranamıyor",
 	"files.browseAll": "Tüm dosyalara göz at",
 	"files.reviewChanges": "Değişiklikler",

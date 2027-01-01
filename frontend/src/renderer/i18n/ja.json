@@ -3438,6 +3438,7 @@
 	"files.error.workspaceMissing": "このワークスペースはもう存在しません。フォルダーを復元してから再試行してください。",
 	"files.workspacePending": "このセッションのワークスペースを準備しています…",
 	"files.workspaceGone": "このセッションのワークスペースフォルダーがディスク上にありません。",
+	"files.issueCopyHeld": "このコピーには未保存の変更があるため、更新されません。",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

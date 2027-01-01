@@ -3438,6 +3438,7 @@
 	"files.error.workspaceMissing": "Dieser Arbeitsbereich existiert nicht mehr. Stellen Sie den Ordner wieder her und versuchen Sie es erneut.",
 	"files.workspacePending": "Arbeitsbereich dieser Sitzung wird eingerichtet…",
 	"files.workspaceGone": "Der Arbeitsbereichsordner dieser Sitzung ist nicht auf dem Datenträger.",
+	"files.issueCopyHeld": "Diese Kopie hat ungespeicherte Änderungen und wird deshalb nicht aktualisiert.",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

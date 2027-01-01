@@ -1857,6 +1857,19 @@ describe("SessionView", () => {
 		expect(openShellTerminalMock).toHaveBeenCalledWith({ projectId: "proj-1", sessionId: "sess-1" });
 	});
 
+	it.each([
+		["a local orchestrator", undefined, 1],
+		["a Cloud orchestrator", { orgId: "org-1" }, 0],
+	])("opens the first shell of %s from the terminal shortcut only when it is local", (_label, cloud, calls) => {
+		shellTerminalsState.data = [];
+		workerSession("sess-orch").cloud = cloud as never;
+		render(<SessionView sessionId="sess-orch" />);
+
+		act(() => appShortcutBus.emit({ id: "toggle-terminal" }));
+
+		expect(openShellTerminalMock).toHaveBeenCalledTimes(calls);
+	});
+
 	it("opens the model picker from its shortcut, and leaves a disabled picker alone", () => {
 		render(<SessionView sessionId="sess-1" />);
 		const picker = document.createElement("button");
@@ -3266,7 +3279,15 @@ describe("SessionView", () => {
 		expect(screen.queryByTestId("reviewer-chat-surface")).not.toBeInTheDocument();
 	});
 
-	it("does not offer a new terminal for orchestrator sessions", () => {
+	it("offers a new terminal for orchestrator sessions", () => {
+		render(<SessionView sessionId="sess-orch" />);
+
+		expect(screen.getByRole("button", { name: "New terminal" })).toBeInTheDocument();
+	});
+
+	it("offers no terminal for a Cloud orchestrator, which has no issue copy", () => {
+		workerSession("sess-orch").cloud = { orgId: "org-1" } as never;
+
 		render(<SessionView sessionId="sess-orch" />);
 
 		expect(screen.queryByRole("button", { name: "New terminal" })).not.toBeInTheDocument();
@@ -3279,7 +3300,7 @@ describe("SessionView", () => {
 	it.each([
 		["a terminal worker", "sess-1", "tui", true],
 		["a chat worker", "sess-1", "chat", true],
-		["an orchestrator", "sess-orch", "tui", false],
+		["an orchestrator", "sess-orch", "tui", true],
 	] as const)("keeps the git branch out of %s session's top bar", (_label, sessionId, mode, offersNewTerminal) => {
 		workerSession(sessionId).mode = mode;
 

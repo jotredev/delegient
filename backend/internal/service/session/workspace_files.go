@@ -109,6 +109,9 @@ type WorkspaceFiles struct {
 	// be resolved — that means "no push/pull data," not an error.
 	Ahead  *int
 	Behind *int
+	// IssueCopyHeld says the orchestrator's issue copy holds unsaved changes,
+	// so it was left behind.
+	IssueCopyHeld bool
 }
 
 // WorkspaceFileSections groups the session worktree's changed files by git
@@ -175,6 +178,8 @@ type WorkspaceManifest struct {
 	Refreshing       bool
 	Degraded         bool
 	DegradedCode     string
+	// IssueCopyHeld is WorkspaceFiles.IssueCopyHeld.
+	IssueCopyHeld bool
 }
 
 // WorkspaceHistory is the non-critical commit metadata loaded after the
@@ -292,6 +297,15 @@ func (s *Service) InvalidateWorkspaceCache(id domain.SessionID) {
 // session worktree, annotated with their current git status against the
 // session's recorded base when available.
 func (s *Service) ListWorkspaceFiles(ctx context.Context, id domain.SessionID) (WorkspaceFiles, error) {
+	files, err := s.listWorkspaceFiles(ctx, id)
+	if err == nil {
+		files.IssueCopyHeld = s.issueCopyHeld(id)
+		s.readOnlySummaries(ctx, id, files.Files, files.Sections)
+	}
+	return files, err
+}
+
+func (s *Service) listWorkspaceFiles(ctx context.Context, id domain.SessionID) (WorkspaceFiles, error) {
 	rec, err := s.sessionWorkspaceRecord(ctx, id)
 	if err != nil {
 		return WorkspaceFiles{}, err
@@ -427,10 +441,18 @@ func (s *Service) GetWorkspaceFile(ctx context.Context, id domain.SessionID, raw
 	}
 	if target.scratch {
 		detail, err := scratchWorkspaceFile(target.root, id, target.rel)
-		return finalizeWorkspaceFileDetail(detail), err
+		detail = finalizeWorkspaceFileDetail(detail)
+		if target.readOnly {
+			detail.Editable = false
+		}
+		return detail, err
 	}
 	detail, err := workspaceFileDetail(ctx, id, target.root, target.prefix, target.rel, section, target.compare, target.changes)
-	return finalizeWorkspaceFileDetail(detail), err
+	detail = finalizeWorkspaceFileDetail(detail)
+	if target.readOnly {
+		detail.Editable = false
+	}
+	return detail, err
 }
 
 // GetWorkspaceFileAtCommit returns the immutable file snapshot and patch for
@@ -484,6 +506,9 @@ func (s *Service) UpdateWorkspaceFile(ctx context.Context, id domain.SessionID, 
 	}
 	if !utf8.ValidString(input.Content) || isBinary([]byte(input.Content)) {
 		return WorkspaceFileDetail{}, apierr.Invalid("WORKSPACE_FILE_BINARY", "Only UTF-8 text files can be edited", nil)
+	}
+	if s.isOrchestrator(ctx, id) {
+		return WorkspaceFileDetail{}, errOrchestratorFilesReadOnly
 	}
 	if err := ctx.Err(); err != nil {
 		return WorkspaceFileDetail{}, err
@@ -542,6 +567,8 @@ type workspaceFileTarget struct {
 	compare workspaceCompareTarget
 	changes workspaceChangeSet
 	scratch bool
+	// readOnly marks an orchestrator's files: an edit there is nobody's work.
+	readOnly bool
 }
 
 // resolveWorkspaceFileTarget maps a request path onto the worktree that owns it
@@ -552,7 +579,7 @@ func (s *Service) resolveWorkspaceFileTarget(ctx context.Context, id domain.Sess
 }
 
 // Plain working-tree reads need path confinement, not a repository-wide Git scan.
-func (s *Service) resolveWorkspaceFileTargetWithCompare(ctx context.Context, id domain.SessionID, rawPath string, withCompare bool) (workspaceFileTarget, error) {
+func (s *Service) resolveWorkspaceFileTargetWithCompare(ctx context.Context, id domain.SessionID, rawPath string, withCompare bool) (target workspaceFileTarget, err error) {
 	rec, err := s.sessionWorkspaceRecord(ctx, id)
 	if err != nil {
 		return workspaceFileTarget{}, err
@@ -571,6 +598,20 @@ func (s *Service) resolveWorkspaceFileTargetWithCompare(ctx context.Context, id 
 	}
 	if projectOK {
 		projectKind = project.Kind.WithDefault()
+	}
+	if rec.Kind == domain.KindOrchestrator {
+		// A file the orchestrator wrote and only its own folder holds still
+		// opens, from a link in its chat.
+		if own, err := s.sessionOwnWorkspaceRecord(ctx, id); err == nil && own.Metadata.WorkspacePath != rec.Metadata.WorkspacePath {
+			if _, err := os.Lstat(filepath.Join(rec.Metadata.WorkspacePath, filepath.FromSlash(rel))); errors.Is(err, fs.ErrNotExist) {
+				if _, err := os.Lstat(filepath.Join(own.Metadata.WorkspacePath, filepath.FromSlash(rel))); err == nil {
+					if !issueCopyKnows(ctx, rec.Metadata.WorkspacePath, rec.Metadata.DiffBaseRef, filepath.ToSlash(rel)) {
+						rec = own
+					}
+				}
+			}
+		}
+		defer func() { target.readOnly = true }()
 	}
 	if projectKind == domain.ProjectKindScratch {
 		return workspaceFileTarget{root: rec.Metadata.WorkspacePath, rel: rel, scratch: true}, nil
@@ -741,7 +782,7 @@ func gitWorkspaceBlob(ctx context.Context, root, rev, rel string, limit int64) (
 	return []byte(out), nil
 }
 
-func (s *Service) sessionWorkspaceRecord(ctx context.Context, id domain.SessionID) (domain.SessionRecord, error) {
+func (s *Service) sessionOwnWorkspaceRecord(ctx context.Context, id domain.SessionID) (domain.SessionRecord, error) {
 	rec, ok, err := s.store.GetSession(ctx, id)
 	if err != nil {
 		return domain.SessionRecord{}, fmt.Errorf("get %s: %w", id, err)

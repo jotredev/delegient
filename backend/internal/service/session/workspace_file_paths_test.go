@@ -100,7 +100,7 @@ func TestWorkspaceSourcePathsKeepsChangedFilesWhenCapped(t *testing.T) {
 	runGit(t, repo, "commit", "-q", "-m", "many")
 	writeWorkspaceFile(t, repo, "zz/late.txt", "after\n")
 	svc := workspaceReviewService(t, repo)
-	_, sources, _, err := svc.workspacePathSources(context.Background(), "ao-1")
+	_, sources, _, err := svc.workspacePathSources(context.Background(), "ao-1", svc.sessionOwnWorkspaceRecord)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestListWorkspaceFilePathsPrefixesWorkspaceChildRepos(t *testing.T) {
 		}
 	}
 
-	_, sources, _, err := svc.workspacePathSources(context.Background(), "ws-1")
+	_, sources, _, err := svc.workspacePathSources(context.Background(), "ws-1", svc.sessionOwnWorkspaceRecord)
 	if err != nil {
 		t.Fatal(err)
 	}

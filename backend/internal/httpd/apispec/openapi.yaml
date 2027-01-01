@@ -27043,6 +27043,10 @@ components:
           items:
             $ref: '#/components/schemas/WorkspaceFileSummary'
           type: array
+        issueCopyHeld:
+          description: True when an orchestrator's issue copy holds unsaved changes
+            and so was not updated.
+          type: boolean
         sections:
           $ref: '#/components/schemas/WorkspaceFileSections'
         sessionId:
@@ -35454,6 +35458,10 @@ components:
           items:
             $ref: '#/components/schemas/WorkspaceFileSummary'
           type: array
+        issueCopyHeld:
+          description: True when an orchestrator's issue copy holds unsaved changes
+            and so was not updated.
+          type: boolean
         refreshing:
           type: boolean
         sections:

@@ -3438,6 +3438,7 @@
 	"files.error.workspaceMissing": "이 워크스페이스는 더 이상 존재하지 않습니다. 폴더를 복원한 뒤 다시 시도하세요.",
 	"files.workspacePending": "이 세션의 워크스페이스를 준비하는 중…",
 	"files.workspaceGone": "이 세션의 워크스페이스 폴더가 디스크에 없습니다.",
+	"files.issueCopyHeld": "이 복사본에 저장되지 않은 변경 사항이 있어 업데이트되지 않습니다.",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

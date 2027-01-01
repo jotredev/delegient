@@ -48,6 +48,7 @@ import (
 )
 
 type fakeSessionService struct {
+	issueCopyChanges      chan struct{}
 	taskTypeKept          string
 	prRemoteFiles         sessionsvc.PRRemoteFiles
 	prRemoteFilesErr      error
@@ -1081,6 +1082,10 @@ func TestSessionsAPI_ListWorkspaceTree(t *testing.T) {
 }
 
 func (f *fakeSessionService) InvalidateWorkspaceCache(_ domain.SessionID) {}
+
+func (f *fakeSessionService) IssueCopyChanges(context.Context, domain.SessionID) <-chan struct{} {
+	return f.issueCopyChanges
+}
 
 func newSessionTestServer(t *testing.T, svc *fakeSessionService) *httptest.Server {
 	return newSessionTestServerWithPreview(t, svc, nil)
@@ -6160,4 +6165,38 @@ func TestSpawnOrchestratorPassesMultiOrchestratorFields(t *testing.T) {
 	if status != http.StatusCreated || !svc.orchestratorInput.Clean || svc.orchestratorInput.ReplaceSessionID != "ao-1" {
 		t.Fatalf("status=%d input=%+v body=%s", status, svc.orchestratorInput, body)
 	}
+}
+
+// An orchestrator's copy can change without the file watcher seeing it.
+func TestSessionsAPI_StreamWorkspaceChangesReportsIssueCopyUpdates(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.issueCopyChanges = make(chan struct{}, 1)
+	session := svc.sessions["ao-1"]
+	session.Metadata.WorkspacePath = t.TempDir()
+	svc.sessions["ao-1"] = session
+	srv := newSessionTestServer(t, svc)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/v1/sessions/ao-1/workspace/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	svc.issueCopyChanges <- struct{}{}
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		if line := scanner.Text(); strings.Contains(line, `"kind":"version"`) {
+			// Without a version the client always re-reads its file list.
+			if strings.Contains(line, "workspaceVersion") {
+				t.Fatalf("copy event names a version: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatalf("no change event: %v", scanner.Err())
 }

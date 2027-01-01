@@ -152,3 +152,38 @@ func TestSessionWorkspaceLocator_CueCommandTargetPreservesStrictFacts(t *testing
 		t.Fatalf("target = %+v", target)
 	}
 }
+
+type fakeCopySessionGetter struct {
+	fakeSessionGetter
+	copyDir string
+}
+
+func (f *fakeCopySessionGetter) IssueCopyDir(context.Context, domain.SessionID) (string, bool) {
+	return f.copyDir, f.copyDir != ""
+}
+
+// An orchestrator's terminal opens on its issue copy once it has one; a
+// worker's, and an orchestrator's before anything is delivered, do not move.
+func TestSessionWorkspaceLocator_OrchestratorUsesItsIssueCopy(t *testing.T) {
+	own, copyDir := t.TempDir(), t.TempDir()
+	for name, tc := range map[string]struct {
+		kind       domain.SessionKind
+		copy, want string
+	}{
+		"orchestrator with a copy":    {domain.KindOrchestrator, copyDir, copyDir},
+		"orchestrator without a copy": {domain.KindOrchestrator, "", own},
+		"worker":                      {domain.KindWorker, copyDir, own},
+	} {
+		t.Run(name, func(t *testing.T) {
+			loc := &sessionWorkspaceLocator{sessions: &fakeCopySessionGetter{copyDir: tc.copy, fakeSessionGetter: fakeSessionGetter{
+				sessions: map[domain.SessionID]domain.Session{"mer-1": {SessionRecord: domain.SessionRecord{
+					ID: "mer-1", ProjectID: "mer", Kind: tc.kind, Metadata: domain.SessionMetadata{WorkspacePath: own},
+				}}},
+			}}}
+			path, _, err := loc.SessionWorkspace(context.Background(), "mer-1")
+			if err != nil || path != tc.want {
+				t.Fatalf("path = %q, %v; want %q", path, err, tc.want)
+			}
+		})
+	}
+}

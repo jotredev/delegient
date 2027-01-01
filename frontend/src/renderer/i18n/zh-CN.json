@@ -3508,6 +3508,7 @@
 	"files.error.workspaceMissing": "此工作区已不存在。请恢复其文件夹后重试。",
 	"files.workspacePending": "正在准备此会话的工作区…",
 	"files.workspaceGone": "此会话的工作区文件夹不在磁盘上。",
+	"files.issueCopyHeld": "此副本有未保存的更改，因此不会更新。",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

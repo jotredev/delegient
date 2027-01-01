@@ -32,9 +32,16 @@ type RepoBranch struct {
 // requests already in the default branch. An error means something could not be
 // checked; the work found up to then is still returned, so the caller never
 // reads it as "nothing pending".
-func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (SessionWork, error) {
-	var work SessionWork
+func (m *Manager) InspectSessionWork(ctx context.Context, id domain.SessionID, merged []string) (work SessionWork, err error) {
 	rec, ok, err := m.store.GetSession(ctx, id)
+	// What only an orchestrator's issue copy holds is unsaved work of its own.
+	if err == nil && ok && m.issueCopies != nil && rec.Kind == domain.KindOrchestrator {
+		unsaved, err := m.issueCopies.Unsaved(ctx, rec)
+		if err != nil {
+			return work, err
+		}
+		defer func() { work.Dirty = work.Dirty || unsaved }()
+	}
 	if err != nil || !ok || rec.Metadata.WorkspacePath == "" || rec.Kind.UsesProjectFolder() {
 		// A planning chat's folder is the person's: nothing there is its work.
 		return work, err
@@ -145,6 +152,9 @@ func (m *Manager) ReleaseSessionForDelete(ctx context.Context, id domain.Session
 	// A finished session can still have processes, which would outlive it and
 	// write into what is removed below.
 	if err := m.stopSessionProcesses(ctx, rec); err != nil {
+		return fmt.Errorf("release %s: %w", id, err)
+	}
+	if err := m.removeIssueCopy(ctx, rec, force); err != nil {
 		return fmt.Errorf("release %s: %w", id, err)
 	}
 	// Before the worktree records that name its folders are gone.

@@ -3963,6 +3963,7 @@
 	"files.error.workspaceMissing": "This workspace no longer exists. Restore its folder, then retry.",
 	"files.workspacePending": "Setting up this session's workspace…",
 	"files.workspaceGone": "This session's workspace folder isn't on disk.",
+	"files.issueCopyHeld": "This copy has unsaved changes, so it isn't being updated.",
 	"files.error.searchWorkspace": "Unable to search workspace files",
 	"files.browseAll": "Browse all files",
 	"files.reviewChanges": "Changes",

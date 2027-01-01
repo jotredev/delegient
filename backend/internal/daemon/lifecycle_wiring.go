@@ -25,6 +25,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/deliverytelemetry"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/issuecopy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	activityobserver "github.com/aoagents/agent-orchestrator/backend/internal/observe/activity"
 	artifactsobserver "github.com/aoagents/agent-orchestrator/backend/internal/observe/artifacts"
@@ -412,7 +413,9 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		Scratch:  scratchWS,
 		Projects: store,
 	})
+	copies := issuecopy.New(store, cfg.DataDir, log)
 	mgr := sessionmanager.New(sessionmanager.Deps{
+		IssueCopies:         copies,
 		Runtime:             runtime,
 		Agents:              agents,
 		Workspace:           ws,
@@ -444,6 +447,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		githubIdentity = scmProvider
 	}
 	deps := sessionsvc.Deps{
+		IssueCopies:       copies,
 		Manager:           mgr,
 		Store:             store,
 		PRClaimer:         store,
@@ -482,6 +486,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	}
 	sessionSvc := sessionsvc.NewWithDeps(deps)
 	mgr.SetBranchStateRecorder(sessionSvc)
+	copies.OnChange(sessionSvc.InvalidateWorkspaceCache)
+	go copies.Run(ctx)
 	// Triggering a review spawns a reviewer over the worker's worktree, resolved
 	// from the reviewer registry (distinct from the worker agent set). The
 	// reviewer posts its review to the PR itself, so the service needs no SCM

@@ -32,6 +32,12 @@ func RepositoryProvider(host string) string {
 	return "gitlab"
 }
 
+// Is reports whether this is the repository a pull request was recorded in.
+func (r RepositoryIdentity) Is(provider, host, repo string) bool {
+	return strings.EqualFold(r.Provider, provider) && strings.EqualFold(r.Host, host) &&
+		strings.EqualFold(r.Namespace+"/"+r.Name, strings.Trim(repo, "/"))
+}
+
 // ParseRepositoryIdentity accepts repository URLs and Git SSH remotes, never PR URLs.
 func ParseRepositoryIdentity(raw string) (RepositoryIdentity, error) {
 	invalid := errors.New("expected a repository URL with host and full namespace/repository")

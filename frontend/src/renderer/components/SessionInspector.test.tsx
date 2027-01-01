@@ -417,9 +417,9 @@ afterEach(() => {
 });
 
 describe("SessionInspector tabs", () => {
-  it("gives an orchestrator Summary and Browser, with its account but no branch", () => {
+  it("gives an orchestrator Summary, Files and Browser, with its account but no branch", () => {
     renderWithQuery(<SessionInspector orchestrator session={session([], { kind: "orchestrator" })} />);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Summary", "Browser"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Summary", "Files", "Browser"]);
     expect(screen.getByTestId("session-account-summary")).toBeInTheDocument();
     expect(screen.queryByTestId("inspector-branch")).not.toBeInTheDocument();
   });
@@ -428,7 +428,7 @@ describe("SessionInspector tabs", () => {
     renderWithQuery(<SessionInspector orchestrator hostId="box-a" session={session([], { kind: "orchestrator", hostId: "box-a" })} />);
     expect(screen.getByRole("tab", { name: "Summary" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Browser" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Files" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Files" })).toBeInTheDocument();
     expect(screen.getByTestId("session-account-summary")).toBeInTheDocument();
   });
 
@@ -465,6 +465,24 @@ describe("SessionInspector tabs", () => {
     });
   });
 
+  it("keeps Files off a Cloud orchestrator, which has no issue copy", () => {
+    renderWithQuery(<SessionInspector orchestrator session={session([], { kind: "orchestrator", cloud: { orgId: "org-1" } as never })} />);
+    expect(screen.queryByRole("tab", { name: "Files" })).not.toBeInTheDocument();
+  });
+
+  it("reads an orchestrator's files only once its Files view is opened", async () => {
+    const manifestReads = () => getMock.mock.calls.filter(([path]) => path === "/api/v1/sessions/{sessionId}/workspace/manifest").length;
+    getMock.mockClear();
+    const shown = session([], { kind: "orchestrator" });
+    const summary = renderWithQuery(<SessionInspector orchestrator session={shown} />);
+    await screen.findByTestId("session-account-summary");
+    expect(manifestReads()).toBe(0);
+    summary.unmount();
+
+    renderWithQuery(<SessionInspector orchestrator session={shown} view="files" />);
+    await waitFor(() => expect(manifestReads()).toBeGreaterThan(0));
+  });
+
   it("shows an orchestrator's direct and rendered HTML artifacts beside Summary and Browser", async () => {
     vi.stubGlobal("IntersectionObserver", class {
       observe() {}
@@ -480,12 +498,11 @@ describe("SessionInspector tabs", () => {
       ],
     })} />);
 
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Browser", "Artifacts"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Files", "Browser", "Artifacts"]);
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(screen.getByRole("tab", { name: "Artifacts" }));
     expect(screen.getByText("direct.html")).toBeInTheDocument();
     expect(screen.getByText("chart.html")).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Files" })).not.toBeInTheDocument();
   });
 
   it("keeps an orchestrator's pending artifact link available before the list refreshes", () => {
@@ -507,7 +524,7 @@ describe("SessionInspector tabs", () => {
         onViewChange={onViewChange}
       />,
     );
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Browser", "Side chat"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Files", "Browser", "Side chat"]);
     expect(screen.getByRole("tab", { name: "Side chat" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("side-chat-slot")).toBeInTheDocument();
     expect(onViewChange).not.toHaveBeenCalled();
@@ -530,7 +547,7 @@ describe("SessionInspector tabs", () => {
         onViewChange={onViewChange}
       />,
     );
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Browser", "Subagents"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Summary", "Files", "Browser", "Subagents"]);
     expect(screen.getByRole("tab", { name: "Subagents" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("subagents-slot")).toBeInTheDocument();
     expect(onViewChange).not.toHaveBeenCalled();

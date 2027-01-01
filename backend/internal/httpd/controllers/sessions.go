@@ -1801,6 +1801,12 @@ type branchStateReconciler interface {
 	ReconcileSessionBranchState(ctx context.Context, id domain.SessionID) error
 }
 
+// issueCopyWatcher reports updates the file watcher cannot see: an
+// orchestrator's copy can be created after the watch was installed.
+type issueCopyWatcher interface {
+	IssueCopyChanges(ctx context.Context, id domain.SessionID) <-chan struct{}
+}
+
 func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {
 		apispec.NotImplemented(w, r, "GET", "/api/v1/sessions/{sessionId}/workspace/events")
@@ -1810,6 +1816,10 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 	if !ok {
 		envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "SSE_UNSUPPORTED", "Streaming is not supported by this server", nil)
 		return
+	}
+	var copyChanges <-chan struct{}
+	if watcher, ok := c.Svc.(issueCopyWatcher); ok {
+		copyChanges = watcher.IssueCopyChanges(r.Context(), sessionID(r))
 	}
 	paths, err := c.Svc.WorkspaceWatchPaths(r.Context(), sessionID(r))
 	if err != nil {
@@ -1840,6 +1850,43 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 	}
 	flusher.Flush()
 
+	// send re-reads the workspace and tells the client; false ends the stream.
+	// A copy update carries no version: one that only became held changes no
+	// file, and the client skips a version it already has.
+	send := func(fromCopy bool) bool {
+		c.Svc.InvalidateWorkspaceCache(sessionID(r))
+		payload := struct {
+			Kind             string `json:"kind"`
+			WorkspaceVersion string `json:"workspaceVersion,omitempty"`
+			Refreshing       bool   `json:"refreshing"`
+			Overflow         bool   `json:"overflow"`
+		}{Kind: "dirty", Refreshing: true, Overflow: true}
+		data, _ := json.Marshal(payload)
+		if _, err := fmt.Fprintf(w, "event: workspace_changed\ndata: %s\n\n", data); err != nil {
+			return false
+		}
+		flusher.Flush()
+		if manifest, refreshErr := c.Svc.RefreshWorkspaceManifest(r.Context(), sessionID(r)); refreshErr == nil {
+			payload.Kind = "version"
+			if !fromCopy {
+				payload.WorkspaceVersion = manifest.WorkspaceVersion
+			}
+			payload.Refreshing = false
+			data, _ = json.Marshal(payload)
+			if _, err := fmt.Fprintf(w, "event: workspace_changed\ndata: %s\n\n", data); err != nil {
+				return false
+			}
+			flusher.Flush()
+		}
+		// The same watch sees commits and pushes. Branch facts refresh after
+		// the file list so a commit never delays it, and their change
+		// streams to every client as session_updated.
+		if reconciler, ok := c.Svc.(branchStateReconciler); ok {
+			_ = reconciler.ReconcileSessionBranchState(r.Context(), sessionID(r))
+		}
+		return true
+	}
+
 	keepAlive := time.NewTicker(15 * time.Second)
 	defer keepAlive.Stop()
 	for {
@@ -1850,33 +1897,12 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 			if !ok {
 				return
 			}
-			c.Svc.InvalidateWorkspaceCache(sessionID(r))
-			payload := struct {
-				Kind             string `json:"kind"`
-				WorkspaceVersion string `json:"workspaceVersion,omitempty"`
-				Refreshing       bool   `json:"refreshing"`
-				Overflow         bool   `json:"overflow"`
-			}{Kind: "dirty", Refreshing: true, Overflow: true}
-			data, _ := json.Marshal(payload)
-			if _, err := fmt.Fprintf(w, "event: workspace_changed\ndata: %s\n\n", data); err != nil {
+			if !send(false) {
 				return
 			}
-			flusher.Flush()
-			if manifest, refreshErr := c.Svc.RefreshWorkspaceManifest(r.Context(), sessionID(r)); refreshErr == nil {
-				payload.Kind = "version"
-				payload.WorkspaceVersion = manifest.WorkspaceVersion
-				payload.Refreshing = false
-				data, _ = json.Marshal(payload)
-				if _, err := fmt.Fprintf(w, "event: workspace_changed\ndata: %s\n\n", data); err != nil {
-					return
-				}
-				flusher.Flush()
-			}
-			// The same watch sees commits and pushes. Branch facts refresh after
-			// the file list so a commit never delays it, and their change
-			// streams to every client as session_updated.
-			if reconciler, ok := c.Svc.(branchStateReconciler); ok {
-				_ = reconciler.ReconcileSessionBranchState(r.Context(), sessionID(r))
+		case <-copyChanges:
+			if !send(true) {
+				return
 			}
 		case <-keepAlive.C:
 			if _, err := fmt.Fprint(w, "event: heartbeat\ndata: {}\n\n"); err != nil {
@@ -3507,6 +3533,7 @@ func workspaceFilesResponse(files sessionsvc.WorkspaceFiles) ListWorkspaceFilesR
 		Summary:          WorkspaceSummary(files.Summary),
 		Degraded:         files.Degraded,
 		DegradedCode:     files.DegradedCode,
+		IssueCopyHeld:    files.IssueCopyHeld,
 		Ahead:            files.Ahead,
 		Behind:           files.Behind,
 	}
@@ -3527,6 +3554,7 @@ func workspaceManifestResponse(manifest sessionsvc.WorkspaceManifest) WorkspaceM
 		Refreshing:       manifest.Refreshing,
 		Degraded:         manifest.Degraded,
 		DegradedCode:     manifest.DegradedCode,
+		IssueCopyHeld:    manifest.IssueCopyHeld,
 	}
 }
 

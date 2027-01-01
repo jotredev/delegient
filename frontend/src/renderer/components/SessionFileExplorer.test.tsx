@@ -133,6 +133,22 @@ describe("SessionFileExplorer", () => {
 		hostBGetMock.mockReset();
 	});
 
+	it.each([
+		["shows", true],
+		["shows no", false],
+	])("%s unsaved-changes notice as the daemon reports the issue copy", async (_label, held) => {
+		const previous = getMock.getMockImplementation()!;
+		getMock.mockImplementation(async (path: string, options: unknown) => {
+			const result = await previous(path, options);
+			return path.endsWith("/workspace/manifest") ? { ...result, data: { ...result.data, issueCopyHeld: held || undefined } } : result;
+		});
+		renderWithQuery(<SessionFileExplorer sessionId="sess-1" />);
+		await screen.findByRole("button", { name: "Collapse all files" });
+
+		const notice = screen.queryByText("This copy has unsaved changes, so it isn't being updated.");
+		expect(Boolean(notice)).toBe(held);
+	});
+
 	it("waits for a starting session's worktree instead of reading it and showing an error", () => {
 		renderWithQuery(<SessionFileExplorer sessionId="starting-session" workspacePending />);
 		expect(screen.getByText("Setting up this session's workspace…")).toBeTruthy();
