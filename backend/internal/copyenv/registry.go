@@ -35,7 +35,7 @@ type entry struct {
 type registry struct {
 	dir      string
 	lockWait time.Duration
-	free     func(port int) bool
+	free     func(ctx context.Context, port int) bool
 }
 
 // claim keeps copyPath's offset, choosing one the first time, for the ports in
@@ -111,7 +111,7 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 			if len(ports) != len(base) {
 				break
 			}
-			if !slices.ContainsFunc(ports, func(port int) bool { return used[port] || !r.free(port) }) {
+			if !slices.ContainsFunc(ports, func(port int) bool { return used[port] || !r.free(ctx, port) }) {
 				offset = candidate
 				entries = append(entries, entry{Path: copyPath, Offset: offset, Ports: ports})
 				break
@@ -135,15 +135,24 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 	return offset, collided, nil
 }
 
-// portFree reports whether nothing listens on port, over IPv4 or IPv6, on
-// loopback or on every interface. A machine without one family is not busy.
-func portFree(port int) bool {
-	for _, host := range []string{"127.0.0.1", "0.0.0.0", "::1", "::"} {
-		listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+// portFree reports whether nothing listens on port on this machine. It only
+// ever touches loopback: connecting finds a server listening on every
+// interface, and binding finds one that does not accept.
+func portFree(ctx context.Context, port int) bool {
+	for _, host := range []string{"127.0.0.1", "::1"} {
+		address := net.JoinHostPort(host, strconv.Itoa(port))
+		dialer := net.Dialer{Timeout: 200 * time.Millisecond}
+		if conn, err := dialer.DialContext(ctx, "tcp", address); err == nil {
+			_ = conn.Close()
+			return false
+		}
+		var config net.ListenConfig
+		listener, err := config.Listen(ctx, "tcp", address)
 		if err != nil {
 			if errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.EACCES) {
 				return false
 			}
+			// A machine without this family is not busy.
 			continue
 		}
 		_ = listener.Close()

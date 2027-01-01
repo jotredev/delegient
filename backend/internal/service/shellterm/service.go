@@ -440,7 +440,7 @@ func (s *Service) OpenShellTerminal(ctx context.Context, in OpenShellTerminalInp
 		title = nextShellTerminalTitle(openTerminals)
 	}
 	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
-	projectEnv = withCopyPorts(projectEnv, plan, in.WithEnvFiles)
+	projectEnv = withCopyPorts(projectEnv, plan)
 	var private map[string]string
 	if in.WithEnvFiles {
 		private = plan.Files
@@ -614,7 +614,7 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 		return ShellTerminal{}, fmt.Errorf("run cue command: resolve project environment: %w", err)
 	}
 	plan := s.copyPlan(ctx, in.SessionID, projectID, workingDir)
-	projectEnv = withCopyPorts(projectEnv, plan, false)
+	projectEnv = withCopyPorts(projectEnv, plan)
 	child := s.pinnedChildEnv(projectEnv)
 	readiness, err := prepareCueShellReadiness(s.dataDir, argv, agentlaunch.MergeEnv(projectEnv, child))
 	if err != nil {

@@ -199,6 +199,10 @@ func TestRuntimeThatCannotKeepValuesSaysSo(t *testing.T) {
 	e := newEnv(t)
 	e.rt.dropsPrivate = true
 	terminal, _ := e.open(t, true)
+	cfg := e.rt.created[len(e.rt.created)-1]
+	if cfg.Env["PORT"] != "3100" || cfg.Env["SECRET"] != "" || cfg.Env["API_URL"] != "" {
+		t.Fatalf("a runtime that drops the files must keep the port and no other value: %v", cfg.Env)
+	}
 	if terminal.Notice == nil || !terminal.Notice.EnvFilesSkipped {
 		t.Fatalf("notice = %+v", terminal.Notice)
 	}
@@ -229,6 +233,41 @@ func TestReopenReadsAgainAndResumingAnAgentNeverPassesValues(t *testing.T) {
 		if !resume && got["SECRET"] != "changed" {
 			t.Fatalf("private env = %v", got)
 		}
+	}
+}
+
+func TestReopenFromASubdirectoryKeepsTheCopysPorts(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	terminal, _ := e.open(t, true)
+	sub := filepath.Join(e.copy, "web")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ended := shellterm.ShellTerminalEnd{EndedAt: time.Now(), WorkingDir: sub}
+	if ok, err := e.store.MarkShellTerminalEnded(ctx, terminal.HandleID, ended); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, err := e.svc.ReopenShellTerminal(ctx, shellterm.ReopenShellTerminalInput{HandleID: terminal.HandleID, WithEnvFiles: true}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := e.rt.created[len(e.rt.created)-1]
+	if cfg.WorkspacePath != sub || cfg.Env["PORT"] != "3100" || cfg.PrivateEnv["API_URL"] != "http://localhost:3100" {
+		t.Fatalf("cwd = %s, port = %s, api = %s", cfg.WorkspacePath, cfg.Env["PORT"], cfg.PrivateEnv["API_URL"])
+	}
+}
+
+func TestDamagedRegistryOpensAndSaysSo(t *testing.T) {
+	e := newEnv(t)
+	if err := os.MkdirAll(e.registry, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(e.registry, "registry.json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	terminal, cfg := e.open(t, true)
+	if terminal.Notice == nil || !terminal.Notice.PortsNotMoved || cfg.PrivateEnv["API_URL"] != "http://localhost:3000" {
+		t.Fatalf("notice = %+v, api = %s", terminal.Notice, cfg.PrivateEnv["API_URL"])
 	}
 }
 

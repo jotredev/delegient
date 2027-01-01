@@ -97,8 +97,13 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 		}
 	}
 	withEnvFiles := in.WithEnvFiles && resumeCommand == ""
-	plan := s.copyPlan(ctx, rec.SessionID, projectID, workingDir)
-	projectEnv = withCopyPorts(projectEnv, plan, withEnvFiles)
+	// The copy is the session's folder; the saved directory may be inside it.
+	copyRoot, _, err := s.sessions.SessionWorkspace(ctx, rec.SessionID)
+	if err != nil {
+		return ShellTerminal{}, fmt.Errorf("reopen shell terminal: resolve session %s: %w", rec.SessionID, err)
+	}
+	plan := s.copyPlan(ctx, rec.SessionID, projectID, copyRoot)
+	projectEnv = withCopyPorts(projectEnv, plan)
 	var private map[string]string
 	if withEnvFiles {
 		private = plan.Files

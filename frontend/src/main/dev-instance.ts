@@ -19,6 +19,7 @@ export type DevInstance = {
 const MAIN_PORT = 3002;
 const FIRST_PORT = 3500;
 const PORT_COUNT = 500;
+const LOCK_WAIT_MS = 10_000;
 const PATH_KEYS = ["DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_DEV_ELECTRON_DIR"] as const;
 
 function isInside(parent: string, child: string): boolean {
@@ -126,10 +127,40 @@ function claimPort(instance: DevInstance, port: number): boolean {
 	return false;
 }
 
+// withPortsLock runs one claim at a time across processes, so two launches
+// cannot both release a stale claim and take its port. The lock is a loopback
+// port, which the system frees even when its holder is killed.
+async function withPortsLock<T>(portsDir: string, run: () => Promise<T>): Promise<T> {
+	const lockPort = 20_000 + (createHash("sha256").update(portsDir).digest().readUInt16BE(0) % 10_000);
+	const deadline = Date.now() + LOCK_WAIT_MS;
+	for (;;) {
+		const server = net.createServer();
+		const held = await new Promise<boolean>((resolve, reject) => {
+			server.once("error", (error: NodeJS.ErrnoException) => (error.code === "EADDRINUSE" ? resolve(false) : reject(error)));
+			server.listen(lockPort, "127.0.0.1", () => resolve(true));
+		});
+		if (held) {
+			try {
+				return await run();
+			} finally {
+				await new Promise((resolve) => server.close(resolve));
+			}
+		}
+		if (Date.now() > deadline) {
+			throw new AoError("DEV_PORT_LOCKED", `Port ${lockPort}, which guards the dev port claims, stayed busy.`);
+		}
+		await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+}
+
 // claimDevPort returns this checkout's daemon port: the one it had, if it is
 // free or its own daemon holds it, else another free one. A port somebody else
 // listens on is never returned, so startup never replaces their daemon.
 export async function claimDevPort(instance: DevInstance, isFree: (port: number) => Promise<boolean> = portIsFree): Promise<number> {
+	return withPortsLock(instance.portsDir, () => claimLocked(instance, isFree));
+}
+
+async function claimLocked(instance: DevInstance, isFree: (port: number) => Promise<boolean>): Promise<number> {
 	mkdirSync(instance.portsDir, { recursive: true });
 	mkdirSync(instance.stateDir, { recursive: true });
 	const usable = async (port: number) => runsOwnDaemon(instance, port) || (await isFree(port));

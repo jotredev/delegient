@@ -10,6 +10,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 type projectsOf struct{ record domain.ProjectRecord }
@@ -56,5 +57,33 @@ func TestAgentGetsOnlyThePortsOfItsCopy(t *testing.T) {
 		if len(env) != 1 || env["ADMIN_PORT"] != "7000" {
 			t.Fatalf("%v: env = %v", untouched, env)
 		}
+	}
+}
+
+func TestSpawnKeepsThePinnedPathWhileMovingPorts(t *testing.T) {
+	base := t.TempDir()
+	main := filepath.Join(base, "main")
+	if err := os.MkdirAll(main, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	daemonExe := filepath.Join(base, "bin", "delegient")
+	t.Setenv("PATH", "/usr/bin")
+	m, st, rt, _ := pathPinManager(func() (string, error) { return daemonExe, nil })
+	m.dataDir = t.TempDir()
+	record := st.projects["mer"]
+	record.Path = main
+	record.Config.Env = map[string]string{"PATH": "/project/bin", "ADMIN_PORT": "7000"}
+	st.projects["mer"] = record
+	m.copyEnv = copyenv.NewProjects(projectsOf{record}, filepath.Join(base, "registry"))
+
+	if _, _, _, err := m.Spawn(context.Background(), ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker}); err != nil {
+		t.Fatal(err)
+	}
+	got := rt.lastCfg.Env
+	if got["ADMIN_PORT"] != "7100" {
+		t.Fatalf("ADMIN_PORT = %q, want it moved", got["ADMIN_PORT"])
+	}
+	if !strings.HasPrefix(got["PATH"], filepath.Dir(daemonExe)+string(os.PathListSeparator)) {
+		t.Fatalf("PATH = %q, want the daemon's folder first", got["PATH"])
 	}
 }

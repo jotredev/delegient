@@ -39,7 +39,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	return fixture{
-		manager: &Manager{RegistryDir: filepath.Join(root, "registry"), Free: func(int) bool { return true }},
+		manager: &Manager{RegistryDir: filepath.Join(root, "registry"), Free: func(context.Context, int) bool { return true }},
 		main:    main, root: root,
 	}
 }
@@ -341,7 +341,7 @@ func TestBusyPortsWarnUnlessTheCopyHoldsThem(t *testing.T) {
 	write(t, f.main, ".env", "PORT=3000\n")
 	one := f.copyDir(t, "one")
 	f.plan(t, one)
-	f.manager.Free = func(int) bool { return false }
+	f.manager.Free = func(context.Context, int) bool { return false }
 	f.manager.Own = func(context.Context, int, string) bool { return false }
 	if plan := f.plan(t, one); len(plan.Busy) != 1 || plan.Files["PORT"] != "3100" {
 		t.Fatalf("busy = %v, files = %v", plan.Busy, plan.Files)
@@ -360,7 +360,7 @@ func TestRealListenerIsBusy(t *testing.T) {
 		}
 		_, port, _ := net.SplitHostPort(listener.Addr().String())
 		n, _ := strconv.Atoi(port)
-		if portFree(n) {
+		if portFree(context.Background(), n) {
 			t.Errorf("%s: port %d reported free", address, n)
 		}
 		_ = listener.Close()

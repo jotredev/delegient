@@ -34,7 +34,9 @@ entered. A file with the same path in the copy wins over the main folder's.
 Only regular files up to 1 MiB are read. A pipe, such as a 1Password mount, a larger
 file and a link leaving the project are skipped and listed in the project settings.
 Quotes, `export`, multiline values and comments work as in dotenv. `${NAME}` is
-replaced only when `NAME` is defined in those files; any other `$` stays as written.
+replaced only when `NAME` is defined in those files; any other `$` stays as written. A value that passes
+64 KiB once resolved, or takes too much work to resolve, is left out and its file is
+listed as too large.
 
 Names that change how a shell or a tool runs are never set, among them `PATH`,
 `HOME`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS1`, `SHELLOPTS`,

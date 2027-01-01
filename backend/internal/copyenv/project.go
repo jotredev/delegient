@@ -75,7 +75,11 @@ func (p *Projects) ForCopy(ctx context.Context, id domain.ProjectID, dir string)
 	if err != nil || !found {
 		return Plan{}, err
 	}
-	return p.manager.Plan(ctx, input(record, dir)), nil
+	plan := p.manager.Plan(ctx, input(record, dir))
+	if err := ctx.Err(); err != nil {
+		return Plan{}, fmt.Errorf("plan copy environment: %w", err)
+	}
+	return plan, nil
 }
 
 // Variables lists a project's variables for its settings.
@@ -85,5 +89,8 @@ func (p *Projects) Variables(ctx context.Context, id domain.ProjectID) ([]Variab
 		return nil, nil, found, err
 	}
 	variables, problems := p.manager.Variables(ctx, input(record, ""))
+	if err := ctx.Err(); err != nil {
+		return nil, nil, false, fmt.Errorf("list port variables: %w", err)
+	}
 	return variables, problems, true, nil
 }

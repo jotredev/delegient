@@ -1,8 +1,11 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
+import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyDevInstance, claimDevPort } from "./dev-instance";
 
@@ -145,6 +148,45 @@ describe("claimDevPort", () => {
 			server.close();
 		}
 	});
+
+	it("never gives a stale port to two launches in separate processes", async () => {
+		// The module as the processes run it, in the same relative layout.
+		for (const [source, target] of [
+			["dev-instance.ts", "frontend/src/main/dev-instance.js"],
+			["../../../packages/shared/telemetry/ao-error.ts", "packages/shared/telemetry/ao-error.js"],
+		]) {
+			const out = path.join(root, "build", target);
+			mkdirSync(path.dirname(out), { recursive: true });
+			const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true };
+			writeFileSync(out, ts.transpileModule(readFileSync(path.join(__dirname, source), "utf8"), { compilerOptions: options }).outputText);
+		}
+		const portsDir = path.join(root, "ports");
+		mkdirSync(portsDir);
+		writeFileSync(path.join(portsDir, "3500"), path.join(root, "deleted-checkout"));
+		// Every launch starts at once and dawdles between reading a stale claim
+		// and removing it, which is where two of them would take the same port.
+		const script = `
+			const fs = require("node:fs");
+			const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+			const remove = fs.rmSync;
+			fs.rmSync = (...args) => { pause(100); remove(...args); };
+			const { claimDevPort } = require(${JSON.stringify(path.join(root, "build", "frontend/src/main/dev-instance.js"))});
+			const instance = JSON.parse(process.argv[1]);
+			const slowly = () => new Promise((resolve) => setTimeout(() => resolve(true), 20));
+			pause(Math.max(0, Number(process.argv[2]) - Date.now()));
+			claimDevPort(instance, slowly).then((port) => process.stdout.write(String(port)));
+		`;
+		const startAt = String(Date.now() + 1_000);
+		const launches = Array.from({ length: 8 }, (_, index) => {
+			const checkoutRoot = path.join(root, `racer-${index}`);
+			mkdirSync(checkoutRoot);
+			const instance = { checkoutRoot, stateDir: checkoutRoot, runFile: path.join(checkoutRoot, "running.json"), portsDir, preferredPort: null };
+			return promisify(execFile)(process.execPath, ["-e", script, JSON.stringify(instance), startAt]);
+		});
+		const ports = (await Promise.all(launches)).map(({ stdout }) => Number(stdout));
+		expect(new Set(ports).size).toBe(8);
+		expect(ports).toContain(3500);
+	}, 30_000);
 
 	it("fails when no port is free", async () => {
 		await expect(claimDevPort(instanceFor("one"), async () => false)).rejects.toThrow(/free port/);

@@ -82,7 +82,10 @@ func envPaths(ctx context.Context, root string) []string {
 // readEnvFile reads rel under root without ever blocking: a .env may be a named
 // pipe (1Password) or a link somewhere else, and only a regular file inside
 // root is read.
-func readEnvFile(root, rel string) (data, reason string) {
+func readEnvFile(ctx context.Context, root, rel string) (data, reason string) {
+	if ctx.Err() != nil {
+		return "", ReasonUnread
+	}
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return "", ReasonUnread
@@ -115,7 +118,7 @@ func readEnvFile(root, rel string) (data, reason string) {
 	if info, err = file.Stat(); err != nil || !info.Mode().IsRegular() {
 		return "", ReasonNotFile
 	}
-	raw, err := io.ReadAll(io.LimitReader(file, maxFileSize+1))
+	raw, err := io.ReadAll(io.LimitReader(contextReader{ctx, file}, maxFileSize+1))
 	if err != nil {
 		return "", ReasonUnread
 	}
@@ -127,6 +130,19 @@ func readEnvFile(root, rel string) (data, reason string) {
 		return "", ReasonUnread
 	}
 	return text, ""
+}
+
+// contextReader stops a read once the request is gone.
+type contextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c contextReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // folder is the merged assignments of one folder's .env files.
@@ -176,12 +192,13 @@ func load(ctx context.Context, mainRoot, copyRoot string) ([]folder, []Problem) 
 			if dir != "" {
 				rel = dir + "/" + name
 			}
-			data, reason := readEnvFile(root, rel)
+			data, reason := readEnvFile(ctx, root, rel)
 			if reason != "" {
 				problems = append(problems, Problem{Path: rel, Reason: reason})
 				continue
 			}
 			for key, v := range parseDotenv(data) {
+				v.file = rel
 				merged[key] = v
 			}
 		}

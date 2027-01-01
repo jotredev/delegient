@@ -858,4 +858,18 @@ describe("project .env values in a copy's terminals", () => {
 		expect(toast).toHaveBeenCalledWith(expect.stringContaining("3100, 4100"), expect.any(String), "info");
 		toast.mockRestore();
 	});
+
+	it.each([
+		["portsNotMoved", "Ports were not moved"],
+		["envFilesSkipped", "Terminal opened without .env variables"],
+	])("says so when the notice is %s", async (field, title) => {
+		const toast = vi.spyOn(useUiStore.getState(), "showGlobalToast");
+		postMock.mockResolvedValue({ data: { shellTerminal: { ...shells[0], notice: { [field]: true } } } });
+		const { result } = renderHook(() => useOpenShellTerminal(), { wrapper });
+		await act(async () => {
+			await result.current.mutateAsync({ sessionId: "s" });
+		});
+		expect(toast).toHaveBeenCalledWith(title, expect.any(String), "info");
+		toast.mockRestore();
+	});
 });

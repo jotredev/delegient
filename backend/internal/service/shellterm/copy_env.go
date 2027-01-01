@@ -35,12 +35,13 @@ func (s *Service) copyPlan(ctx context.Context, sessionID domain.SessionID, proj
 }
 
 // withCopyPorts is the project's environment inside a copy: its ports moved,
-// and, without the .env values, the moved port numbers those files set.
-func withCopyPorts(projectEnv map[string]string, plan copyenv.Plan, withEnvFiles bool) map[string]string {
+// plus the moved port numbers the .env files set. Those are no secret, so they
+// travel here even with the files, and survive a runtime that drops them.
+func withCopyPorts(projectEnv map[string]string, plan copyenv.Plan) map[string]string {
 	if plan.ProjectEnv != nil {
 		projectEnv = plan.ProjectEnv
 	}
-	if !withEnvFiles && len(plan.Ports) > 0 {
+	if len(plan.Ports) > 0 {
 		projectEnv = agentlaunch.MergeEnv(plan.Ports, projectEnv)
 	}
 	return projectEnv

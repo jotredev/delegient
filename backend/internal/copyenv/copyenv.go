@@ -29,8 +29,10 @@ type Plan struct {
 	// Files are the .env values, ports moved: secrets, for the person's own
 	// terminal only.
 	Files map[string]string
-	// ProjectEnv is the configured environment with its ports moved.
-	ProjectEnv map[string]string
+	// ProjectEnv is the configured environment with its ports moved, and
+	// ConfiguredEnv the same before moving.
+	ProjectEnv    map[string]string
+	ConfiguredEnv map[string]string
 	// Ports are the moved variables that are only a port number: the one thing
 	// taken from .env that an agent may see.
 	Ports map[string]string
@@ -67,7 +69,7 @@ type Manager struct {
 	// Mains returns every known project's main folder and configuration.
 	Mains func(context.Context) ([]Input, error)
 	// Free and Own are overridden in tests.
-	Free func(port int) bool
+	Free func(ctx context.Context, port int) bool
 	Own  func(ctx context.Context, port int, dir string) bool
 }
 
@@ -95,13 +97,23 @@ func read(ctx context.Context, in Input) scan {
 		}
 	}
 	s := scan{values: map[string]string{}, project: in.ProjectEnv, problems: problems}
+	expansion := &expander{ctx: ctx}
+	oversized := map[string]bool{}
 	differs := map[string]bool{}
 	for _, f := range folders {
-		for name, v := range f.values {
+		for _, name := range slices.Sorted(maps.Keys(f.values)) {
+			v := f.values[name]
 			if _, configured := in.ProjectEnv[name]; configured {
 				continue
 			}
-			text := expand(v, []map[string]value{f.values, root, all}, map[string]bool{name: true})
+			text, ok := expansion.top(name, v, []map[string]value{f.values, root, all})
+			if !ok {
+				if !oversized[v.file] {
+					oversized[v.file] = true
+					s.problems = append(s.problems, Problem{Path: v.file, Reason: ReasonTooBig})
+				}
+				continue
+			}
 			s.refs = append(s.refs, refs(name, text)...)
 			if previous, ok := s.values[name]; ok && previous != text {
 				differs[name] = true
@@ -181,7 +193,7 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 		return Plan{}
 	}
 	s := read(ctx, in)
-	plan := Plan{Files: map[string]string{}, ProjectEnv: maps.Clone(in.ProjectEnv), Ports: map[string]string{}}
+	plan := Plan{Files: map[string]string{}, ProjectEnv: maps.Clone(in.ProjectEnv), ConfiguredEnv: in.ProjectEnv, Ports: map[string]string{}}
 	moved := m.claim(ctx, in, s, &plan)
 	for name, text := range s.values {
 		if blocked.MatchString(name) {
@@ -233,7 +245,9 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 			}
 		}
 	}
-	addMain(in.MainRoot, s)
+	// s holds the copy's replacements; what the main folder keeps is read from
+	// the main folder alone.
+	addMain(in.MainRoot, read(ctx, Input{MainRoot: in.MainRoot, ProjectEnv: in.ProjectEnv, Overrides: in.Overrides}))
 	reg := registry{dir: m.RegistryDir, lockWait: 2 * time.Second, free: free}
 	copyRoot := canonical(in.CopyRoot)
 	offset, collided, err := reg.claim(ctx, copyRoot, base, slices.Concat(knownServicePorts, s.ports(false)), mains)
@@ -250,7 +264,7 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 		}
 		moved[port] = to
 		plan.Numbers = append(plan.Numbers, to)
-		if slices.Contains(collided, to) || (!free(to) && !own(ctx, to, copyRoot)) {
+		if slices.Contains(collided, to) || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
 			plan.Busy = append(plan.Busy, to)
 		}
 	}

@@ -33,6 +33,8 @@ export function ProjectPortSettings({ projectId }: { projectId: string }) {
 		},
 	});
 	const correct = useMutation({
+		// Shared with the variables editor: both replace the whole configuration.
+		scope: { id: `project-config:${projectId}` },
 		mutationFn: async ({ name, override }: { name: string; override: Override }) => {
 			// Refresh before the whole-config PUT so this cannot erase changes made elsewhere.
 			const current = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });

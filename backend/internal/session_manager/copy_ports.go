@@ -27,8 +27,12 @@ func (m *Manager) applyCopyPorts(ctx context.Context, env map[string]string, pro
 	if err != nil {
 		m.logger.Warn("session ports not moved", "projectID", project, "error", err)
 	}
+	// Only a value whose port moved, and only where the launch still carries the
+	// project's own: PATH, account overrides and the rest keep what the launch
+	// resolved them to.
 	for name, value := range plan.ProjectEnv {
-		if _, set := env[name]; set {
+		original := plan.ConfiguredEnv[name]
+		if current, set := env[name]; set && value != original && current == original {
 			env[name] = value
 		}
 	}

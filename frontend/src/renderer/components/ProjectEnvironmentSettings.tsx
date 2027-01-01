@@ -72,7 +72,7 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 		if (updateError) throw apiErrorException(updateError);
 	};
 	return <div className="flex flex-col gap-6">
-		<VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
+		<VariablesEditor key={projectId} saveScope={`project-config:${projectId}`} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
 			void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
 			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
 		}} />
@@ -109,13 +109,15 @@ export function CloudProjectEnvironmentSettings({ projectId, cloudOrgId, onSaveS
 		onSaveState={onSaveState} onSaved={() => undefined} />;
 }
 
-function VariablesEditor({ initial, description, note, readOnly = false, persist, onSaveState, onSaved }: {
+function VariablesEditor({ initial, description, note, readOnly = false, saveScope, persist, onSaveState, onSaved }: {
 	initial?: Record<string, string>;
 	description: string;
 	/** Who can read the values once they are set, under the description. */
 	note?: string;
 	/** Names only: a Cloud member who is not an owner or admin cannot see or change the values. */
 	readOnly?: boolean;
+	/** Saves sharing a scope run one at a time, so none overwrites another's read. */
+	saveScope?: string;
 	persist: (env: Record<string, string>) => Promise<void>;
 	onSaveState?: (state: ProjectSettingsSaveState) => void;
 	onSaved: () => void;
@@ -145,6 +147,7 @@ function VariablesEditor({ initial, description, note, readOnly = false, persist
 	})();
 	const unsaveable = dirty && envDraft === null;
 	const mutation = useMutation({
+		scope: saveScope ? { id: saveScope } : undefined,
 		mutationFn: async (env: Record<string, string>) => {
 			await persist(env);
 			return env;
