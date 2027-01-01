@@ -7,7 +7,6 @@ package chat_test
 import (
 	"context"
 	"errors"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -159,9 +158,20 @@ func (w *planningWorld) disconnect() {
 	})
 	w.must(w.h.conv.Close())
 	w.h.ctrl.Wait()
+	// The registry drops the controller from its own goroutine.
+	w.eventually("the controller to be dropped", func() bool {
+		_, err := w.h.svc.Controller(testSession)
+		return errors.Is(err, chatsvc.ErrNoController)
+	})
 	w.activity(domain.ActivityExited)
-	if _, err := w.h.svc.Controller(testSession); !errors.Is(err, chatsvc.ErrNoController) {
-		w.t.Fatalf("controller after losing the connection: %v", err)
+}
+
+func (w *planningWorld) eventually(what string, done func() bool) {
+	w.t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			w.t.Fatalf("timed out waiting for %s", what)
+		}
 	}
 }
 
@@ -347,7 +357,7 @@ func TestImplementingAndUnmarkingAChat(t *testing.T) {
 
 // hibernate puts the chat's agent to sleep and wires a service that wakes it,
 // holding the wake until release is closed.
-func hibernate(t *testing.T) (w *planningWorld, resumed *fakeConversation, release chan struct{}, woken *atomic.Bool) {
+func hibernate(t *testing.T) (w *planningWorld, resumed *fakeConversation, release chan struct{}) {
 	h, _ := settledHibernationHarness(t, domain.TurnStateCompleted)
 	ctx := context.Background()
 	w = newPlanningWorldOn(t, h)
@@ -356,7 +366,7 @@ func hibernate(t *testing.T) (w *planningWorld, resumed *fakeConversation, relea
 		t.Fatalf("hibernate = %v, %v", slept, err)
 	}
 	w.update(func(rec *domain.SessionRecord) { rec.Kind = domain.KindPlanner })
-	resumed, release, woken = newFakeConversation(), make(chan struct{}), &atomic.Bool{}
+	resumed, release = newFakeConversation(), make(chan struct{})
 	wake := chatsvc.New(chatsvc.Options{
 		Store: h.st, Reader: fullSnapshotReader(h.st), Sessions: h.st,
 		Drivers: fakeRegistry{driver: fakeDriver{conv: resumed}}, NewID: uuid.NewString, Now: h.now,
@@ -372,17 +382,16 @@ func hibernate(t *testing.T) (w *planningWorld, resumed *fakeConversation, relea
 			return errors.New("could not clear hibernation marker")
 		}
 		_, err = wake.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex, WorkspacePath: t.TempDir()})
-		woken.Store(true)
 		return err
 	})
 	h.svc = wake
 	w.restart()
-	return w, resumed, release, woken
+	return w, resumed, release
 }
 
 func TestImplementingAHibernatedChat(t *testing.T) {
 	t.Run("asleep", func(t *testing.T) {
-		w, resumed, _, _ := hibernate(t)
+		w, resumed, _ := hibernate(t)
 		w.implement(true)
 		w.sweep()
 		if !w.record().IsTerminated {
@@ -394,19 +403,18 @@ func TestImplementingAHibernatedChat(t *testing.T) {
 		}
 	})
 	t.Run("waking with a queued message", func(t *testing.T) {
-		w, resumed, release, woken := hibernate(t)
+		w, resumed, release := hibernate(t)
 		ctx := context.Background()
 		w.send("wake up")
 		w.implement(true)
 		w.sweep()
 		close(release)
-		for deadline := time.Now().Add(5 * time.Second); !woken.Load(); time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal("never woke")
-			}
-		}
-		// The wake drains right after its callback returns.
-		time.Sleep(300 * time.Millisecond)
+		// The drain after the wake is what records the hold.
+		w.eventually("Planning to hold the queue", func() bool {
+			state, err := w.h.st.PlanningChatState(ctx, testSession)
+			w.must(err)
+			return state.QueueHeld
+		})
 		if waiting, err := w.h.svc.HasQueued(ctx, testSession); err != nil || !waiting || len(resumed.sentTexts()) != 0 {
 			t.Fatalf("queued = %v, %v; sent %v", waiting, err, resumed.sentTexts())
 		}
