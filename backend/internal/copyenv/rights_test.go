@@ -1,6 +1,7 @@
 package copyenv
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -100,8 +101,13 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 				body, _, _ := randomLaunch(r)
 				write(t, f.main, launchPath, body)
 			}
+			// Now and then the person marks every PORT number Do not move.
+			overrides := map[string]string{}
+			if r.IntN(3) == 0 {
+				overrides["PORT"] = OverrideKeep
+			}
 			before := registryEntries(t, f)
-			plan := f.plan(t, dir)
+			plan := f.manager.Plan(t.Context(), Input{MainRoot: f.main, CopyRoot: dir, Overrides: overrides})
 			after := registryEntries(t, f)
 			fail := func(format string, args ...any) {
 				t.Helper()
@@ -152,7 +158,7 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 			moved := slices.Collect(maps.Values(plan.Moved))
 			// A preview port that would not fit stays, and follows the same rules.
 			for _, p := range movable[name] {
-				if mine.Offset > 0 && p+mine.Offset > maxPort {
+				if mine.Offset > 0 && p+mine.Offset > maxPort && overrides["PORT"] == "" {
 					moved = append(moved, p)
 				}
 			}
@@ -169,6 +175,25 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 					fail("%d is free and was not taken", p)
 				case !wasMine && (others[p] != "" || othersShared[p]) && (mineNow || !clash):
 					fail("%d is another's", p)
+				}
+			}
+			// A copy with nothing to hold leaves the registry, main entries
+			// included, as it was.
+			written := mine.Path != ""
+			for _, p := range plan.Excepted {
+				if !written {
+					break
+				}
+				if !mainHolds[p] || others[p] != "" || othersShared[p] || overrides["PORT"] == "" {
+					fail("%d should clash", p)
+				}
+			}
+			if overrides["PORT"] != "" && written {
+				for _, p := range movable[name] {
+					// A number a .env file names keeps that decision, and moves.
+					if plan.Moved[p] == 0 && mainHolds[p] && others[p] == "" && !othersShared[p] && !slices.Contains(plan.Excepted, p) {
+						fail("%d is held by the main folder alone", p)
+					}
 				}
 			}
 			for _, p := range plan.Busy {
@@ -198,5 +223,23 @@ func TestNewOffsetAvoidsTheCopysOwnStayingPort(t *testing.T) {
 	plan := f.plan(t, dir)
 	if plan.RegistryErr != nil || plan.Moved[65400] == 65500 {
 		t.Fatalf("plan: %v %v", plan.RegistryErr, plan.Moved)
+	}
+}
+
+// The Do not move exception is only for the project's own main folder.
+func TestExceptedIsOnlyTheProjectsOwnMainFolder(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "PORT=3000\n")
+	other := f.copyDir(t, "other-project")
+	write(t, other, ".env", "PORT=3000\n")
+	dir := f.copyDir(t, "one")
+	in := Input{MainRoot: f.main, CopyRoot: dir, Overrides: map[string]string{"PORT": OverrideKeep}}
+	plan := f.manager.Plan(t.Context(), in)
+	if !slices.Equal(plan.Excepted, []int{3000}) || !slices.Contains(plan.Reserved, 3000) {
+		t.Fatalf("excepted %v reserved %v", plan.Excepted, plan.Reserved)
+	}
+	f.manager.Mains = func(context.Context) ([]Input, error) { return []Input{{MainRoot: other}}, nil }
+	if plan := f.manager.Plan(t.Context(), in); len(plan.Excepted) != 0 {
+		t.Fatalf("excepted = %v with another project's main folder on it", plan.Excepted)
 	}
 }

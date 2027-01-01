@@ -48,17 +48,21 @@ type entry struct {
 //     never takes a port from the copy that owns it as a moved one.
 //   - autoPort never settles on a port that is clashing for its copy, unless the
 //     number is written in the command (previewserver.reserveCopyPort).
+//   - One exception to that: a number the person marked Do not move, which only
+//     the main folder of the copy's own project holds, is tried first as it would
+//     be without copies. Another copy's or project's reservation still clashes.
 //
-// rights applies the first three, seen from one copy.
+// rights applies all but the fourth, seen from one copy.
 type rights struct {
 	owned  map[int]bool // moved ports this copy already owns
 	copies map[int]bool // moved ports another copy owns
 	shared map[int]bool // fixed ports of another copy
-	mains  map[int]bool
+	mains  map[int]bool // main folders of other projects
+	main   map[int]bool // the main folder of this copy's project
 }
 
-func rightsOf(entries []entry, copyPath string) rights {
-	r := rights{owned: map[int]bool{}, copies: map[int]bool{}, shared: map[int]bool{}, mains: map[int]bool{}}
+func rightsOf(entries []entry, copyPath, mainPath string) rights {
+	r := rights{owned: map[int]bool{}, copies: map[int]bool{}, shared: map[int]bool{}, mains: map[int]bool{}, main: map[int]bool{}}
 	for _, e := range entries {
 		copyEntry := e.Offset > 0 || len(e.Fixed) > 0
 		for _, port := range e.Ports {
@@ -66,6 +70,8 @@ func rightsOf(entries []entry, copyPath string) rights {
 			switch {
 			case e.Path == copyPath:
 				r.owned[port] = r.owned[port] || !fixed
+			case !copyEntry && e.Path == mainPath:
+				r.main[port] = true
 			case !copyEntry:
 				r.mains[port] = true
 			case fixed:
@@ -82,9 +88,22 @@ func rightsOf(entries []entry, copyPath string) rights {
 func (r rights) clashes() map[int]bool {
 	out := maps.Clone(r.copies)
 	maps.Copy(out, r.mains)
+	maps.Copy(out, r.main)
 	for port := range r.shared {
 		if !r.owned[port] {
 			out[port] = true
+		}
+	}
+	return out
+}
+
+// excepted are the Do not move numbers among kept that clash only because the
+// main folder of the copy's own project holds them.
+func (r rights) excepted(kept []int) []int {
+	var out []int
+	for _, port := range kept {
+		if r.main[port] && !r.mains[port] && !r.copies[port] && !r.shared[port] {
+			out = append(out, port)
 		}
 	}
 	return out
@@ -114,19 +133,22 @@ type wanted struct {
 	required []int // move with the offset, which has to fit them all
 	optional []int // move with the offset when they fit, and stay otherwise
 	fixed    []int // held as they are
+
+	main string // the main folder of the copy's project
+	keep []int  // numbers marked Do not move
 }
 
 // claim keeps copyPath's offset, choosing one the first time, and holds want
 // for it. mains are the ports of the main folders this Delegient knows. clashes
 // are the ports the copy may not take: a moved one can be among them when a
 // project's ports change after the offset was chosen.
-func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, err error) {
+func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, excepted []int, err error) {
 	if r.dir == "" {
-		return 0, nil, errors.New("port registry: no directory")
+		return 0, nil, nil, errors.New("port registry: no directory")
 	}
 	lock, err := datadirlock.AcquireNamed(ctx, r.dir, registryLock, r.lockWait)
 	if err != nil {
-		return 0, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
 	}
 	defer func() { _ = lock.Release() }()
 
@@ -136,10 +158,10 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(data, &entries); err != nil {
-			return 0, nil, fmt.Errorf("port registry: %s is damaged: %w", path, err)
+			return 0, nil, nil, fmt.Errorf("port registry: %s is damaged: %w", path, err)
 		}
 	case !errors.Is(err, fs.ErrNotExist):
-		return 0, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
 	}
 
 	// A folder that no longer exists frees what it held.
@@ -159,8 +181,8 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	})
 	stale -= len(entries)
 	own := slices.IndexFunc(entries, func(e entry) bool { return e.Path == copyPath && e.Offset > 0 })
-	held := rightsOf(entries, copyPath)
-	clashes = held.clashes()
+	held := rightsOf(entries, copyPath, want.main)
+	clashes, excepted = held.clashes(), held.excepted(want.keep)
 
 	// shifted are the ports that move by offset, kept those that stay because
 	// they would not fit.
@@ -193,7 +215,7 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 			hold(&added, nil)
 			entries = append(entries, added)
 		case stale == 0:
-			return 0, clashes, nil
+			return 0, clashes, excepted, nil
 		}
 	case own >= 0:
 		offset = entries[own].Offset
@@ -226,18 +248,18 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 			}
 		}
 		if offset == 0 {
-			return 0, nil, errors.New("port registry: no free ports for this copy")
+			return 0, nil, nil, errors.New("port registry: no free ports for this copy")
 		}
 	}
 
 	// A probe cannot tell once the request is gone, so nothing it chose is kept.
 	if err := ctx.Err(); err != nil {
-		return 0, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
 	}
 	if err := writeEntries(path, entries); err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
-	return offset, clashes, nil
+	return offset, clashes, excepted, nil
 }
 
 func writeEntries(path string, entries []entry) error {

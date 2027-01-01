@@ -118,7 +118,10 @@ used and everything that cited the port follows it. Without `autoPort` a busy
 port fails with `PREVIEW_PORT_IN_USE`. A port that clashes for the copy (below)
 counts as busy even while nothing listens on it. `autoPort` never settles on one,
 the configured number included, unless that number is written in the command; if
-every port it tries clashes, it fails with `PREVIEW_PORT_UNAVAILABLE`. An address
+every port it tries clashes, it fails with `PREVIEW_PORT_UNAVAILABLE`. A number
+marked **Do not move** that only the main folder of the same project declares is
+the exception: `autoPort` tries it first and takes another only if something is
+listening there. An address
 the preview only cites keeps the copy's offset, and the daemon logs a warning if
 it clashes.
 
@@ -152,6 +155,8 @@ run no Cleanup.
 - **OAuth and similar providers** that require a registered callback port fail on a
   moved one. Set that variable to Do not move and run one copy at a time for it.
 - **Databases are shared** between copies and the main folder.
+- A port added to a copy after it chose its offset can land, once moved or left
+  unmoved, on another port of the same copy. Change one of the two numbers.
 - **Monorepos** where folders give one name different values (`PORT=3000` in `web`,
   `PORT=4000` in `api`): one terminal cannot carry both, so the variable is not set.
   Keep distinct names, or let each app read its own `.env` file in the copy.

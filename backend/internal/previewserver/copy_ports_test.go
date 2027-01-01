@@ -602,3 +602,35 @@ func TestTwoCopiesTakingTurnsOverOnePort(t *testing.T) {
 		})
 	}
 }
+
+// "Do not move" with autoPort tries the number as it would without copies, even
+// though the project's main folder declares it, but not over another copy.
+func TestPreviewAutoPortOnANumberMarkedNotToMove(t *testing.T) {
+	for _, name := range []string{"free", "listening", "reserved by another copy"} {
+		t.Run(name, func(t *testing.T) {
+			web, _ := freePorts(t)
+			f := newCopyFixture(t, "PORT="+itoa(web)+"\n", nil)
+			f.record.Config.PortOverrides = map[string]string{"PORT": copyenv.OverrideKeep}
+			f.manager.SetCopyEnv(copyenv.NewProjects(copyProjects{f.record}, f.registry))
+			switch name {
+			case "listening":
+				holder, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", itoa(web)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = holder.Close() }()
+			case "reserved by another copy":
+				other := filepath.Join(f.base, "other")
+				writeFile(t, filepath.Join(other, ".delegient", "launch.json"), `{"configurations":[{"port":`+itoa(web)+`}]}`)
+				if _, err := f.manager.copyEnv.ForCopy(t.Context(), "app", other); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dir, out := f.copyDir(t, "one", Configuration{Port: web, AutoPort: true})
+			status, env := f.start(t, "one", "app", dir, out)
+			if (status.Port == web) != (name == "free") || env["PORT"] != itoa(status.Port) {
+				t.Fatalf("port = %d, PORT = %q, configured %d", status.Port, env["PORT"], web)
+			}
+		})
+	}
+}

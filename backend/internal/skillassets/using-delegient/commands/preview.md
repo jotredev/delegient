@@ -100,7 +100,8 @@ configuration's `port` moves to the copy's one only when `${PORT}` appears in
 `autoPort`, and the number is not typed in the command. Otherwise it stays,
 everywhere. Local addresses in the project's and the configuration's `env` follow
 the copy's ports. With `autoPort`, a port another copy reserved first or a main
-folder holds is never picked, unless the command writes that number. To give a copy its own port, write `${PORT}` (or set
+folder holds is never picked, unless the command writes that number, or it is
+marked Do not move and only this project's main folder declares it. To give a copy its own port, write `${PORT}` (or set
 `autoPort`):
 
 - Vite ignores `PORT`:

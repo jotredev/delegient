@@ -51,6 +51,9 @@ type Plan struct {
 	// Reserved are the ports this copy may not take, held by another copy or a
 	// main folder whether or not anything listens there yet.
 	Reserved []int
+	// Excepted are the numbers in Reserved marked Do not move that an autoPort
+	// preview of that number may still try; see the rules in registry.go.
+	Excepted []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
 	// TooLarge is set when the files give more than a process can start with;
@@ -293,6 +296,13 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 		}
 	}
 	want.fixed = s.fixed
+	want.main = canonical(in.MainRoot)
+	for port, d := range s.decisions {
+		if d.keep {
+			want.keep = append(want.keep, port)
+		}
+	}
+	slices.Sort(want.keep)
 	// A copy that names no port still reads what others hold, best effort.
 	nothing := len(base) == 0 && len(want.fixed) == 0
 	fail := func(err error) map[int]int {
@@ -334,11 +344,11 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	addMain(in.MainRoot, read(ctx, Input{MainRoot: in.MainRoot, ProjectEnv: in.ProjectEnv, Overrides: in.Overrides}))
 	reg := registry{dir: m.RegistryDir, lockWait: 2 * time.Second, free: free}
 	copyRoot := canonical(in.CopyRoot)
-	offset, clashes, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
+	offset, clashes, excepted, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
 	if err != nil {
 		return fail(err)
 	}
-	plan.Reserved = slices.Sorted(maps.Keys(clashes))
+	plan.Reserved, plan.Excepted = slices.Sorted(maps.Keys(clashes)), excepted
 	moved := map[int]int{}
 	for _, port := range base {
 		to := port + offset

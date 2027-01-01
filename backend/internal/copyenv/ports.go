@@ -127,6 +127,8 @@ func refs(name, text string) []ref {
 
 // decision is what happens to one port number, wherever it is written.
 type decision struct {
+	// keep says the person marked the number Do not move.
+	keep     bool
 	move     bool
 	conflict bool // the project's variables contradict each other
 }
@@ -149,7 +151,7 @@ func decide(all []ref, overrides map[string]string) map[int]decision {
 	}
 	out := make(map[int]decision, len(byPort))
 	for port, u := range byPort {
-		var d decision
+		d := decision{keep: u.keep}
 		switch {
 		case port < minPort || u.keep:
 		case u.move:
