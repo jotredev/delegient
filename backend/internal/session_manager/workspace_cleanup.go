@@ -55,20 +55,18 @@ func (e *stepTimeoutError) Unwrap() error { return e.cause }
 
 // runPreRemove is called only for permanent AO-owned workspace retirement,
 // after the session's processes have stopped and before worktree removal.
-func (m *Manager) runPreRemove(projectID domain.ProjectID, workspacePath string) error {
+func (m *Manager) runPreRemove(projectID domain.ProjectID, kind domain.SessionKind, workspacePath string) error {
 	// Cleanup belongs to the daemon, not the request or its teardown deadline.
 	// It has no execution timer, but shutdown must still stop it.
-	return m.runPreRemoveContext(m.backgroundContext, projectID, workspacePath)
+	return m.runPreRemoveContext(m.backgroundContext, 0, projectID, kind, workspacePath)
 }
 
 // runReplacementPreRemove runs cleanup for a forced orchestrator retirement.
 // Replacement holds the project's orchestrator lock and must release the
 // branch, so a slow or failing script is logged instead of blocking or
 // vetoing the forced removal.
-func (m *Manager) runReplacementPreRemove(id domain.SessionID, projectID domain.ProjectID, workspacePath string) {
-	ctx, cancel := context.WithTimeout(m.backgroundContext, replacementCleanupBudget)
-	defer cancel()
-	if err := m.runPreRemoveContext(ctx, projectID, workspacePath); err != nil {
+func (m *Manager) runReplacementPreRemove(id domain.SessionID, projectID domain.ProjectID, kind domain.SessionKind, workspacePath string) {
+	if err := m.runPreRemoveContext(m.backgroundContext, replacementCleanupBudget, projectID, kind, workspacePath); err != nil {
 		m.logger.Warn("retire replacement: workspace cleanup failed; removing workspace anyway", "sessionID", id, "error", err)
 	}
 }
@@ -84,13 +82,16 @@ func ReplacementCleanupBudget(project domain.ProjectRecord) time.Duration {
 	}
 	for _, step := range project.Config.PreRemove {
 		if command, _ := scriptStepTimeout(step, 0); strings.TrimSpace(command) != "" {
-			return replacementCleanupBudget
+			return replacementCleanupBudget + copyPlanTimeout
 		}
 	}
 	return 0
 }
 
-func (m *Manager) runPreRemoveContext(ctx context.Context, projectID domain.ProjectID, workspacePath string) error {
+// runPreRemoveContext is the one place Cleanup steps run. limit, when not zero,
+// bounds the steps, not working out the copy's ports. Those stay reserved until
+// the copy's folder is gone, so a failed or repeated cleanup sees them again.
+func (m *Manager) runPreRemoveContext(ctx context.Context, limit time.Duration, projectID domain.ProjectID, kind domain.SessionKind, workspacePath string) error {
 	if workspacePath == "" {
 		return nil
 	}
@@ -118,6 +119,12 @@ func (m *Manager) runPreRemoveContext(ctx context.Context, projectID domain.Proj
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		return errors.New("cleanup path is outside managed workspaces")
 	}
+	projectEnv := m.scriptEnv(ctx, project, kind, workspacePath)
+	if limit > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, limit)
+		defer cancel()
+	}
 	for index, step := range project.Config.PreRemove {
 		// A step runs without a limit unless it sets its own; its marker
 		// line never reaches the shell (cmd on Windows has no # comments).
@@ -126,7 +133,7 @@ func (m *Manager) runPreRemoveContext(ctx context.Context, projectID domain.Proj
 			continue
 		}
 		out := &cleanupOutput{}
-		env := agentlaunch.MergeEnv(project.Config.Env, map[string]string{
+		env := agentlaunch.MergeEnv(projectEnv, map[string]string{
 			"DELEGIENT_SOURCE_TREE_PATH": project.Path,
 			"DELEGIENT_WORKTREE_PATH":    workspacePath,
 		})

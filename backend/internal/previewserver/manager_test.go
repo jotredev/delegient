@@ -70,13 +70,23 @@ func serveUntilFirstRequestThenExit(t *testing.T) {
 
 func servePreviewHelper(t *testing.T) {
 	t.Helper()
-	port, err := strconv.Atoi(os.Getenv("PORT"))
+	// DELEGIENT_PREVIEW_LISTEN stands for a port written in the server's code.
+	listen := os.Getenv("PORT")
+	if written := os.Getenv("DELEGIENT_PREVIEW_LISTEN"); written != "" {
+		listen = written
+	}
+	port, err := strconv.Atoi(listen)
 	if err != nil || port <= 0 {
-		t.Fatalf("invalid helper PORT %q", os.Getenv("PORT"))
+		t.Fatalf("invalid helper PORT %q", listen)
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if file := os.Getenv("DELEGIENT_PREVIEW_ENV_FILE"); file != "" {
+		if err := os.WriteFile(file, []byte(strings.Join(os.Environ(), "\n")), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	fmt.Println("preview helper ready")
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -93,7 +103,7 @@ func TestManagerStartsIsolatedConfiguredServerAndStopsIt(t *testing.T) {
 	manager := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Close)
 
-	status, err := manager.Start(context.Background(), "ao-1", workspace, "", nil)
+	status, err := manager.Start(context.Background(), "ao-1", "", workspace, "", nil)
 	if err != nil {
 		t.Fatalf("Start: %v\nstatus=%+v", err, status)
 	}
@@ -126,11 +136,11 @@ func TestManagerKeepsConcurrentSessionServersIsolated(t *testing.T) {
 	manager := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Close)
 
-	first, err := manager.Start(context.Background(), domain.SessionID("ao-1"), workspace, "", nil)
+	first, err := manager.Start(context.Background(), domain.SessionID("ao-1"), "", workspace, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := manager.Start(context.Background(), domain.SessionID("ao-2"), workspace, "", nil)
+	second, err := manager.Start(context.Background(), domain.SessionID("ao-2"), "", workspace, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +165,7 @@ func TestManagerFiresOnExitWhenServerCrashesAfterLaunch(t *testing.T) {
 		gotStatus <- s
 	})
 
-	status, err := manager.Start(context.Background(), domain.SessionID("ao-1"), workspace, "", nil)
+	status, err := manager.Start(context.Background(), domain.SessionID("ao-1"), "", workspace, "", nil)
 	if err != nil {
 		t.Fatalf("Start: %v\nstatus=%+v", err, status)
 	}
@@ -197,7 +207,7 @@ func TestManagerDoesNotFireOnExitWhenStoppedByUser(t *testing.T) {
 	manager := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Close)
 
-	status, err := manager.Start(context.Background(), domain.SessionID("ao-1"), workspace, "", nil)
+	status, err := manager.Start(context.Background(), domain.SessionID("ao-1"), "", workspace, "", nil)
 	if err != nil {
 		t.Fatalf("Start: %v\nstatus=%+v", err, status)
 	}
@@ -226,13 +236,13 @@ func TestManagerRequiresNameWhenConfigurationsAreAmbiguous(t *testing.T) {
 	manager := New(nil)
 	t.Cleanup(manager.Close)
 
-	_, err := manager.Start(context.Background(), "ao-1", workspace, "", nil)
+	_, err := manager.Start(context.Background(), "ao-1", "", workspace, "", nil)
 	var serviceErr Error
 	if !errors.As(err, &serviceErr) || serviceErr.Code != "PREVIEW_CONFIGURATION_REQUIRED" {
 		t.Fatalf("error = %#v, want PREVIEW_CONFIGURATION_REQUIRED", err)
 	}
 
-	status, err := manager.Start(context.Background(), "ao-1", workspace, "api", nil)
+	status, err := manager.Start(context.Background(), "ao-1", "", workspace, "api", nil)
 	if err != nil {
 		t.Fatalf("named Start: %v", err)
 	}
@@ -245,13 +255,13 @@ func TestManagerRequiresNameWhenConfigurationsAreAmbiguous(t *testing.T) {
 func TestManagerRejectsMissingConfigAndNonLoopbackURL(t *testing.T) {
 	manager := New(nil)
 	t.Cleanup(manager.Close)
-	_, err := manager.Start(context.Background(), "ao-1", t.TempDir(), "", nil)
+	_, err := manager.Start(context.Background(), "ao-1", "", t.TempDir(), "", nil)
 	assertPreviewErrorCode(t, err, "PREVIEW_CONFIG_NOT_FOUND")
 
 	cfg := helperConfiguration("web", TargetApp)
 	cfg.URL = "https://example.com:${PORT}/"
 	workspace := writeLaunchFile(t, []Configuration{cfg})
-	_, err = manager.Start(context.Background(), "ao-1", workspace, "", nil)
+	_, err = manager.Start(context.Background(), "ao-1", "", workspace, "", nil)
 	assertPreviewErrorCode(t, err, "PREVIEW_CONFIG_INVALID")
 }
 

@@ -1730,7 +1730,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	// .worktreeinclude names, then run any post-create commands (e.g.
 	// `pnpm install`) before the agent launches.
 	provisioned := BeginSpawnStep(ctx, SpawnStepSetup)
-	err = m.provisionWorkspace(ctx, project, ws.Path)
+	err = m.provisionWorkspace(ctx, project, cfg.Kind, ws.Path)
 	provisioned(err)
 	if err != nil {
 		m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, false, false)
@@ -2949,7 +2949,12 @@ func (m *Manager) destroySpawnWorkspace(ctx context.Context, ws ports.WorkspaceI
 		m.logger.Warn("spawn rollback: workspace ownership changed; preserving workspace", "sessionID", ws.SessionID, "error", err)
 		return false
 	}
-	if err := m.runPreRemove(ws.ProjectID, ws.Path); err != nil {
+	owner, _, err := m.store.GetSession(ctx, ws.SessionID)
+	if err != nil {
+		// Without the record the script runs with its ports unmoved.
+		m.logger.Warn("spawn rollback: read session for cleanup", "sessionID", ws.SessionID, "error", err)
+	}
+	if err := m.runPreRemove(ws.ProjectID, owner.Kind, ws.Path); err != nil {
 		m.logger.Warn("spawn rollback: workspace cleanup failed; preserving workspace", "sessionID", ws.SessionID, "error", err)
 		return false
 	}
@@ -3652,7 +3657,7 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 				return KillResult{CleanupPending: true}, nil
 			}
 		}
-		if err := m.runPreRemove(rec.ProjectID, ws.Path); err != nil {
+		if err := m.runPreRemove(rec.ProjectID, rec.Kind, ws.Path); err != nil {
 			return KillResult{}, err
 		}
 		// Give workspace removal its own budget after untimed user commands.
@@ -3785,7 +3790,7 @@ func (m *Manager) RetireForReplacement(ctx context.Context, id domain.SessionID)
 	if err := m.recordTermination(ctx, rec.ID, true); err != nil {
 		return err
 	}
-	m.runReplacementPreRemove(rec.ID, rec.ProjectID, ws.Path)
+	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Kind, ws.Path)
 	ctx, cancelWorkspace := context.WithTimeout(context.WithoutCancel(ctx), killTeardownBudget)
 	defer cancelWorkspace()
 	if err := m.workspace.ForceDestroy(ctx, ws); err != nil {
@@ -3863,7 +3868,7 @@ func (m *Manager) retireWorkspaceProjectForReplacement(ctx context.Context, rec 
 	if err := m.recordTermination(ctx, rec.ID, false); err != nil {
 		return err
 	}
-	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Metadata.WorkspacePath)
+	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Kind, rec.Metadata.WorkspacePath)
 	ctx, cancelWorkspace := context.WithTimeout(context.WithoutCancel(ctx), killTeardownBudget)
 	defer cancelWorkspace()
 	for i := len(rows) - 1; i >= 0; i-- {
@@ -5674,7 +5679,7 @@ func (m *Manager) restoreAllSession(ctx context.Context, rec domain.SessionRecor
 	}
 	if recreated {
 		m.restoreForkStartingFiles(ctx, project, rec, ws.Path)
-		if err := m.provisionWorkspace(ctx, project, ws.Path); err != nil {
+		if err := m.provisionWorkspace(ctx, project, rec.Kind, ws.Path); err != nil {
 			m.logger.Error("restore-all: setup recreated workspace failed", "sessionID", rec.ID, "error", err)
 			captureBackgroundFault(ctx, err, "boot_restore", "restore_workspace")
 			return
@@ -5770,7 +5775,7 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 		}
 		if recreated {
 			m.restoreForkStartingFiles(ctx, project, rec, ws.Path)
-			if err := m.provisionRecreatedWorkspace(ctx, project, ws.Path); err != nil {
+			if err := m.provisionRecreatedWorkspace(ctx, project, rec.Kind, ws.Path); err != nil {
 				return ports.WorkspaceInfo{}, fmt.Errorf("setup recreated workspace: %w", err)
 			}
 		}
@@ -5802,7 +5807,7 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 		return ports.WorkspaceInfo{}, fmt.Errorf("restore attachments: %w", err)
 	}
 	if recreated {
-		if err := m.provisionRecreatedWorkspace(ctx, project, ws.Path); err != nil {
+		if err := m.provisionRecreatedWorkspace(ctx, project, rec.Kind, ws.Path); err != nil {
 			return ports.WorkspaceInfo{}, fmt.Errorf("setup recreated workspace: %w", err)
 		}
 	}
@@ -5813,10 +5818,10 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 // worktree was reclaimed. Only such a restore runs Setup, so only it extends
 // a REST restore's budget, from now, by the Setup steps' limits; any other
 // restore keeps the request's ordinary budget.
-func (m *Manager) provisionRecreatedWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
+func (m *Manager) provisionRecreatedWorkspace(ctx context.Context, project domain.ProjectRecord, kind domain.SessionKind, workspacePath string) error {
 	ctx, cancel := ports.ExtendSpawnRequestBudget(ctx, postCreateBudget(0, project.Config.PostCreate))
 	defer cancel()
-	return m.provisionWorkspace(ctx, project, workspacePath)
+	return m.provisionWorkspace(ctx, project, kind, workspacePath)
 }
 
 func workspacePathMissing(path string) (bool, error) {
@@ -7034,7 +7039,7 @@ func (m *Manager) cleanupOne(ctx context.Context, rec domain.SessionRecord, ws p
 		m.logger.Warn("cleanup: attachment preservation failed", "sessionID", rec.ID, "error", err)
 		return ports.WorkspaceReclaimRemoved, refusedAttachmentsFailed
 	}
-	if err := m.runPreRemove(rec.ProjectID, ws.Path); err != nil {
+	if err := m.runPreRemove(rec.ProjectID, rec.Kind, ws.Path); err != nil {
 		m.logger.Warn("cleanup: workspace script failed; preserving workspace", "sessionID", rec.ID, "error", err)
 		return ports.WorkspaceReclaimRemoved, cleanupRefusalFor(err)
 	}
@@ -8283,7 +8288,7 @@ func HookPATH(executable func() (string, error), getenv func(string) string, pro
 // so the explicit project setting wins over the repository's file. Any step
 // failing aborts the spawn so a half-provisioned workspace never launches an
 // agent.
-func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
+func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, kind domain.SessionKind, workspacePath string) error {
 	blocked, err := applySymlinks(ctx, project.Path, workspacePath, project.Config.Symlinks, m.logger)
 	if err != nil {
 		return err
@@ -8305,7 +8310,11 @@ func (m *Manager) provisionWorkspace(ctx context.Context, project domain.Project
 		// from what its cloned dependencies were installed from.
 		aoEnv = map[string]string{"DELEGIENT_FORK": "1"}
 	}
-	if err := runPostCreate(ctx, workspacePath, project.Path, project.Config.PostCreate, project.Config.Env, aoEnv); err != nil {
+	env := project.Config.Env
+	if len(project.Config.PostCreate) > 0 {
+		env = m.scriptEnv(ctx, project, kind, workspacePath)
+	}
+	if err := runPostCreate(ctx, workspacePath, project.Path, project.Config.PostCreate, env, aoEnv); err != nil {
 		return err
 	}
 	return nil
@@ -8452,11 +8461,16 @@ func SetupBudget(project domain.ProjectRecord) time.Duration {
 // steps may take: the sum of their time limits, so a long Setup is never cut
 // short by the start's own deadline.
 func postCreateBudget(base time.Duration, commands []string) time.Duration {
+	var steps time.Duration
 	for _, step := range commands {
 		command, timeout := scriptStepTimeout(step, domain.DefaultScriptStepTimeoutMinutes)
 		if strings.TrimSpace(command) != "" {
-			base += timeout
+			steps += timeout
 		}
+	}
+	if steps > 0 {
+		// Working out the copy's ports does not come out of the steps' time.
+		base += steps + copyPlanTimeout
 	}
 	return base
 }

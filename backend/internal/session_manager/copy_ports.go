@@ -2,6 +2,8 @@ package sessionmanager
 
 import (
 	"context"
+	"maps"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -11,6 +13,21 @@ import (
 // CopyEnv plans the environment of a session's copy of a project.
 type CopyEnv interface {
 	ForCopy(ctx context.Context, id domain.ProjectID, dir string) (copyenv.Plan, error)
+}
+
+// copyPlanTimeout bounds working out a copy's ports for a script, which then
+// runs with them unmoved. It comes on top of the script's own time.
+var copyPlanTimeout = 5 * time.Second
+
+// scriptEnv is the project environment of a Setup or Cleanup step in dir, the
+// copy's root: what the worker agent of that copy receives.
+func (m *Manager) scriptEnv(ctx context.Context, project domain.ProjectRecord, kind domain.SessionKind, dir string) map[string]string {
+	env := map[string]string{}
+	maps.Copy(env, project.Config.Env)
+	ctx, cancel := context.WithTimeout(ctx, copyPlanTimeout)
+	defer cancel()
+	m.applyCopyPorts(ctx, env, domain.ProjectID(project.ID), kind, dir)
+	return env
 }
 
 // launchRuntime starts, or restarts, an agent's terminal. It and

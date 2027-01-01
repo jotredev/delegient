@@ -225,7 +225,7 @@ func (m *Manager) completeAsyncChatSpawn(ctx context.Context, in asyncChatSpawn)
 	stageStarted = time.Now()
 	if !in.cfg.Kind.UsesProjectFolder() && (!reusePublishedWorkspace || slices.Contains(plan, domain.SessionProvisionStepSetup)) {
 		provisioned := BeginSpawnStep(ctx, SpawnStepSetup)
-		err := m.provisionWorkspace(ctx, in.project, ws.Path)
+		err := m.provisionWorkspace(ctx, in.project, in.cfg.Kind, ws.Path)
 		provisioned(err)
 		if err != nil {
 			m.cleanupAsyncChatWorkspace(ctx, id, ws, workspaceProject)

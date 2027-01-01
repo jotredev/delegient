@@ -126,18 +126,56 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 	if err := ctx.Err(); err != nil {
 		return 0, nil, fmt.Errorf("port registry: %w", err)
 	}
-	data, err = json.Marshal(entries)
-	if err != nil {
-		return 0, nil, fmt.Errorf("port registry: %w", err)
-	}
-	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
-		return 0, nil, fmt.Errorf("port registry: %w", err)
-	}
-	if err := os.Rename(path+".tmp", path); err != nil {
-		return 0, nil, fmt.Errorf("port registry: %w", err)
+	if err := writeEntries(path, entries); err != nil {
+		return 0, nil, err
 	}
 	return offset, collided, nil
 }
+
+// release empties the ports a copy holds and keeps its offset. Without a
+// registry, an entry or a readable file there is nothing to do.
+func (r registry) release(ctx context.Context, copyPath string) {
+	if r.dir == "" {
+		return
+	}
+	path := filepath.Join(r.dir, registryFile)
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	lock, err := datadirlock.AcquireNamed(ctx, r.dir, registryLock, r.lockWait)
+	if err != nil {
+		return
+	}
+	defer func() { _ = lock.Release() }()
+	var entries []entry
+	data, err := os.ReadFile(path)
+	if err != nil || json.Unmarshal(data, &entries) != nil {
+		return
+	}
+	i := slices.IndexFunc(entries, func(e entry) bool { return e.Path == copyPath && e.Offset > 0 && len(e.Ports) > 0 })
+	if i < 0 {
+		return
+	}
+	entries[i].Ports = nil
+	_ = writeEntries(path, entries)
+}
+
+func writeEntries(path string, entries []entry) error {
+	data, err := json.Marshal(entries)
+	if err != nil {
+		return fmt.Errorf("port registry: %w", err)
+	}
+	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
+		return fmt.Errorf("port registry: %w", err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		return fmt.Errorf("port registry: %w", err)
+	}
+	return nil
+}
+
+// PortFree reports whether nothing on this machine listens on port.
+func PortFree(ctx context.Context, port int) bool { return portFree(ctx, port) }
 
 // portFree reports whether nothing listens on port on this machine. It only
 // ever touches loopback: connecting finds a server listening on every

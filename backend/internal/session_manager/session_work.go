@@ -216,7 +216,7 @@ func (m *Manager) forceReleaseWorkspace(ctx context.Context, rec domain.SessionR
 	if err != nil {
 		return err
 	}
-	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Metadata.WorkspacePath)
+	m.runReplacementPreRemove(rec.ID, rec.ProjectID, rec.Kind, rec.Metadata.WorkspacePath)
 	gate := m.acquireWorkspaceGate(rec.ProjectID)
 	defer gate()
 	// Child repositories are nested below the root one, so go backwards.

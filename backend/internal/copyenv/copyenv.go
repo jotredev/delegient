@@ -36,6 +36,14 @@ type Plan struct {
 	// Ports are the moved variables that are only a port number: the one thing
 	// taken from .env that an agent may see.
 	Ports map[string]string
+	// Copy says the ports of a copy were worked out: false for the main folder
+	// and when the registry failed.
+	Copy bool
+	// Moved is where each moved port number goes, those only launch.json names
+	// included.
+	Moved map[int]int
+	// EnvPorts are the .env variables that are only a port number, unmoved.
+	EnvPorts map[string]string
 	// Numbers are the copy's ports after moving.
 	Numbers []int
 	// Busy are the copy's ports that something else is using.
@@ -82,8 +90,11 @@ type scan struct {
 	project   map[string]string
 	refs      []ref
 	decisions map[int]decision
-	problems  []Problem
-	tooLarge  bool
+	// launchOnly are the ports only launch.json names: reserved, never in a
+	// terminal's environment or notice.
+	launchOnly map[int]bool
+	problems   []Problem
+	tooLarge   bool
 }
 
 func read(ctx context.Context, in Input) scan {
@@ -145,6 +156,19 @@ func read(ctx context.Context, in Input) scan {
 		s.refs = append(s.refs, refs(name, text)...)
 	}
 	s.decisions = decide(s.refs, in.Overrides)
+	// launch.json only settles numbers nothing else names, so it never changes
+	// what a terminal or an agent receives.
+	dir := in.CopyRoot
+	if dir == "" {
+		dir = in.MainRoot
+	}
+	s.launchOnly = map[int]bool{}
+	for port, d := range decide(slices.Concat(s.refs, launchRefs(ctx, dir)), in.Overrides) {
+		if _, known := s.decisions[port]; !known {
+			s.decisions[port] = d
+			s.launchOnly[port] = true
+		}
+	}
 	return s
 }
 
@@ -231,7 +255,11 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 	s := read(ctx, in)
 	plan := Plan{Files: map[string]string{}, ProjectEnv: maps.Clone(in.ProjectEnv), ConfiguredEnv: in.ProjectEnv, Ports: map[string]string{}}
 	moved := m.claim(ctx, in, s, &plan)
+	plan.Copy, plan.Moved, plan.EnvPorts = plan.RegistryErr == nil, moved, map[string]string{}
 	for name, text := range s.values {
+		if _, ok := parsePort(text); ok && portName.MatchString(name) {
+			plan.EnvPorts[name] = text
+		}
 		plan.Files[name] = rewrite(name, text, moved)
 		if port, ok := parsePort(text); ok && portName.MatchString(name) && moved[port] != 0 {
 			plan.Ports[name] = plan.Files[name]
@@ -250,6 +278,8 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[int]int {
 	base := s.ports(true)
 	if len(base) == 0 {
+		// Ports the copy held and no longer names are let go, best effort.
+		(registry{dir: m.RegistryDir, lockWait: 2 * time.Second}).release(ctx, canonical(in.CopyRoot))
 		return nil
 	}
 	free, own := m.Free, m.Own
@@ -298,10 +328,15 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	for _, port := range base {
 		to := port + offset
 		if to > maxPort {
-			plan.Busy = append(plan.Busy, port)
+			if !s.launchOnly[port] {
+				plan.Busy = append(plan.Busy, port)
+			}
 			continue
 		}
 		moved[port] = to
+		if s.launchOnly[port] {
+			continue
+		}
 		plan.Numbers = append(plan.Numbers, to)
 		if slices.Contains(collided, to) || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
 			plan.Busy = append(plan.Busy, to)

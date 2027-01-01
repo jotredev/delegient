@@ -176,7 +176,7 @@ type PRRefresher interface {
 // ManagedPreviewServer is the deterministic server lifecycle attached to a
 // worker. It is separate from static file rendering and browser automation.
 type ManagedPreviewServer interface {
-	Start(ctx context.Context, sessionID domain.SessionID, workspacePath, configurationName string, projectEnv map[string]string) (previewserver.Status, error)
+	Start(ctx context.Context, sessionID domain.SessionID, copyProject domain.ProjectID, workspacePath, configurationName string, projectEnv map[string]string) (previewserver.Status, error)
 	Stop(ctx context.Context, sessionID domain.SessionID) (previewserver.Status, error)
 	Status(sessionID domain.SessionID) previewserver.Status
 }
@@ -2045,10 +2045,16 @@ func (c *SessionsController) startPreviewServer(w http.ResponseWriter, r *http.R
 			projectEnv = project.Project.Config.Env
 		}
 	}
+	// Only a worker's copy has ports of its own, as for its agent.
+	var copyProject domain.ProjectID
+	if sess.Kind == domain.KindWorker {
+		copyProject = sess.ProjectID
+	}
 	previous := c.PreviewServer.Status(sessionID(r))
 	status, err := c.PreviewServer.Start(
 		r.Context(),
 		sessionID(r),
+		copyProject,
 		sess.Metadata.WorkspacePath,
 		strings.TrimSpace(in.Configuration),
 		projectEnv,

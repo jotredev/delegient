@@ -1,0 +1,354 @@
+package previewserver
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+const marker = "MARKER-preview-secret"
+
+type copyProjects struct{ record domain.ProjectRecord }
+
+func (p copyProjects) GetProject(context.Context, string) (domain.ProjectRecord, bool, error) {
+	return p.record, true, nil
+}
+
+func (p copyProjects) ListProjects(context.Context) ([]domain.ProjectRecord, error) {
+	return []domain.ProjectRecord{p.record}, nil
+}
+
+type history struct{ commands []string }
+
+func (h *history) ServerStarted(_ context.Context, run domain.ServerRun) (int64, error) {
+	h.commands = append(h.commands, run.Command+" "+run.URL)
+	return 1, nil
+}
+func (h *history) ServerStopped(context.Context, int64, time.Time, string) error { return nil }
+
+type copyFixture struct {
+	base, main, registry string
+	record               domain.ProjectRecord
+	manager              *Manager
+	log                  bytes.Buffer
+}
+
+// freePorts returns two ports that are free together with the ones a first
+// copy moves them to.
+func freePorts(t *testing.T) (web, api int) {
+	t.Helper()
+	free := func(p int) bool { return copyenv.PortFree(t.Context(), p) && copyenv.PortFree(t.Context(), p+100) }
+	for p := 41000; p < 48000; p += 211 {
+		if free(p) && free(p+1) {
+			return p, p + 1
+		}
+	}
+	t.Fatal("no free ports")
+	return 0, 0
+}
+
+func newCopyFixture(t *testing.T, env string, projectEnv map[string]string) *copyFixture {
+	t.Helper()
+	f := &copyFixture{base: t.TempDir()}
+	f.main = filepath.Join(f.base, "main")
+	f.registry = filepath.Join(f.base, "registry")
+	writeFile(t, filepath.Join(f.main, ".env"), "SECRET="+marker+"\n"+env)
+	f.record = domain.ProjectRecord{ID: "app", Path: f.main, Config: domain.ProjectConfig{Env: projectEnv}}
+	f.manager = New(slog.New(slog.NewTextHandler(&f.log, nil)))
+	f.manager.SetCopyEnv(copyenv.NewProjects(copyProjects{f.record}, f.registry))
+	t.Cleanup(f.manager.Close)
+	return f
+}
+
+func writeFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// copyDir makes a copy with one preview configuration, which writes the
+// environment it receives to the returned file.
+func (f *copyFixture) copyDir(t *testing.T, name string, cfg Configuration) (dir, envFile string) {
+	t.Helper()
+	dir = filepath.Join(f.base, name)
+	envFile = filepath.Join(f.base, name+".env-out")
+	env := map[string]string{"DELEGIENT_PREVIEW_TEST_HELPER": "1", "DELEGIENT_PREVIEW_ENV_FILE": envFile}
+	for k, v := range cfg.Env {
+		env[k] = v
+	}
+	cfg.Env = env
+	cfg.Name, cfg.RuntimeExecutable, cfg.ReadyTimeoutMillis = "web", os.Args[0], 10000
+	cfg.RuntimeArgs = append([]string{"-test.run=^TestPreviewServerHelper$", "--"}, cfg.RuntimeArgs...)
+	body, err := json.Marshal(launchFile{Version: 1, Configurations: []Configuration{cfg}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, ".delegient", "launch.json"), string(body))
+	return dir, envFile
+}
+
+func (f *copyFixture) start(t *testing.T, session domain.SessionID, project domain.ProjectID, dir, envFile string) (Status, map[string]string) {
+	t.Helper()
+	status, err := f.manager.Start(t.Context(), session, project, dir, "", f.record.Config.Env)
+	if err != nil {
+		t.Fatalf("Start: %v %v", err, status.Logs)
+	}
+	data, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), marker) || strings.Contains(f.log.String(), marker) || strings.Contains(strings.Join(status.Logs, "\n"), marker) {
+		t.Fatal("a .env value reached the preview or its logs")
+	}
+	env := map[string]string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		name, value, _ := strings.Cut(line, "=")
+		env[name] = value
+	}
+	return status, env
+}
+
+func wantEnv(t *testing.T, got, want map[string]string) {
+	t.Helper()
+	for name, value := range want {
+		if got[name] != value {
+			t.Errorf("%s = %q, want %q", name, got[name], value)
+		}
+	}
+}
+
+func itoa(n int) string     { return strconv.Itoa(n) }
+func local(port int) string { return "http://localhost:" + itoa(port) }
+func loop(port int) string  { return "http://127.0.0.1:" + itoa(port) + "/" }
+
+// fullSetup cites the web port in every place a preview receives: the .env
+// files, the project env, launch.json env and url.
+func fullSetup(t *testing.T, web, api int) *copyFixture {
+	return newCopyFixture(t,
+		"PORT="+itoa(web)+"\nWEB_PORT="+itoa(web)+"\nVITE_API_PORT="+itoa(api)+"\n",
+		map[string]string{"WEB_URL": local(web), "CORS_ORIGIN": local(web), "API_URL": local(api), "OTHER": "kept"})
+}
+
+func fullConfig(web, api int) Configuration {
+	return Configuration{
+		Port: web, URL: local(web) + "/",
+		Env: map[string]string{"PUBLIC_URL": local(web), "BACKEND": local(api), "SELF": "http://localhost:${PORT}"},
+	}
+}
+
+func TestPreviewOfTwoCopiesEachGetsItsOwnPorts(t *testing.T) {
+	web, api := freePorts(t)
+	f := fullSetup(t, web, api)
+	rec := &history{}
+	f.manager.SetRecorder(rec)
+	cfg := fullConfig(web, api)
+	cfg.RuntimeArgs = []string{"--port", "${PORT}"}
+
+	seen := map[int]bool{}
+	for _, name := range []string{"one", "two"} {
+		dir, out := f.copyDir(t, name, cfg)
+		status, env := f.start(t, domain.SessionID(name), "app", dir, out)
+		offset := status.Port - web
+		if offset == 0 || offset%100 != 0 || seen[offset] {
+			t.Fatalf("%s: port = %d", name, status.Port)
+		}
+		seen[offset] = true
+		movedWeb, movedAPI := local(web+offset), local(api+offset)
+		wantEnv(t, env, map[string]string{
+			"PORT": itoa(web + offset), "WEB_PORT": itoa(web + offset), "VITE_API_PORT": itoa(api + offset),
+			"WEB_URL": movedWeb, "CORS_ORIGIN": movedWeb, "API_URL": movedAPI, "OTHER": "kept",
+			"PUBLIC_URL": movedWeb, "BACKEND": movedAPI, "SELF": movedWeb, "PATH": os.Getenv("PATH"),
+		})
+		if status.URL != movedWeb+"/" {
+			t.Fatalf("url = %q", status.URL)
+		}
+	}
+	if strings.Contains(strings.Join(rec.commands, " "), marker) {
+		t.Fatal("a .env value reached the history")
+	}
+}
+
+// A port typed in the command, and one nothing says the server takes from
+// outside, stay in everything the preview receives. Other ports still move.
+func TestPreviewPortThatCannotMoveStaysEverywhere(t *testing.T) {
+	for name, adjust := range map[string]func(*Configuration, int){
+		"written number": func(c *Configuration, web int) {
+			c.RuntimeArgs = []string{"--port=" + itoa(web)}
+			c.AutoPort = true
+		},
+		"no placeholder and no autoPort": func(c *Configuration, web int) {
+			delete(c.Env, "SELF")
+			c.Env["DELEGIENT_PREVIEW_LISTEN"] = itoa(web)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			web, api := freePorts(t)
+			f := fullSetup(t, web, api)
+			cfg := fullConfig(web, api)
+			adjust(&cfg, web)
+			dir, out := f.copyDir(t, "one", cfg)
+			status, env := f.start(t, "one", "app", dir, out)
+			if status.Port != web || status.URL != local(web)+"/" {
+				t.Fatalf("port %d url %q, want %d", status.Port, status.URL, web)
+			}
+			same := local(web)
+			wantEnv(t, env, map[string]string{
+				"PORT": itoa(web), "WEB_URL": same, "CORS_ORIGIN": same, "PUBLIC_URL": same,
+				"API_URL": local(api + 100), "BACKEND": local(api + 100), "VITE_API_PORT": itoa(api + 100),
+			})
+			// The .env variable that names the port is not passed at all.
+			if value, set := env["WEB_PORT"]; set {
+				t.Errorf("WEB_PORT = %q, want unset", value)
+			}
+		})
+	}
+}
+
+func TestPreviewAutoPortEverythingFollowsTheChosenPort(t *testing.T) {
+	web, api := freePorts(t)
+	f := fullSetup(t, web, api)
+	cfg := fullConfig(web, api)
+	cfg.AutoPort = true
+	dir, out := f.copyDir(t, "one", cfg)
+
+	// Free: the copy's own port.
+	status, _ := f.start(t, "one", "app", dir, out)
+	if status.Port != web+100 {
+		t.Fatalf("port = %d, want %d", status.Port, web+100)
+	}
+	if _, err := f.manager.Stop(t.Context(), "one"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Busy, as when a terminal of the copy holds it: another one.
+	holder, err := net.Listen("tcp", net.JoinHostPort("::1", itoa(web+100)))
+	if err != nil {
+		t.Skip("no IPv6 loopback")
+	}
+	defer func() { _ = holder.Close() }()
+	status, env := f.start(t, "one", "app", dir, out)
+	chosen := status.Port
+	if chosen == web+100 || chosen == web {
+		t.Fatalf("port = %d, want another one", chosen)
+	}
+	want := local(chosen)
+	wantEnv(t, env, map[string]string{
+		"PORT": itoa(chosen), "WEB_PORT": itoa(chosen), "WEB_URL": want, "CORS_ORIGIN": want,
+		"PUBLIC_URL": want, "SELF": want, "API_URL": local(api + 100),
+	})
+	if status.URL != want+"/" {
+		t.Fatalf("url = %q, want %q", status.URL, want)
+	}
+}
+
+func TestPreviewFixedMovedPortInUse(t *testing.T) {
+	web, _ := freePorts(t)
+	f := newCopyFixture(t, "", nil)
+	dir, _ := f.copyDir(t, "one", Configuration{Port: web, RuntimeArgs: []string{"${PORT}"}})
+	holder, err := net.Listen("tcp", net.JoinHostPort("::1", itoa(web+100)))
+	if err != nil {
+		t.Skip("no IPv6 loopback")
+	}
+	// A first plan would skip a busy offset, so it is reserved before the port is taken.
+	_ = holder.Close()
+	if _, err := f.manager.copyEnv.ForCopy(t.Context(), "app", dir); err != nil {
+		t.Fatal(err)
+	}
+	holder, err = net.Listen("tcp", net.JoinHostPort("::1", itoa(web+100)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Close() }()
+	_, err = f.manager.Start(t.Context(), "one", "app", dir, "", nil)
+	assertPreviewErrorCode(t, err, "PREVIEW_PORT_IN_USE")
+	if !strings.Contains(err.Error(), itoa(web+100)) {
+		t.Fatalf("error = %v, want the copy's port", err)
+	}
+}
+
+func TestPreviewWithoutPortAndURLNumbers(t *testing.T) {
+	web, api := freePorts(t)
+	f := newCopyFixture(t, "", map[string]string{"API_URL": local(api), "HEALTH": local(web)})
+	dir, out := f.copyDir(t, "one", Configuration{AutoPort: true})
+	status, env := f.start(t, "one", "app", dir, out)
+	if status.URL != loop(status.Port) {
+		t.Fatalf("url = %q", status.URL)
+	}
+	wantEnv(t, env, map[string]string{"API_URL": local(api + 100), "HEALTH": local(web + 100)})
+
+	// A url with its own number and no port: the server keeps that number.
+	dir, out = f.copyDir(t, "two", Configuration{AutoPort: true, URL: local(web), Env: map[string]string{"DELEGIENT_PREVIEW_LISTEN": itoa(web)}})
+	status, env = f.start(t, "two", "app", dir, out)
+	if status.URL != local(web) || env["HEALTH"] != local(web) {
+		t.Fatalf("url = %q HEALTH = %q", status.URL, env["HEALTH"])
+	}
+}
+
+func TestPreviewInASubfolderReadsTheCopyRoot(t *testing.T) {
+	web, _ := freePorts(t)
+	f := newCopyFixture(t, "", nil)
+	dir, out := f.copyDir(t, "one", Configuration{Port: web, Cwd: "apps/web", RuntimeArgs: []string{"${PORT}"}})
+	if err := os.MkdirAll(filepath.Join(dir, "apps", "web"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := f.start(t, "one", "app", dir, out); status.Port != web+100 {
+		t.Fatalf("port = %d", status.Port)
+	}
+}
+
+// The main folder, a session that is no worker's and a damaged registry start
+// the preview as configured.
+func TestPreviewUnmoved(t *testing.T) {
+	web, api := freePorts(t)
+	configure := func(t *testing.T) (*copyFixture, Configuration) {
+		return fullSetup(t, web, api), Configuration{Port: web, RuntimeArgs: []string{"${PORT}"}}
+	}
+	for name, setup := range map[string]func(*testing.T, *copyFixture, Configuration) (domain.ProjectID, string, string){
+		"main folder": func(t *testing.T, f *copyFixture, cfg Configuration) (domain.ProjectID, string, string) {
+			tmp, out := f.copyDir(t, "one", cfg)
+			data, err := os.ReadFile(filepath.Join(tmp, ".delegient", "launch.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(f.main, ".delegient", "launch.json"), string(data))
+			return "app", f.main, out
+		},
+		"orchestrator": func(t *testing.T, f *copyFixture, cfg Configuration) (domain.ProjectID, string, string) {
+			dir, out := f.copyDir(t, "one", cfg)
+			return "", dir, out
+		},
+		"damaged registry": func(t *testing.T, f *copyFixture, cfg Configuration) (domain.ProjectID, string, string) {
+			dir, out := f.copyDir(t, "one", cfg)
+			writeFile(t, filepath.Join(f.registry, "registry.json"), "{broken")
+			return "app", dir, out
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, cfg := configure(t)
+			project, dir, out := setup(t, f, cfg)
+			status, env := f.start(t, "one", project, dir, out)
+			wantEnv(t, env, map[string]string{"PORT": itoa(web), "WEB_URL": local(web), "API_URL": local(api)})
+			if _, set := env["VITE_API_PORT"]; set || status.Port != web {
+				t.Fatalf("port = %d, env moved", status.Port)
+			}
+			if (name == "damaged registry") != strings.Contains(f.log.String(), "preview ports not moved") {
+				t.Fatalf("log = %s", f.log.String())
+			}
+		})
+	}
+}

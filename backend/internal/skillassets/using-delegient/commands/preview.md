@@ -92,6 +92,20 @@ create the file as routine preview setup. Do not scan unrelated ports.
 `${PORT}` is expanded in `runtimeArgs`, `url`, and `env`; Delegient also sets `PORT`,
 `DELEGIENT_PREVIEW_PORT`, and `DELEGIENT_SESSION_ID`.
 
+### Ports in a session copy
+
+A worker's copy has its own ports, so two copies can preview at once. The
+configuration's `port` moves to the copy's one only when `${PORT}` appears in
+`runtimeExecutable`, `runtimeArgs` or `env`, or the configuration has
+`autoPort`, and the number is not typed in the command. Otherwise it stays,
+everywhere. Local addresses in the project's and the configuration's `env` follow
+the copy's ports. To give a copy its own port, write `${PORT}` (or set
+`autoPort`):
+
+- Vite ignores `PORT`:
+  `"runtimeArgs": ["run", "dev", "--", "--port", "${PORT}", "--strictPort"], "port": 5173`
+- Next.js: `"runtimeArgs": ["run", "dev", "--", "--port", "${PORT}"], "port": 3000`
+
 Starting a managed preview intentionally executes project code as the owning
 session. Treat `.delegient/launch.json` like any other executable project script:
 inspect changes before running it and never start configurations introduced by

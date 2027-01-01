@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
+	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
@@ -177,6 +178,7 @@ type Manager struct {
 	operationsMu sync.Mutex
 	operations   map[domain.SessionID]*sessionOperation
 	registryPath string
+	copyEnv      CopyEnv
 
 	onExitMu sync.Mutex
 	onExit   OnExitFunc
@@ -250,10 +252,12 @@ func (m *Manager) onExitCallback() OnExitFunc {
 }
 
 // Start loads a named configuration, replaces any existing managed server for
-// the session, and waits until the configured loopback URL responds.
+// the session, and waits until the configured loopback URL responds. project is
+// set for a worker, whose copy at workspacePath has ports of its own.
 func (m *Manager) Start(
 	ctx context.Context,
 	sessionID domain.SessionID,
+	project domain.ProjectID,
 	workspacePath string,
 	configurationName string,
 	projectEnv map[string]string,
@@ -285,7 +289,9 @@ func (m *Manager) Start(
 		return stoppedStatus(sessionID), err
 	}
 
-	port, reservation, err := reservePort(cfg.Port, cfg.AutoPort)
+	// Planned after the previous server stopped, so its port counts as free.
+	copyPorts := m.copyPorts(ctx, project, workspacePath, cfg)
+	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort)
 	if err != nil {
 		var previewErr Error
 		if errors.As(err, &previewErr) {
@@ -298,6 +304,8 @@ func (m *Manager) Start(
 			_ = reservation.Close()
 		}
 	}()
+	originalEnv := projectEnv
+	cfg, projectEnv, envPorts := copyPorts.apply(cfg, projectEnv, port)
 	targetURL, err := resolveTargetURL(cfg.URL, port)
 	if err != nil {
 		return stoppedStatus(sessionID), err
@@ -313,13 +321,20 @@ func (m *Manager) Start(
 
 	cmd := previewCommand(executable, args...)
 	cmd.Dir = workingDir
-	cmd.Env = previewEnvironment(os.Environ(), projectEnv, cfg.Env, sessionID, port)
+	cmd.Env = previewEnvironment(os.Environ(), agentlaunch.MergeEnv(envPorts, projectEnv), cfg.Env, sessionID, port)
 	logs := newLineBuffer(maxBufferedLogLines)
 	cmd.Stdout = logs
 	cmd.Stderr = logs
 
+	// Logs and errors hide the project's values as configured and as moved.
+	redacted := agentlaunch.MergeEnv(originalEnv, nil)
+	for name, value := range projectEnv {
+		if value != originalEnv[name] {
+			redacted[name+"\x00moved"] = value
+		}
+	}
 	run := &serverRun{
-		projectEnv: agentlaunch.MergeEnv(projectEnv, nil),
+		projectEnv: redacted,
 		status: Status{
 			SessionID:     sessionID,
 			State:         StateStarting,
@@ -344,7 +359,7 @@ func (m *Manager) Start(
 	if err := cmd.Start(); err != nil {
 		run.cmd = nil
 		run.status.State = StateFailed
-		run.status.Error = agentlaunch.RedactValues(fmt.Sprintf("start preview server: %v", err), projectEnv)
+		run.status.Error = agentlaunch.RedactValues(fmt.Sprintf("start preview server: %v", err), redacted)
 		return m.statusFor(run), serviceError("PREVIEW_START_FAILED", run.status.Error)
 	}
 	run.startTime = previewProcessStartTime(cmd.Process.Pid)
@@ -358,7 +373,7 @@ func (m *Manager) Start(
 	m.persistProcessesLocked()
 	m.mu.Unlock()
 	if rec := m.recorderOrNil(); rec != nil {
-		commandLine := agentlaunch.RedactValues(strings.TrimSpace(executable+" "+strings.Join(args, " ")), projectEnv)
+		commandLine := agentlaunch.RedactValues(strings.TrimSpace(executable+" "+strings.Join(args, " ")), redacted)
 		id, err := rec.ServerStarted(context.WithoutCancel(ctx), domain.ServerRun{
 			SessionID: sessionID, Port: port, URL: targetURL, Command: commandLine, StartedAt: run.status.StartedAt,
 		})
@@ -883,6 +898,22 @@ func reservePort(preferred int, auto bool) (int, net.Listener, error) {
 		return 0, nil, errors.New("selected preview listener did not return a TCP address")
 	}
 	return tcpAddress.Port, listener, nil
+}
+
+// reserveCopyPort holds the port to launch on. A port a copy moved to must be
+// free on both loopback families: a terminal of the copy may listen on it in a
+// way that does not stop the IPv4 reservation.
+func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool) (int, net.Listener, error) {
+	if preferred != configured && !copyenv.PortFree(ctx, preferred) {
+		if !auto {
+			return 0, nil, serviceError(
+				"PREVIEW_PORT_IN_USE",
+				fmt.Sprintf("configured preview port %d is already in use", preferred),
+			)
+		}
+		preferred = 0
+	}
+	return reservePort(preferred, auto)
 }
 
 func previewEnvironment(

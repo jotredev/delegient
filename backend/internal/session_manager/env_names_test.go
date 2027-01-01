@@ -41,7 +41,7 @@ func TestProvisionWorkspaceBlocksEnvFilesAndWritesNames(t *testing.T) {
 
 	var logs bytes.Buffer
 	manager := &Manager{workspace: adapter, logger: slog.New(slog.NewTextHandler(&logs, nil))}
-	if err := manager.provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+	if err := manager.provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, domain.KindWorker, workspace); err != nil {
 		t.Fatal(err)
 	}
 
@@ -110,7 +110,7 @@ func TestProvisionWorkspaceWithoutBlockedEnvWritesNoNamesFile(t *testing.T) {
 	runManagerGit(t, project, "commit", "-m", "include")
 	writeTestFile(t, filepath.Join(project, "other.settings"), "x")
 	workspace, adapter := newIncludedWorktree(t, project)
-	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, domain.KindWorker, workspace); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(workspace, ".delegient", "env-names.txt")); !os.IsNotExist(err) {
@@ -499,7 +499,7 @@ func TestProvisionWorkspaceNeverWritesAValueOfAnUndelimitableEnvFile(t *testing.
 			runManagerGit(t, project, "commit", "-m", "include env")
 			writeTestFile(t, filepath.Join(project, ".envrc"), content)
 			workspace, adapter := newIncludedWorktree(t, project)
-			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, domain.KindWorker, workspace); err != nil {
 				t.Fatal(err)
 			}
 			got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
@@ -628,7 +628,7 @@ func TestProvisionWorkspaceListsNamesWhenOnlySymlinksBlock(t *testing.T) {
 	project := newEnvOnlyProject(t) // no .worktreeinclude: only the symlinks entry names .env
 	workspace, adapter := newIncludedWorktree(t, project)
 	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
-	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, domain.KindWorker, workspace); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(workspace, ".env")); !os.IsNotExist(err) {
@@ -650,7 +650,7 @@ func TestProvisionWorkspaceListsAPathBlockedByBothRoutesOnce(t *testing.T) {
 	runManagerGit(t, project, "commit", "-m", "include env")
 	workspace, adapter := newIncludedWorktree(t, project)
 	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
-	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, domain.KindWorker, workspace); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
@@ -674,7 +674,7 @@ func TestProvisionWorkspaceWritesNoNamesWithoutProtection(t *testing.T) {
 			project := newEnvOnlyProject(t)
 			workspace := newIncludeWorkspace(t, project)
 			record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
-			err := (&Manager{workspace: workspaceAdapter}).provisionWorkspace(context.Background(), record, workspace)
+			err := (&Manager{workspace: workspaceAdapter}).provisionWorkspace(context.Background(), record, domain.KindWorker, workspace)
 			if err == nil {
 				t.Fatal("provisioning succeeded without a way to keep the names file out of Git")
 			}
@@ -769,7 +769,7 @@ func TestProvisionWorkspaceKeepsAListingThatDelegientDidNotWrite(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
 	writeTestFile(t, filepath.Join(project, ".delegient", "env-names.txt"), "my own notes, not a Delegient listing\n")
 	workspace, adapter := newIncludedWorktree(t, project)
-	err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace)
+	err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, domain.KindWorker, workspace)
 	if !errors.Is(err, errEnvNamesConflict) {
 		t.Fatalf("a foreign listing was not reported as a conflict: %v", err)
 	}
@@ -937,7 +937,7 @@ func TestProvisionWorkspaceNeverOpensAnEnvLinkThatLeavesTheProject(t *testing.T)
 		}
 	}
 	workspace, adapter := newIncludedWorktree(t, project)
-	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, domain.KindWorker, workspace); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
@@ -981,7 +981,7 @@ func TestSymlinksWalkFoldersNamedLikeEnvFiles(t *testing.T) {
 			}
 			workspace, adapter := newIncludedWorktree(t, project)
 			record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{"config"}}}
-			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, domain.KindWorker, workspace); err != nil {
 				t.Fatal(err)
 			}
 			info, linkErr := os.Lstat(filepath.Join(workspace, "config"))

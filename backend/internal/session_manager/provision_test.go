@@ -1331,11 +1331,11 @@ func TestPostCreateBudgetCoversTheSetupSteps(t *testing.T) {
 		t.Fatalf("no setup = %s", got)
 	}
 	// A step without its own limit adds Setup's 30-minute default.
-	if got := postCreateBudget(10*time.Minute, []string{"npm ci", " ", "# ao-timeout: 90m\nmake"}); got != 130*time.Minute {
+	if got := postCreateBudget(10*time.Minute, []string{"npm ci", " ", "# ao-timeout: 90m\nmake"}); got != 130*time.Minute+copyPlanTimeout {
 		t.Fatalf("setup budget = %s", got)
 	}
 	// A typed limit, shorter than the default too, is the step's own.
-	if got := postCreateBudget(10*time.Minute, []string{"# ao-timeout: 5m\nnpm ci", "make"}); got != 45*time.Minute {
+	if got := postCreateBudget(10*time.Minute, []string{"# ao-timeout: 5m\nnpm ci", "make"}); got != 45*time.Minute+copyPlanTimeout {
 		t.Fatalf("setup budget with a short step = %s", got)
 	}
 }
@@ -1364,10 +1364,10 @@ func TestRESTSpawnBudgetCoversItsSetupSteps(t *testing.T) {
 	var extended time.Duration
 	ctx := ports.WithSpawnRequestBudget(context.Background(), time.Minute, func(total time.Duration) { extended = total })
 	_, _, _, _ = m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
-	if want := 121 * time.Minute; probe.budget < want-time.Minute || probe.budget > want {
+	if want := 121*time.Minute + copyPlanTimeout; probe.budget < want-time.Minute || probe.budget > want {
 		t.Fatalf("spawn budget = %s, want about %s (1m + 90m + 30m)", probe.budget, want)
 	}
-	if extended != 121*time.Minute+time.Second {
+	if extended != 121*time.Minute+copyPlanTimeout+time.Second {
 		t.Fatalf("request deadline extended to %s, want just past the spawn's own", extended)
 	}
 }
@@ -1382,7 +1382,7 @@ func TestRESTRestoreExtendsItsBudgetOnlyWhenItRunsSetup(t *testing.T) {
 		want      time.Duration
 	}{
 		{"worktree kept", false, 0},
-		{"worktree recreated", true, 91*time.Minute + time.Second},
+		{"worktree recreated", true, 91*time.Minute + copyPlanTimeout + time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, st, _, _ := newManager()
