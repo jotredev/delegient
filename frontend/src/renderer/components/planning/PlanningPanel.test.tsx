@@ -21,7 +21,13 @@ const h = vi.hoisted(() => ({
 	draft: vi.fn(),
 	from: vi.fn(),
 	reducedMotion: false,
+	failIdeas: false,
+	planningDocument: vi.fn(async (_request: unknown) => ({ done: true })),
 }));
+vi.mock("../../lib/bridge", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../lib/bridge")>();
+	return { ...actual, aoBridge: { ...actual.aoBridge, planningDocument: h.planningDocument } };
+});
 vi.mock("gsap", () => ({
 	default: {
 		context: (build: () => void) => {
@@ -43,7 +49,11 @@ vi.mock("../../lib/api-client", async (importOriginal) => ({
 			if (h.holdReads) await new Promise(() => {});
 			if (h.failReads) return { error: { code: "INTERNAL", message: "boom" } };
 			if (path.endsWith("/planning/chats")) return { data: { chats: h.chats } };
-			if (path.endsWith("/planning/ideas")) return { data: { ideas: h.ideas } };
+			if (path === "/api/v1/planning/ideas/{ideaId}") return { data: { idea: { title: "Open", document: "# Open plan" } } };
+			if (path.endsWith("/planning/ideas")) {
+				if (h.failIdeas) return { error: { code: "INTERNAL", message: "boom" } };
+				return { data: { ideas: h.ideas } };
+			}
 			return { data: undefined };
 		}),
 		POST: h.post,
@@ -112,11 +122,12 @@ const idea = (id: string, extra: Record<string, unknown> = {}) => ({
 
 function show(node: ReactNode) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-	return render(
+	const view = render(
 		<QueryClientProvider client={client}>
 			<TooltipProvider>{node}</TooltipProvider>
 		</QueryClientProvider>,
 	);
+	return { ...view, client };
 }
 
 beforeEach(() => {
@@ -129,6 +140,8 @@ beforeEach(() => {
 	h.draft.mockReset();
 	h.from.mockReset();
 	h.reducedMotion = false;
+	h.failIdeas = false;
+	h.planningDocument.mockClear();
 	h.post.mockReset().mockResolvedValue({ data: {} });
 	h.del.mockReset().mockResolvedValue({ data: {} });
 	h.patch.mockReset().mockResolvedValue({ data: {} });
@@ -259,6 +272,94 @@ describe("planning column", () => {
 		};
 		expect(await items("First")).toEqual(["Rename chat", "Delete chat"]);
 		expect(await items("Second")).toEqual(["Rename chat", "Resume chat", "Delete chat"]);
+	});
+
+	it("downloads a plan from its row through the document bridge", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Open", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole("button", { name: "Options for Open" }));
+		await user.click(screen.getByRole("menuitem", { name: "Download .md" }));
+		await waitFor(() => expect(h.planningDocument).toHaveBeenCalledWith({ action: "save", ideaId: "Open", title: "Open", content: "# Open plan" }));
+	});
+
+	const deleteFromRow = async (user: ReturnType<typeof userEvent.setup>, confirm: "Delete" | "Cancel") => {
+		await user.click(await screen.findByRole("button", { name: "Options for Built" }));
+		await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+		const dialog = await screen.findByRole("dialog", { name: /Delete “Built”/ });
+		await user.click(within(dialog).getByRole("button", { name: confirm }));
+	};
+
+	it("deletes a plan from its row only after confirming, and stays on the chat", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Built", "s1", "done")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		await deleteFromRow(user, "Cancel");
+		expect(h.del).not.toHaveBeenCalled();
+		await deleteFromRow(user, "Delete");
+		await waitFor(() => expect(h.del).toHaveBeenCalledWith("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: "Built" } } }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+		expect(h.navigate).not.toHaveBeenCalled();
+	});
+
+	it("leaves the document of a plan it deletes, for its chat", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Built", "s1", "done")];
+		h.pathname = "/projects/app/planning/ideas/Built";
+		// The list refreshes before the delete settles, so the row is gone by then.
+		h.del.mockImplementation(async () => {
+			h.ideas = [];
+			return { data: {} };
+		});
+		show(<PlanningChatList projectId="app" />);
+		await deleteFromRow(userEvent.setup(), "Delete");
+		await waitFor(() =>
+			expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId: "app", sessionId: "s1" } }),
+		);
+	});
+
+	it("says the plans failed to load instead of showing chats without plans", async () => {
+		h.chats = [chat("s1", "First", { ideaCount: 2, awaitingAnswer: true })];
+		h.failIdeas = true;
+		show(<PlanningChatList projectId="app" />);
+		await list();
+		expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the plans");
+		expect(toggle("First")).toHaveTextContent("2");
+		expect(toggle("First")).toHaveAccessibleName(/needs you/i);
+		expect(toggle("First")).toBeDisabled();
+		h.failIdeas = false;
+		h.ideas = [plan("Only", "s1")];
+		await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+		await waitFor(() => expect(toggle("First")).toBeEnabled());
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
+	it("keeps the plans it had when a later load fails", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		const { client } = show(<PlanningChatList projectId="app" />);
+		await screen.findByRole("button", { name: /^Only/ });
+		h.failIdeas = true;
+		await client.invalidateQueries();
+		expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the plans");
+		expect(screen.getByRole("button", { name: /^Only/ })).toBeInTheDocument();
+	});
+
+	it("keeps the room of the options button, so hovering moves nothing", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		for (const name of ["Options for First", "Options for Only"]) {
+			const options = await screen.findByRole("button", { name });
+			expect(options).toHaveClass("opacity-0");
+			expect(options.className).not.toMatch(/(^|[\s:])(w-\d|px-0)/);
+		}
 	});
 
 	it("leaves no empty row for a new chat, and one list for every state", async () => {

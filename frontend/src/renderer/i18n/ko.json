@@ -6996,6 +6996,7 @@
 	"planning.panel.loading": "불러오는 중…",
 	"planning.panel.retry": "다시 시도",
 	"planning.panel.chatsFailed": "채팅을 불러오지 못했습니다",
+	"planning.panel.plansFailed": "계획을 불러오지 못했습니다",
 	"planning.panel.ideasFailed": "아이디어를 불러오지 못했습니다",
 	"planning.panel.actionFailed": "실패했습니다. 다시 시도하세요.",
 	"planning.panel.options": "옵션",

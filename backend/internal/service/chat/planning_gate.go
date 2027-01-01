@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -19,6 +20,37 @@ func (s *Service) requireOpenChat(ctx context.Context, id domain.SessionID) erro
 		return nil
 	}
 	return s.chatGate.RequireOpenChat(ctx, id)
+}
+
+// HasQueued reports a message still waiting to be sent.
+func (s *Service) HasQueued(ctx context.Context, id domain.SessionID) (bool, error) {
+	conversation, err := s.store.ConversationForSession(ctx, id)
+	if errors.Is(err, domain.ErrNoConversation) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = s.store.NextQueuedTurn(ctx, conversation.ID)
+	if errors.Is(err, domain.ErrNoQueuedTurn) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// HasLiveWork reports a running turn, or a card still waiting on the person.
+func (s *Service) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error) {
+	conversation, err := s.store.ConversationForSession(ctx, id)
+	if errors.Is(err, domain.ErrNoConversation) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if controller, err := s.Controller(id); err == nil && controller.busy() {
+		return true, nil
+	}
+	return s.store.HasPendingConversationInteractions(ctx, conversation.ID)
 }
 
 // requireOpenChat guards the dispatches a controller makes on its own, which

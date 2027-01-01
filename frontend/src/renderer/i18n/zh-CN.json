@@ -6978,6 +6978,7 @@
 	"planning.panel.loading": "加载中…",
 	"planning.panel.retry": "重试",
 	"planning.panel.chatsFailed": "无法加载聊天",
+	"planning.panel.plansFailed": "无法加载计划",
 	"planning.panel.ideasFailed": "无法加载想法",
 	"planning.panel.actionFailed": "操作失败，请重试。",
 	"planning.panel.options": "选项",

@@ -23,6 +23,8 @@ type ChatRowProps = {
 	projectId: string;
 	chat: PlanningChat;
 	plans: PlanningIdea[];
+	/** The plans could not be listed yet: the row goes by what the chat says. */
+	plansUnknown: boolean;
 	active: boolean;
 	unfolded: boolean;
 	activeIdea?: string;
@@ -31,7 +33,7 @@ type ChatRowProps = {
 	onDeleted: () => void;
 };
 
-function ChatRow({ projectId, chat, plans, active, unfolded, activeIdea, onOpen, onToggle, onDeleted }: ChatRowProps) {
+function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activeIdea, onOpen, onToggle, onDeleted }: ChatRowProps) {
 	const { t } = useTranslation();
 	const { close, resume, remove, rename } = usePlanningChatActions();
 	const [draft, setDraft] = useState<string>();
@@ -41,7 +43,8 @@ function ChatRow({ projectId, chat, plans, active, unfolded, activeIdea, onOpen,
 	const title = chat.title || t("planning.panel.untitledChat");
 	const withAgent = t("planning.panel.chatWith", { agent: agentLabel(chat.harness) });
 	const dimmed = chat.closed || chat.implemented;
-	const needsYou = plans.some((plan) => plan.status === "needs_you");
+	const count = plansUnknown ? chat.ideaCount : plans.length;
+	const needsYou = plansUnknown ? chat.awaitingAnswer : plans.some((plan) => plan.status === "needs_you");
 	const commit = () => {
 		if (draft === undefined) return;
 		setDraft(undefined);
@@ -140,14 +143,15 @@ function ChatRow({ projectId, chat, plans, active, unfolded, activeIdea, onOpen,
 						</DropdownMenuContent>
 					</DropdownMenu>
 				) : null}
-				{plans.length > 0 ? (
+				{count > 0 ? (
 					<Button
 						type="button"
 						variant="quiet"
 						size="sm"
 						aria-expanded={unfolded}
-						aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count: plans.length })}
+						aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count })}
 						className="shrink-0 gap-1 px-1.5 text-xs text-muted-foreground tabular-nums"
+						disabled={plansUnknown}
 						onClick={onToggle}
 					>
 						{needsYou && !unfolded ? (
@@ -155,7 +159,7 @@ function ChatRow({ projectId, chat, plans, active, unfolded, activeIdea, onOpen,
 						) : (
 							<ListTodo aria-hidden="true" />
 						)}
-						{plans.length}
+						{count}
 						{unfolded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
 					</Button>
 				) : null}
@@ -231,10 +235,21 @@ export function PlanningChatList({ projectId }: { projectId: string }) {
 				<span className="min-w-0 flex-1 truncate text-foreground">{t("planning.panel.allPlans")}</span>
 				<span className="text-xs text-muted-foreground tabular-nums">{ideas.data?.length ?? "…"}</span>
 			</Pressable>
+			{ideas.isError && !chats.isError ? (
+				<div role="alert" className="flex flex-col items-start gap-1 px-2.5 py-2 text-xs text-destructive">
+					{t("planning.panel.plansFailed")}
+					<Button type="button" size="xs" variant="secondary" onClick={() => void ideas.refetch()}>
+						{t("planning.panel.retry")}
+					</Button>
+				</div>
+			) : null}
 			{chats.isError ? (
 				<div role="alert" className="flex flex-col items-start gap-1 px-2.5 py-2 text-xs text-destructive">
 					{t("planning.panel.chatsFailed")}
-					<Button type="button" size="xs" variant="secondary" onClick={() => void chats.refetch()}>
+					<Button type="button" size="xs" variant="secondary" onClick={() => {
+							void chats.refetch();
+							if (ideas.isError) void ideas.refetch();
+						}}>
 						{t("planning.panel.retry")}
 					</Button>
 				</div>
@@ -252,6 +267,7 @@ export function PlanningChatList({ projectId }: { projectId: string }) {
 								projectId={projectId}
 								chat={chat}
 								plans={plansOf(chat.sessionId)}
+								plansUnknown={ideas.data === undefined}
 								active={chat.sessionId === activeChat}
 								activeIdea={activeIdea}
 								unfolded={chat.sessionId === unfolded}

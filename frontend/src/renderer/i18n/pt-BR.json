@@ -7212,6 +7212,7 @@
 	"planning.panel.loading": "Carregando…",
 	"planning.panel.retry": "Tentar novamente",
 	"planning.panel.chatsFailed": "Não foi possível carregar os chats",
+	"planning.panel.plansFailed": "Não foi possível carregar os planos",
 	"planning.panel.ideasFailed": "Não foi possível carregar as ideias",
 	"planning.panel.actionFailed": "Não deu certo. Tente novamente.",
 	"planning.panel.options": "Opções",

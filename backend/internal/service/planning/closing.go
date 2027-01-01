@@ -2,6 +2,7 @@ package planning
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -59,6 +60,17 @@ func (s *Service) RequireOpenChat(ctx context.Context, id domain.SessionID) erro
 	return apierr.Conflict("PLANNING_CHAT_IMPLEMENTED", "Every plan of this chat is implemented; unmark one to continue it", nil)
 }
 
+// Chats is what the chat service knows about a planning conversation.
+type Chats interface {
+	// HasLiveWork reports a running turn or a card still waiting on the person.
+	HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error)
+	HasQueued(ctx context.Context, id domain.SessionID) (bool, error)
+	DrainQueued(ctx context.Context, id domain.SessionID) error
+}
+
+// SetChats late-binds the chat service. Call it before serving.
+func (s *Service) SetChats(chats Chats) { s.chats = chats }
+
 // SettleChat closes a chat whose plans are all implemented, once its agent stops
 // answering, and reopens one Planning closed when that is no longer so.
 func (s *Service) SettleChat(ctx context.Context, id domain.SessionID) error {
@@ -73,52 +85,109 @@ func (s *Service) SettleChat(ctx context.Context, id domain.SessionID) error {
 		return err
 	}
 	if implemented {
-		if rec.IsTerminated || answering(rec) {
-			return nil
-		}
-		// Recorded first: a daemon stopping here still knows it closed the chat.
-		if err := s.store.SetPlanningChatClosedImplemented(ctx, id, rec.ProjectID, true, s.now()); err != nil {
-			return err
-		}
-		_, err = s.sessions.Kill(ctx, id)
-		return err
+		return s.closeChat(ctx, rec)
 	}
-	state, err := s.store.PlanningChatState(ctx, id)
-	if err != nil || !state.ClosedImplemented {
-		return err
-	}
-	if err := s.store.SetPlanningChatClosedImplemented(ctx, id, rec.ProjectID, false, s.now()); err != nil {
-		return err
-	}
-	if !rec.IsTerminated {
+	return s.reopenChat(ctx, rec)
+}
+
+func (s *Service) closeChat(ctx context.Context, rec domain.SessionRecord) error {
+	if rec.IsTerminated {
 		return nil
 	}
-	_, err = s.sessions.Restore(ctx, id)
+	if busy, err := s.answering(ctx, rec); err != nil || busy {
+		return err
+	}
+	// Recorded first: a daemon stopping here still knows it closed the chat.
+	if err := s.store.SetPlanningChatClosedImplemented(ctx, rec.ID, rec.ProjectID, true, s.now()); err != nil {
+		return err
+	}
+	// Stopping the agent fails its queued messages, so it stays up while one waits.
+	if queued, err := s.hasQueued(ctx, rec.ID); err != nil || queued {
+		return err
+	}
+	_, err := s.sessions.Kill(ctx, rec.ID)
 	return err
 }
 
-// answering reports whether the agent is in the middle of a response, including
-// one that waits on a card.
-func answering(rec domain.SessionRecord) bool {
+// reopenChat keeps the mark until the chat is open again, so a failure is
+// retried by the next sweep.
+func (s *Service) reopenChat(ctx context.Context, rec domain.SessionRecord) error {
+	state, err := s.store.PlanningChatState(ctx, rec.ID)
+	if err != nil || !state.ClosedImplemented {
+		return err
+	}
+	if rec.IsTerminated {
+		if _, err := s.sessions.Restore(ctx, rec.ID); err != nil {
+			return err
+		}
+	} else if queued, err := s.hasQueued(ctx, rec.ID); err != nil {
+		return err
+	} else if queued {
+		if err := s.chats.DrainQueued(ctx, rec.ID); err != nil {
+			return err
+		}
+	}
+	return s.store.SetPlanningChatClosedImplemented(ctx, rec.ID, rec.ProjectID, false, s.now())
+}
+
+func (s *Service) hasQueued(ctx context.Context, id domain.SessionID) (bool, error) {
+	if s.chats == nil {
+		return false, nil
+	}
+	return s.chats.HasQueued(ctx, id)
+}
+
+// answering reports whether the agent is in the middle of a response. A waiting
+// session counts only with a live turn or card: a turn that ended asking to sign
+// in waits too.
+func (s *Service) answering(ctx context.Context, rec domain.SessionRecord) (bool, error) {
 	switch rec.Activity.State {
-	case domain.ActivityActive, domain.ActivityWaitingInput, domain.ActivityBlocked:
-		return true
+	case domain.ActivityActive:
+		return true, nil
+	case domain.ActivityWaitingInput, domain.ActivityBlocked:
+		if s.chats == nil {
+			return true, nil
+		}
+		return s.chats.HasLiveWork(ctx, rec.ID)
 	default:
-		return rec.ProvisionState.IsProvisioning()
+		return rec.ProvisionState.IsProvisioning(), nil
 	}
 }
 
-// SettleChats settles every planning chat of a project.
+// SettleChats settles every planning chat of a project. It reads the project
+// once and looks again only at the chats about to change.
 func (s *Service) SettleChats(ctx context.Context, projectID domain.ProjectID) {
+	warn := func(err error) { s.log.Warn("planning: settle chats", "project", projectID, "error", err) }
 	sessions, err := s.store.ListSessions(ctx, projectID)
 	if err != nil {
-		s.log.Warn("planning: settle chats", "project", projectID, "error", err)
+		warn(err)
 		return
 	}
+	sessions = slices.DeleteFunc(sessions, func(rec domain.SessionRecord) bool { return rec.Kind != domain.KindPlanner })
+	if len(sessions) == 0 {
+		return
+	}
+	ideas, err := s.ideaViews(ctx, projectID)
+	if err != nil {
+		warn(err)
+		return
+	}
+	implemented := implementedChats(ideas)
 	for _, rec := range sessions {
-		if rec.Kind == domain.KindPlanner {
-			s.settleAfterWrite(ctx, rec.ID)
+		if implemented[rec.ID] && rec.IsTerminated {
+			continue
 		}
+		if !implemented[rec.ID] {
+			state, err := s.store.PlanningChatState(ctx, rec.ID)
+			if err != nil {
+				warn(err)
+				continue
+			}
+			if !state.ClosedImplemented {
+				continue
+			}
+		}
+		s.settleAfterWrite(ctx, rec.ID)
 	}
 }
 

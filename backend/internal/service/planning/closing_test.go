@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -288,5 +289,115 @@ func TestChatsSayWhenTheyAreImplemented(t *testing.T) {
 	}
 	if len(chats) != 1 || !chats[0].Implemented || chats[0].AwaitingAnswer || chats[0].Status != "closed" {
 		t.Fatalf("chats = %+v", chats)
+	}
+}
+
+// fakeChats is what the chat service knows about a conversation.
+type fakeChats struct {
+	live, queued bool
+	drained      int
+}
+
+func (c *fakeChats) HasLiveWork(context.Context, domain.SessionID) (bool, error) { return c.live, nil }
+
+func (c *fakeChats) HasQueued(context.Context, domain.SessionID) (bool, error) { return c.queued, nil }
+
+func (c *fakeChats) DrainQueued(context.Context, domain.SessionID) error {
+	c.drained++
+	c.queued = false
+	return nil
+}
+
+func (f *fixture) conversations() *fakeChats {
+	chats := &fakeChats{}
+	f.svc.SetChats(chats)
+	return chats
+}
+
+// Stopping the agent would fail the queued message, so it stays running.
+func TestAQueuedMessageWaitsAndLeavesWhenThePlanIsUnmarked(t *testing.T) {
+	f := newFixture(t)
+	chats := f.conversations()
+	idea := f.idea()
+	chats.queued = true
+	f.done(idea.ID, true)
+	if f.takesMessages(f.chat) || len(f.agents.killed) != 0 {
+		t.Fatalf("killed = %v with a message queued; or it still takes messages", f.agents.killed)
+	}
+	if chats.drained != 0 {
+		t.Fatal("the queued message left while implemented")
+	}
+	f.done(idea.ID, false)
+	if chats.drained != 1 {
+		t.Fatalf("drained = %d after unmarking", chats.drained)
+	}
+}
+
+// A turn that ended asking to sign in leaves the chat waiting, not answering.
+func TestAnImplementedChatWaitsOnlyForALiveTurn(t *testing.T) {
+	for name, live := range map[string]bool{"sign-in": false, "card": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			chats := f.conversations()
+			chats.live = live
+			idea := f.idea()
+			f.activity(f.chat, domain.ActivityWaitingInput)
+			f.done(idea.ID, true)
+			if got := f.record(f.chat).IsTerminated; got == live {
+				t.Fatalf("terminated = %v with live = %v", got, live)
+			}
+		})
+	}
+	t.Run("screen", func(t *testing.T) {
+		f := newFixture(t)
+		chats := f.conversations()
+		chats.queued = true
+		idea := f.idea()
+		f.activity(f.chat, domain.ActivityWaitingInput)
+		f.done(idea.ID, true)
+		list, err := f.svc.Chats(context.Background(), "p")
+		if err != nil || len(list) != 1 || list[0].Status != "idle" {
+			t.Fatalf("chats = %+v, %v; want idle so the composer goes", list, err)
+		}
+	})
+}
+
+func TestAChatThatFailsToReopenIsRetried(t *testing.T) {
+	f := newFixture(t)
+	idea := f.idea()
+	f.done(idea.ID, true)
+	f.agents.restoreErr = errors.New("folder unavailable")
+	f.done(idea.ID, false)
+	if !f.record(f.chat).IsTerminated {
+		t.Fatal("restored through an error")
+	}
+	f.agents.restoreErr = nil
+	f.svc.SettleChats(context.Background(), "p")
+	if f.record(f.chat).IsTerminated {
+		t.Fatal("the next sweep did not reopen the chat")
+	}
+}
+
+// countingStore counts the project-wide reads a sweep makes.
+type countingStore struct {
+	planning.Store
+	reads int
+}
+
+func (s *countingStore) ListPlanningIdeas(ctx context.Context, project domain.ProjectID) ([]domain.PlanningIdea, error) {
+	s.reads++
+	return s.Store.ListPlanningIdeas(ctx, project)
+}
+
+func TestASweepReadsTheProjectOnce(t *testing.T) {
+	f := newFixture(t)
+	for i := range 5 {
+		f.save(f.namedChat("Quiero algo", "Quiero algo"), fmt.Sprintf("Plan %d", i), "")
+	}
+	store := &countingStore{Store: f.store}
+	svc := planning.New(planning.Deps{Store: store, Sessions: f.agents, Messenger: f.agents, DataDir: f.dir})
+	svc.SettleChats(context.Background(), "p")
+	if store.reads != 1 {
+		t.Fatalf("idea lists = %d, want 1", store.reads)
 	}
 }

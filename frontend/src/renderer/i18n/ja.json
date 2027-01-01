@@ -6996,6 +6996,7 @@
 	"planning.panel.loading": "読み込み中…",
 	"planning.panel.retry": "再試行",
 	"planning.panel.chatsFailed": "チャットを読み込めませんでした",
+	"planning.panel.plansFailed": "プランを読み込めませんでした",
 	"planning.panel.ideasFailed": "アイデアを読み込めませんでした",
 	"planning.panel.actionFailed": "実行できませんでした。もう一度お試しください。",
 	"planning.panel.options": "オプション",

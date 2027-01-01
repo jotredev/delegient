@@ -6976,6 +6976,7 @@
 	"planning.panel.loading": "Yükleniyor…",
 	"planning.panel.retry": "Yeniden dene",
 	"planning.panel.chatsFailed": "Sohbetler yüklenemedi",
+	"planning.panel.plansFailed": "Planlar yüklenemedi",
 	"planning.panel.ideasFailed": "Fikirler yüklenemedi",
 	"planning.panel.actionFailed": "İşlem yapılamadı. Yeniden deneyin.",
 	"planning.panel.options": "Seçenekler",

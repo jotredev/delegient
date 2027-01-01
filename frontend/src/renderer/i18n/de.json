@@ -6996,6 +6996,7 @@
 	"planning.panel.loading": "Wird geladen…",
 	"planning.panel.retry": "Erneut versuchen",
 	"planning.panel.chatsFailed": "Die Chats konnten nicht geladen werden",
+	"planning.panel.plansFailed": "Pläne konnten nicht geladen werden",
 	"planning.panel.ideasFailed": "Die Ideen konnten nicht geladen werden",
 	"planning.panel.actionFailed": "Das hat nicht geklappt. Versuche es noch einmal.",
 	"planning.panel.options": "Optionen",

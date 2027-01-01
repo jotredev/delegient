@@ -105,6 +105,7 @@ type Service struct {
 	fileMu sync.Mutex
 	// settleMu keeps one chat from being closed and reopened at once.
 	settleMu sync.Mutex
+	chats    Chats
 
 	cards Cards
 	// waiting holds, by question ID, the questions an agent is waiting on.

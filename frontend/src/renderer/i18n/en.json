@@ -6976,6 +6976,7 @@
 	"planning.panel.loading": "Loading…",
 	"planning.panel.retry": "Retry",
 	"planning.panel.chatsFailed": "Couldn’t load the chats",
+	"planning.panel.plansFailed": "Couldn’t load the plans",
 	"planning.panel.ideasFailed": "Couldn’t load the ideas",
 	"planning.panel.actionFailed": "That didn’t work. Try again.",
 	"planning.panel.options": "Options",

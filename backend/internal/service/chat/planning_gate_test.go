@@ -106,4 +106,21 @@ func TestAQueuedMessageStaysPendingOnceTheChatIsImplemented(t *testing.T) {
 	if err != nil || turn.State != domain.TurnStateQueued {
 		t.Fatalf("follow-up = %+v, %v; want still queued", turn, err)
 	}
+	// Reopened, Planning sends what waited.
+	if waiting, err := h.svc.HasQueued(ctx, testSession); err != nil || !waiting {
+		t.Fatalf("HasQueued = %v, %v", waiting, err)
+	}
+	if live, err := h.svc.HasLiveWork(ctx, testSession); err != nil || live {
+		t.Fatalf("HasLiveWork = %v, %v after the turn ended", live, err)
+	}
+	gate.closed.Store(false)
+	if err := h.svc.DrainQueued(ctx, testSession); err != nil {
+		t.Fatal(err)
+	}
+	if sent := h.conv.sentTexts(); len(sent) != 2 {
+		t.Fatalf("provider got %v after reopening", sent)
+	}
+	if live, err := h.svc.HasLiveWork(ctx, testSession); err != nil || !live {
+		t.Fatalf("HasLiveWork = %v, %v with a turn running", live, err)
+	}
 }

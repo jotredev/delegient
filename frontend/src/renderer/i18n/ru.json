@@ -7417,6 +7417,7 @@
 	"planning.panel.loading": "Загрузка…",
 	"planning.panel.retry": "Повторить",
 	"planning.panel.chatsFailed": "Не удалось загрузить чаты",
+	"planning.panel.plansFailed": "Не удалось загрузить планы",
 	"planning.panel.ideasFailed": "Не удалось загрузить идеи",
 	"planning.panel.actionFailed": "Не получилось. Повторите попытку.",
 	"planning.panel.options": "Действия",

@@ -130,6 +130,15 @@ func (s *Service) Chats(ctx context.Context, projectID domain.ProjectID) ([]Chat
 		}
 		view := chatView(rec, ideaCount[rec.ID], pending[rec.ID])
 		view.Implemented = implemented[rec.ID]
+		if view.Implemented && !view.Closed {
+			busy, err := s.answering(ctx, rec)
+			if err != nil {
+				return nil, fmt.Errorf("planning: list chats: %w", err)
+			}
+			if !busy {
+				view.Status = chatIdle
+			}
+		}
 		out = append(out, view)
 	}
 	slices.SortStableFunc(out, func(a, b ChatView) int { return b.UpdatedAt.Compare(a.UpdatedAt) })

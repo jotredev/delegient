@@ -1438,6 +1438,7 @@ func Run(buildVersion string) (retErr error) {
 	planningSvc.SetCards(chatSvc)
 	chatSvc.SetPlanningAnswers(planningSvc)
 	chatSvc.SetChatGate(planningSvc)
+	planningSvc.SetChats(chatSvc)
 	sessionSvc.SetPlanningChats(planningSvc)
 	chatSvc.SetControllerStartedObserver(func(id domain.SessionID) {
 		// Off the start path: delivering sends to the chat that is starting.

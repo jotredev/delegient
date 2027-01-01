@@ -30,10 +30,11 @@ type fakeAgents struct {
 	sends   int
 	sendErr error
 	// stopped is a chat left open with nobody running it, as after a restart.
-	stopped   bool
-	resumed   []domain.SessionID
-	killed    []domain.SessionID
-	resumeErr error
+	stopped    bool
+	resumed    []domain.SessionID
+	killed     []domain.SessionID
+	resumeErr  error
+	restoreErr error
 	// startsOnResume leaves the agent running even though resume reported resumeErr.
 	startsOnResume bool
 	order          []string
@@ -45,6 +46,9 @@ func (f *fakeAgents) Spawn(context.Context, ports.SpawnConfig) (domain.Session, 
 
 func (f *fakeAgents) Restore(ctx context.Context, id domain.SessionID) (sessionsvc.RestoreOutcome, error) {
 	f.restored = append(f.restored, id)
+	if f.restoreErr != nil {
+		return sessionsvc.RestoreOutcome{}, f.restoreErr
+	}
 	rec, _, err := f.store.GetSession(ctx, id)
 	if err != nil {
 		return sessionsvc.RestoreOutcome{}, err

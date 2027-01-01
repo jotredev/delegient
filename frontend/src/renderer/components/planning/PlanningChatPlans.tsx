@@ -18,9 +18,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PLAN_STATUS_LABEL, PlanSteps } from "./PlanSteps";
 import { useDeletePlanningIdea, useUpdatePlanningIdea, type PlanningIdea } from "./usePlanning";
 
-/** Row actions take no room until the row is hovered or focused. */
+/** Row actions always keep their room and only show on hover or focus, so nothing shifts. */
 export const ROW_MENU_CLASS =
-	"w-0 shrink-0 overflow-hidden px-0 opacity-0 group-focus-within/row:w-6 group-focus-within/row:opacity-100 group-hover/row:w-6 group-hover/row:opacity-100 data-[state=open]:w-6 data-[state=open]:opacity-100";
+	"shrink-0 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 data-[state=open]:opacity-100";
 
 async function downloadPlan(plan: PlanningIdea) {
 	const { data, error } = await apiClient.GET("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: plan.id } } });
@@ -39,6 +39,10 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 	const renaming = useRef(false);
 	const failed = () => useUiStore.getState().showGlobalToast(t("planning.panel.actionFailed"));
 	const open = () => void navigate({ to: "/projects/$projectId/planning/ideas/$ideaId", params: { projectId, ideaId: plan.id } });
+	const leaveDocument = () =>
+		void (plan.chatSessionId
+			? navigate({ to: "/projects/$projectId/planning/chats/$sessionId", params: { projectId, sessionId: plan.chatSessionId } })
+			: navigate({ to: "/projects/$projectId/planning", params: { projectId } }));
 	const commit = () => {
 		if (draft === undefined) return;
 		setDraft(undefined);
@@ -146,7 +150,16 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 				destructive
 				busy={remove.isPending}
 				error={remove.isError ? t("planning.panel.actionFailed") : null}
-				onConfirm={() => remove.mutate(plan.id, { onSuccess: () => setConfirming(false) })}
+				// Not a `mutate` callback: the refreshed list can drop this row before the delete settles.
+				onConfirm={() =>
+					void remove.mutateAsync(plan.id).then(
+						() => {
+							setConfirming(false);
+							if (active) leaveDocument();
+						},
+						() => {},
+					)
+				}
 			/>
 		</li>
 	);

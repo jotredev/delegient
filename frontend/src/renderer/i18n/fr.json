@@ -7212,6 +7212,7 @@
 	"planning.panel.loading": "Chargement…",
 	"planning.panel.retry": "Réessayer",
 	"planning.panel.chatsFailed": "Impossible de charger les discussions",
+	"planning.panel.plansFailed": "Impossible de charger les plans",
 	"planning.panel.ideasFailed": "Impossible de charger les idées",
 	"planning.panel.actionFailed": "L’action a échoué. Réessayez.",
 	"planning.panel.options": "Options",
