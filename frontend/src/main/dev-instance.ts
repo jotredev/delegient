@@ -11,8 +11,11 @@ export type DevInstance = {
 	stateDir: string;
 	runFile: string;
 	portsDir: string;
+	// The main checkout's usual port; copies have none.
+	preferredPort: number | null;
 };
 
+const MAIN_PORT = 3002;
 const FIRST_PORT = 3500;
 const PORT_COUNT = 500;
 const PATH_KEYS = ["DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_DEV_ELECTRON_DIR"] as const;
@@ -30,10 +33,11 @@ function findCheckout(from: string): { root: string; linked: boolean } | null {
 	}
 }
 
-// applyDevInstance rewrites env for a dev run started from appPath. Anything it
-// inherited that points into ~/.delegient but is not this checkout's own belongs
-// to another Delegient (the installed app, or another copy) and is dropped.
-// Returns the instance when this checkout owns its state, so it needs a port.
+// applyDevInstance rewrites env for a dev run started from appPath. A Delegient
+// terminal hands down the data, run file, profile and port of the app it belongs
+// to: the installed app's are dropped, and so are another dev copy's. Any other
+// value was passed on purpose and is kept. Real data needs
+// DELEGIENT_DEV_REAL_DATA=1, because it cannot be told apart from an inherited one.
 export function applyDevInstance(env: NodeJS.ProcessEnv, home: string, appPath: string): DevInstance | null {
 	const checkout = findCheckout(appPath);
 	if (!checkout) return null;
@@ -47,12 +51,20 @@ export function applyDevInstance(env: NodeJS.ProcessEnv, home: string, appPath: 
 		DELEGIENT_RUN_FILE: path.join(stateDir, "running.json"),
 		DELEGIENT_DEV_ELECTRON_DIR: path.join(stateDir, "electron"),
 	};
+	const installed = [delegientHome, ...["data", "running.json", "electron"].map((name) => path.join(delegientHome, name))];
+	const fromTerminal = Boolean(env.DELEGIENT_SHELL_TERMINAL || env.DELEGIENT_SESSION_ID);
+	const anotherCopys = (value: string) =>
+		fromTerminal &&
+		!isInside(stateDir === devDir ? path.join(devDir, "data") : stateDir, value) &&
+		isInside(devDir, value) &&
+		/^(run-|data$|running\.json$|electron$)/.test(path.relative(devDir, value).split(path.sep)[0] ?? "");
 
 	let inherited = false;
 	for (const key of PATH_KEYS) {
 		const value = env[key]?.trim();
-		if (!value || !isInside(delegientHome, value) || path.resolve(value) === own[key]) continue;
-		// Real data is an explicit choice; its run file and profile stay our own.
+		if (!value) continue;
+		const resolved = path.resolve(value);
+		if (resolved === own[key] || !(installed.includes(resolved) || anotherCopys(resolved))) continue;
 		if (key === "DELEGIENT_DATA_DIR" && env.DELEGIENT_DEV_REAL_DATA === "1") continue;
 		delete env[key];
 		inherited = true;
@@ -61,14 +73,17 @@ export function applyDevInstance(env: NodeJS.ProcessEnv, home: string, appPath: 
 		delete env.DELEGIENT_PORT;
 		delete env.DELEGIENT_APP_RUN_ID;
 	}
-	if (!checkout.linked) return null;
-	// Paths outside ~/.delegient are a deliberate lab setup: leave it whole.
-	const realData = env.DELEGIENT_DEV_REAL_DATA === "1";
-	if (PATH_KEYS.some((key) => env[key] && path.resolve(env[key]) !== own[key] && !(realData && key === "DELEGIENT_DATA_DIR"))) {
-		return null;
+	// The main checkout keeps main.ts's shared defaults.
+	if (checkout.linked) {
+		for (const key of PATH_KEYS) env[key] ||= own[key];
 	}
-	for (const key of PATH_KEYS) env[key] ||= own[key];
-	return { checkoutRoot: checkout.root, stateDir, runFile: own.DELEGIENT_RUN_FILE, portsDir: path.join(devDir, "ports") };
+	return {
+		checkoutRoot: checkout.root,
+		stateDir,
+		runFile: env.DELEGIENT_RUN_FILE || own.DELEGIENT_RUN_FILE,
+		portsDir: path.join(devDir, "ports"),
+		preferredPort: checkout.linked ? null : MAIN_PORT,
+	};
 }
 
 function portIsFree(port: number): Promise<boolean> {
@@ -124,6 +139,8 @@ export async function claimDevPort(instance: DevInstance, isFree: (port: number)
 		if (await usable(Number(name))) return Number(name);
 		rmSync(path.join(instance.portsDir, name), { force: true });
 	}
+	const preferred = instance.preferredPort;
+	if (preferred !== null && (await usable(preferred))) return preferred;
 	for (let port = FIRST_PORT; port < FIRST_PORT + PORT_COUNT; port += 1) {
 		if ((await isFree(port)) && claimPort(instance, port)) return port;
 	}

@@ -53,22 +53,24 @@ describe("applyDevInstance", () => {
 		expect(env.DELEGIENT_APP_RUN_ID).toBeUndefined();
 	});
 
-	it("ignores another copy's dev state", () => {
+	it("ignores another dev copy's state inherited through its terminal", () => {
 		const other: NodeJS.ProcessEnv = {};
 		applyDevInstance(other, home, checkout("one", true));
-		const env: NodeJS.ProcessEnv = { ...other, DELEGIENT_PORT: "3501" };
+		const env: NodeJS.ProcessEnv = { ...other, DELEGIENT_PORT: "3501", DELEGIENT_SHELL_TERMINAL: "1" };
 		applyDevInstance(env, home, checkout("two", true));
 		expect(env.DELEGIENT_DATA_DIR).toContain("run-two-");
 		expect(env.DELEGIENT_DEV_ELECTRON_DIR).toContain("run-two-");
 		expect(env.DELEGIENT_PORT).toBeUndefined();
 	});
 
-	it("keeps explicit paths outside Delegient's home", () => {
-		const env: NodeJS.ProcessEnv = { DELEGIENT_DATA_DIR: path.join(root, "lab"), DELEGIENT_PORT: "4100" };
-		const instance = applyDevInstance(env, home, checkout("copy", true));
-		expect(env.DELEGIENT_DATA_DIR).toBe(path.join(root, "lab"));
-		expect(env.DELEGIENT_PORT).toBe("4100");
-		expect(instance).toBeNull();
+	it("keeps a folder passed on purpose, and still picks the copy's own port", () => {
+		for (const dataDir of [path.join(root, "lab"), path.join(home, ".delegient", "dev", "onboarding", "data")]) {
+			const env: NodeJS.ProcessEnv = { DELEGIENT_DATA_DIR: dataDir, DELEGIENT_PORT: "4100" };
+			const instance = applyDevInstance(env, home, checkout(`copy-${path.basename(path.dirname(dataDir))}`, true));
+			expect(env.DELEGIENT_DATA_DIR).toBe(dataDir);
+			expect(env.DELEGIENT_PORT).toBe("4100");
+			expect(instance?.preferredPort).toBeNull();
+		}
 	});
 
 	it("opens the real data only when asked, still with its own run file", () => {
@@ -81,7 +83,8 @@ describe("applyDevInstance", () => {
 
 	it("leaves the main checkout on today's defaults, minus the installed app's values", () => {
 		const env: NodeJS.ProcessEnv = installed();
-		expect(applyDevInstance(env, home, checkout("main", false))).toBeNull();
+		const instance = applyDevInstance(env, home, checkout("main", false));
+		expect(instance?.preferredPort).toBe(3002);
 		expect(env.DELEGIENT_DATA_DIR).toBeUndefined();
 		expect(env.DELEGIENT_RUN_FILE).toBeUndefined();
 		expect(env.DELEGIENT_PORT).toBeUndefined();
@@ -123,6 +126,12 @@ describe("claimDevPort", () => {
 		const other = instanceFor("other");
 		const only = async (candidate: number) => candidate === port;
 		expect(await claimDevPort(other, only)).toBe(port);
+	});
+
+	it("keeps the main checkout on 3002 unless somebody else is there", async () => {
+		const main = applyDevInstance({}, home, checkout("main", false))!;
+		expect(await claimDevPort(main, async () => true)).toBe(3002);
+		expect(await claimDevPort(main, async (port) => port !== 3002)).not.toBe(3002);
 	});
 
 	it("sees a real listener as busy", async () => {
