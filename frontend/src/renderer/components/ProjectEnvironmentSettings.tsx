@@ -71,13 +71,13 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 		});
 		if (updateError) throw apiErrorException(updateError);
 	};
-	return <>
+	return <div className="flex flex-col gap-6">
 		<VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
 			void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
 			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
 		}} />
 		<ProjectPortSettings projectId={projectId} />
-	</>;
+	</div>;
 }
 
 /**
@@ -219,7 +219,7 @@ function VariablesEditor({ initial, description, note, readOnly = false, persist
 		const timer = window.setTimeout(() => { attempted.current = key; mutation.mutate(envDraft); }, 700);
 		return () => window.clearTimeout(timer);
 	}, [activeTab, dirty, mutation, rows]); // eslint-disable-line react-hooks/exhaustive-deps
-	return <form id="project-settings-form" className="project-settings-form flex min-h-full flex-col gap-(--size-settings-section-inner-gap)" onSubmit={(event) => { event.preventDefault(); save(); }}>
+	return <form id="project-settings-form" className="project-settings-form flex flex-col gap-(--size-settings-section-inner-gap)" onSubmit={(event) => { event.preventDefault(); save(); }}>
 		<p className="px-(--settings-row-inset) text-sm leading-5 text-settings-muted">{description}</p>
 		{note ? <p className="px-(--settings-row-inset) text-sm leading-5 text-settings-muted">{note}</p> : null}
 		{readOnly ? <ProjectSettingsSection title={t("settings.project.environmentVariables")} titleHidden grouped>
