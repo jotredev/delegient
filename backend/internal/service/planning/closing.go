@@ -90,6 +90,7 @@ type Chats interface {
 	HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error)
 	HasQueued(ctx context.Context, id domain.SessionID) (bool, error)
 	DrainQueued(ctx context.Context, id domain.SessionID) error
+	CancelScheduledRetries(ctx context.Context, id domain.SessionID) error
 }
 
 // SetChats late-binds the chat service. Call it before serving.
@@ -117,6 +118,12 @@ func (s *Service) SettleChat(ctx context.Context, id domain.SessionID) error {
 func (s *Service) closeChat(ctx context.Context, rec domain.SessionRecord) error {
 	if rec.IsTerminated {
 		return nil
+	}
+	// Even a chat that stays up must not start work again on its own.
+	if s.chats != nil {
+		if err := s.chats.CancelScheduledRetries(ctx, rec.ID); err != nil {
+			return err
+		}
 	}
 	if busy, err := s.answering(ctx, rec); err != nil || busy {
 		return err

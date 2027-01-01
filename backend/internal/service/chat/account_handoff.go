@@ -60,6 +60,8 @@ type accountHandoff struct {
 	done    bool
 	retryAt time.Time
 	moved   atomic.Bool
+	// noRetry still lets a started move finish and be noted.
+	noRetry atomic.Bool
 
 	targetAccount string
 	transitionID  string
@@ -244,8 +246,54 @@ func (s *Service) claimAccountHandoffs(ctx context.Context, store accountHandoff
 	return claimed, nil
 }
 
+// cancelAccountHandoffRetries withdraws the retry of a session's handoffs,
+// including failed turns not claimed yet. It reports whether any was withdrawn.
+func (s *Service) cancelAccountHandoffRetries(ctx context.Context, id domain.SessionID) (bool, error) {
+	store, ok := s.store.(accountHandoffStore)
+	s.handoffMu.Lock()
+	wired, since := s.handoff.mover != nil, s.handoffSince
+	s.handoffMu.Unlock()
+	if !ok || !wired {
+		return false, nil
+	}
+	if recent := s.now().Add(-accountHandoffWindow); recent.After(since) {
+		since = recent
+	}
+	turns, err := store.AccountHandoffCandidateTurns(ctx, since)
+	if err != nil {
+		return false, err
+	}
+	cancelled := false
+	s.handoffMu.Lock()
+	defer s.handoffMu.Unlock()
+	if s.handoffs == nil {
+		s.handoffs = map[string]*accountHandoff{}
+	}
+	for _, turn := range turns {
+		if _, seen := s.handoffs[turn.ID]; !seen && turn.HandledBySessionID == id {
+			h := &accountHandoff{turnID: turn.ID, conversationID: turn.ConversationID, sessionID: id, done: true, stepAt: s.now()}
+			h.noRetry.Store(true)
+			s.handoffs[turn.ID] = h
+			cancelled = true
+		}
+	}
+	for _, h := range s.handoffs {
+		if h.sessionID == id && !h.done && h.noRetry.CompareAndSwap(false, true) {
+			cancelled = true
+		}
+	}
+	return cancelled, nil
+}
+
 func (s *Service) stepAccountHandoff(ctx context.Context, store accountHandoffStore, deps accountHandoffDeps, h *accountHandoff) (bool, error) {
+	if err := s.requireOpenChat(ctx, h.sessionID); apierr.IsCode(err, domain.PlanningChatImplementedCode) {
+		h.noRetry.Store(true)
+	} else if err != nil {
+		return false, err
+	}
 	switch {
+	case h.transitionID == "" && h.noRetry.Load():
+		return true, nil
 	case h.transitionID == "":
 		return s.selectAccountHandoff(ctx, store, deps, h)
 	case !h.moved.Load():
@@ -322,7 +370,7 @@ func (s *Service) settleAccountHandoffMove(ctx context.Context, store accountHan
 		return false, nil
 	}
 	if transition.Phase != domain.SessionInterfaceTransitionCompleted {
-		if transition.Phase == domain.SessionInterfaceTransitionFailed {
+		if transition.Phase == domain.SessionInterfaceTransitionFailed && !h.noRetry.Load() {
 			source, err := s.store.TurnByID(ctx, h.turnID)
 			if err == nil {
 				err = s.armUsageLimitFallback(ctx, source)
@@ -386,7 +434,7 @@ func (s *Service) recordAccountHandoffRetry(ctx context.Context, h *accountHando
 func (s *Service) retryAccountHandoff(ctx context.Context, store accountHandoffStore, deps accountHandoffDeps, h *accountHandoff) (bool, error) {
 	if on, err := s.onHandoffTarget(ctx, deps, h); err != nil {
 		return false, err
-	} else if !on {
+	} else if !on || h.noRetry.Load() {
 		s.recordAccountHandoffRetry(ctx, h, accountHandoffRetrySkipped)
 		return true, nil
 	}
@@ -404,10 +452,6 @@ func (s *Service) retryAccountHandoff(ctx context.Context, store accountHandoffS
 	}
 	if ctx.Err() != nil {
 		return false, ctx.Err()
-	}
-	// Not a failed attempt: the retry waits for the planning chat to reopen.
-	if apierr.IsCode(err, domain.PlanningChatImplementedCode) {
-		return false, nil
 	}
 	if permanentUsageLimitResumeError(err) {
 		s.log.Info("account handoff: retry withdrawn", "session", h.sessionID, "turn", h.turnID, "error", err)

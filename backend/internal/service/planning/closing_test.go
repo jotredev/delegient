@@ -306,6 +306,8 @@ func (c *fakeChats) HasLiveWork(context.Context, domain.SessionID) (bool, error)
 
 func (c *fakeChats) HasQueued(context.Context, domain.SessionID) (bool, error) { return c.queued, nil }
 
+func (c *fakeChats) CancelScheduledRetries(context.Context, domain.SessionID) error { return nil }
+
 func (c *fakeChats) DrainQueued(context.Context, domain.SessionID) error {
 	c.drained++
 	c.queued = false

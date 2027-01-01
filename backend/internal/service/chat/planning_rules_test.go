@@ -26,8 +26,10 @@ type planningSessions struct {
 }
 
 func (s planningSessions) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
+	// As a real kill does, it leaves the chat with no controller.
+	err := s.w.h.svc.Stop(ctx, id)
 	s.w.update(func(rec *domain.SessionRecord) { rec.IsTerminated = true })
-	return true, s.w.h.st.SettleOrphanedTurns(ctx, id, s.w.h.clock)
+	return true, err
 }
 
 func (s planningSessions) Restore(context.Context, domain.SessionID) (sessionsvc.RestoreOutcome, error) {
@@ -422,5 +424,153 @@ func TestImplementingAHibernatedChat(t *testing.T) {
 		if got := resumed.sentTexts(); len(got) != 1 {
 			t.Fatalf("sent %v after unmarking", got)
 		}
+	})
+}
+
+// limit fails the first message at a usage limit, and returns its turn.
+func (w *planningWorld) limit(message string) domain.ConversationTurn {
+	w.t.Helper()
+	w.h.conv.emit(ports.ChatEvent{
+		Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1",
+		TurnState: domain.TurnStateFailed, Err: errors.New(message),
+	})
+	w.settled()
+	w.activity(domain.ActivityIdle)
+	return w.firstTurn()
+}
+
+func (w *planningWorld) firstTurn() domain.ConversationTurn {
+	w.t.Helper()
+	conversation, err := w.h.st.ConversationForSession(context.Background(), testSession)
+	w.must(err)
+	snapshot, err := w.h.st.LoadConversationSnapshot(context.Background(), conversation.ID)
+	w.must(err)
+	return snapshot.Turns[0]
+}
+
+// autoResume schedules a retry of the limited turn, then lets its reset pass.
+func (w *planningWorld) autoResume(turn domain.ConversationTurn) {
+	w.t.Helper()
+	w.must(w.h.svc.SetTurnAutoResume(context.Background(), testSession, turn.ID, true))
+}
+
+func (w *planningWorld) runRetries() {
+	w.t.Helper()
+	w.h.advance(time.Hour)
+	for range 2 {
+		w.must(w.h.svc.ResumeUsageLimitedTurns(context.Background()))
+	}
+}
+
+// cancelled checks the retry is gone and the failed turn still shows why.
+func (w *planningWorld) cancelled() {
+	w.t.Helper()
+	turn := w.firstTurn()
+	if turn.State != domain.TurnStateFailed || turn.ErrorMessage == "" || turn.UsageLimit == nil || turn.UsageLimit.AutoResume {
+		w.t.Fatalf("turn = %+v, limit %+v; want failed, visible and with no retry", turn, turn.UsageLimit)
+	}
+}
+
+func TestImplementingCancelsAScheduledUsageLimitRetry(t *testing.T) {
+	t.Run("closed chat", func(t *testing.T) {
+		w := newPlanningWorld(t)
+		w.respond()
+		w.autoResume(w.limit(timedUsageLimit))
+		w.implement(true)
+		w.expect(true, 1)
+		w.cancelled()
+		w.runRetries()
+		w.implement(false)
+		w.runRetries()
+		w.expect(false, 1)
+		w.cancelled()
+	})
+	t.Run("alive with a queued message", func(t *testing.T) {
+		w := newPlanningWorld(t)
+		w.respond()
+		w.send("second")
+		w.autoResume(w.limit(timedUsageLimit))
+		w.implement(true)
+		w.expect(false, 1)
+		w.cancelled()
+		w.sweep()
+		w.runRetries()
+		w.expect(false, 1)
+		w.implement(false)
+		w.expect(false, 2)
+		w.runRetries()
+		w.expect(false, 2)
+		w.cancelled()
+	})
+	t.Run("scheduled after implementing", func(t *testing.T) {
+		w := newPlanningWorld(t)
+		w.respond()
+		w.send("second")
+		w.implement(true)
+		w.autoResume(w.limit(timedUsageLimit))
+		w.runRetries()
+		w.expect(false, 1)
+		w.cancelled()
+		w.implement(false)
+		w.expect(false, 2)
+	})
+}
+
+func TestImplementingCancelsAnAccountHandoffRetry(t *testing.T) {
+	world := func(t *testing.T) (*handoffHarness, *planningWorld) {
+		hh := newHandoffHarness(t, domain.HarnessCodex)
+		w := newPlanningWorldOn(t, hh.harness)
+		w.respond()
+		return hh, w
+	}
+	limited := func(hh *handoffHarness) string { return usageLimitMessage(domain.HarnessCodex, true, hh.now()) }
+	ticks := func(t *testing.T, hh *handoffHarness) {
+		for range 3 {
+			hh.advance(time.Hour)
+			hh.tick(t)
+		}
+	}
+	t.Run("before the move, closed chat", func(t *testing.T) {
+		hh, w := world(t)
+		w.limit(limited(hh))
+		w.implement(true)
+		w.expect(true, 1)
+		ticks(t, hh)
+		w.implement(false)
+		ticks(t, hh)
+		w.expect(false, 1)
+		if moves := hh.mover.moves(); len(moves) != 0 {
+			t.Fatalf("moved a closed chat: %+v", moves)
+		}
+	})
+	t.Run("after the move, closed chat", func(t *testing.T) {
+		hh, w := world(t)
+		turn := w.limit(limited(hh))
+		hh.tick(t)
+		hh.mover.finish(t, domain.SessionInterfaceTransitionCompleted)
+		w.implement(true)
+		ticks(t, hh)
+		w.implement(false)
+		ticks(t, hh)
+		w.expect(false, 1)
+		if _, retry := handoffNotes(t, hh.harness, turn.ID); retry != "skipped" {
+			t.Fatalf("retry = %q", retry)
+		}
+	})
+	t.Run("after the move, alive with a queued message", func(t *testing.T) {
+		hh, w := world(t)
+		w.send("second")
+		turn := w.limit(limited(hh))
+		hh.tick(t)
+		hh.mover.finish(t, domain.SessionInterfaceTransitionCompleted)
+		w.implement(true)
+		ticks(t, hh)
+		w.expect(false, 1)
+		if _, retry := handoffNotes(t, hh.harness, turn.ID); retry != "skipped" {
+			t.Fatalf("retry = %q", retry)
+		}
+		w.implement(false)
+		ticks(t, hh)
+		w.expect(false, 2)
 	})
 }

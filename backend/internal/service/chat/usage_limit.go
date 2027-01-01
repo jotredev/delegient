@@ -378,7 +378,9 @@ func permanentUsageLimitResumeError(err error) bool {
 		errors.Is(err, ErrRetryUnsupported) ||
 		errors.Is(err, ErrContinuationUnavailable) ||
 		errors.Is(err, ports.ErrAgentAccountChanged) ||
-		errors.Is(err, ports.ErrChatAuthRequired)
+		errors.Is(err, ports.ErrChatAuthRequired) ||
+		// A scheduled retry does not survive Planning closing the chat.
+		apierr.IsCode(err, domain.PlanningChatImplementedCode)
 }
 
 // ResumeUsageLimitedTurns preserves consent through temporary failures. Only a
@@ -476,6 +478,9 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		if source.UsageLimit != nil && !source.UsageLimit.AutoResume {
 			return nil
 		}
+		err = s.requireOpenChat(ctx, source.HandledBySessionID)
+	}
+	if err == nil {
 		record, err = s.requireChatSession(ctx, source.HandledBySessionID)
 	}
 	if err == nil && source.UsageLimit != nil && source.UsageLimit.ResetsAt != nil && source.UsageLimit.ResetsAt.After(s.now()) {
@@ -506,13 +511,16 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		return ctx.Err()
 	}
 	// A future deadline is read again after usageLimitEarlyCheckEvery, or when it arrives.
-	// An implemented planning chat keeps the consent until a plan is unmarked.
-	notDue := errors.Is(err, domain.ErrConversationAutoResumeNotDue) || apierr.IsCode(err, domain.PlanningChatImplementedCode)
+	notDue := errors.Is(err, domain.ErrConversationAutoResumeNotDue)
 	if notDue {
 		err = nil
 	} else if permanentUsageLimitResumeError(err) {
-		err = store.SetTurnAutoResume(ctx, candidate.ConversationID, candidate.ID, nil, false,
-			"Auto-resume stopped: "+err.Error())
+		refusal := err
+		err = stopAutoResume(ctx, store, candidate, refusal)
+		if err == nil && apierr.IsCode(refusal, domain.PlanningChatImplementedCode) {
+			// Has Planning hold what waited behind the retry.
+			_, err = s.admitQueue(ctx, candidate.HandledBySessionID)
+		}
 	}
 	s.autoResumeMu.Lock()
 	defer s.autoResumeMu.Unlock()
@@ -531,5 +539,43 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		}
 		s.autoResumeRetryAt[candidate.ID] = retryAt
 	}
+	return err
+}
+
+func stopAutoResume(ctx context.Context, store usageLimitStore, turn domain.ConversationTurn, cause error) error {
+	return store.SetTurnAutoResume(ctx, turn.ConversationID, turn.ID, nil, false, "Auto-resume stopped: "+cause.Error())
+}
+
+// CancelScheduledRetries withdraws the automatic retries of a chat Planning has
+// closed. The failed turn stays, for the person to retry once it reopens.
+func (s *Service) CancelScheduledRetries(ctx context.Context, id domain.SessionID) error {
+	refusal := s.requireOpenChat(ctx, id)
+	if !apierr.IsCode(refusal, domain.PlanningChatImplementedCode) {
+		return refusal
+	}
+	cancelled, err := s.cancelAccountHandoffRetries(ctx, id)
+	if err != nil {
+		return err
+	}
+	if store, ok := s.store.(usageLimitStore); ok {
+		turns, err := store.AutoResumeTurns(ctx)
+		if err != nil {
+			return err
+		}
+		for _, turn := range turns {
+			if turn.HandledBySessionID != id {
+				continue
+			}
+			if err := stopAutoResume(ctx, store, turn, refusal); err != nil {
+				return err
+			}
+			cancelled = true
+		}
+	}
+	if !cancelled {
+		return nil
+	}
+	// Has Planning hold what waited behind the retry.
+	_, err = s.admitQueue(ctx, id)
 	return err
 }

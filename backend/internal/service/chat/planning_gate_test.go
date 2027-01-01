@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 
@@ -156,55 +155,4 @@ func (closedChats) AdmitQueue(context.Context, domain.SessionID) (bool, error) {
 
 func (c *laterClosedChats) AdmitQueue(context.Context, domain.SessionID) (bool, error) {
 	return !c.closed.Load(), nil
-}
-
-// A refused resume is not a failure: the consent stays for when the chat reopens.
-func TestAUsageLimitResumeWaitsForAnImplementedChat(t *testing.T) {
-	h := newHarness(t)
-	ctx := context.Background()
-	source := failUsageLimitedTurn(t, h, timedUsageLimit)
-	if err := h.svc.SetTurnAutoResume(ctx, testSession, source.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	gate := &laterClosedChats{}
-	gate.closed.Store(true)
-	h.svc.SetChatGate(gate)
-	h.advance(time.Minute)
-	if err := h.svc.ResumeUsageLimitedTurns(ctx); err != nil {
-		t.Fatalf("refusal reported as a failure: %v", err)
-	}
-	after, err := h.st.TurnByID(ctx, source.ID)
-	if err != nil || after.UsageLimit == nil || !after.UsageLimit.AutoResume || after.UsageLimit.ResumeError != "" {
-		t.Fatalf("source = %+v, %v; want consent kept", after.UsageLimit, err)
-	}
-	gate.closed.Store(false)
-	h.advance(time.Hour)
-	if err := h.svc.ResumeUsageLimitedTurns(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := len(h.conv.sentMessages()); got != 2 {
-		t.Fatalf("provider received %d messages after reopening", got)
-	}
-}
-
-func TestAnAccountHandoffRetryWaitsForAnImplementedChat(t *testing.T) {
-	hh := newHandoffHarness(t, domain.HarnessCodex)
-	source := failUsageLimitedTurn(t, hh.harness, usageLimitMessage(domain.HarnessCodex, true, hh.now()))
-	gate := &laterClosedChats{}
-	hh.svc.SetChatGate(gate)
-	hh.tick(t)
-	hh.mover.finish(t, domain.SessionInterfaceTransitionCompleted)
-	gate.closed.Store(true)
-	for range 10 {
-		hh.tick(t)
-		hh.advance(time.Minute)
-	}
-	if _, retry := handoffNotes(t, hh.harness, source.ID); retry == "skipped" || len(hh.conv.sentMessages()) != 1 {
-		t.Fatalf("retry = %q, sent %d", retry, len(hh.conv.sentMessages()))
-	}
-	gate.closed.Store(false)
-	hh.tick(t)
-	if got := len(hh.conv.sentMessages()); got != 2 {
-		t.Fatalf("provider received %d messages after reopening", got)
-	}
 }
