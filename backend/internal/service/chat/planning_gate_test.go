@@ -3,11 +3,13 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 )
 
 var errClosedByPlanning = errors.New("implemented")
@@ -47,5 +49,61 @@ func TestAClosedPlanningChatRefusesEveryMessage(t *testing.T) {
 		if err := send(); !errors.Is(err, errClosedByPlanning) {
 			t.Errorf("%s: err = %v", name, err)
 		}
+	}
+}
+
+// laterClosedChats closes once the last plan is marked, mid-response.
+type laterClosedChats struct{ closed atomic.Bool }
+
+func (c *laterClosedChats) RequireOpenChat(context.Context, domain.SessionID) error {
+	if c.closed.Load() {
+		return errClosedByPlanning
+	}
+	return nil
+}
+
+func TestAQueuedMessageStaysPendingOnceTheChatIsImplemented(t *testing.T) {
+	h := newHarness(t)
+	gate := &laterClosedChats{}
+	h.svc.SetChatGate(gate)
+	ctx := context.Background()
+	send := func(id string) domain.ConversationTurn {
+		turn, err := h.svc.Send(ctx, testSession, ports.ChatUserMessage{
+			Text: id, ClientMessageID: id, Origin: domain.MessageOriginHuman,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return turn
+	}
+	send("active")
+	h.conv.emit(ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: "provider-turn-1"})
+	queued := send("follow-up")
+	gate.closed.Store(true)
+
+	if _, err := h.svc.PromoteQueuedTurn(ctx, testSession, queued.ID); !errors.Is(err, errClosedByPlanning) {
+		t.Errorf("promote: err = %v", err)
+	}
+
+	h.conv.emit(ports.ChatEvent{Kind: ports.ChatEventTurnCompleted,
+		ProviderTurnID: "provider-turn-1", TurnState: domain.TurnStateCompleted})
+	h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool {
+		return len(s.Turns) > 0 && s.Turns[0].State == domain.TurnStateCompleted
+	})
+	// The controller's own retry takes the dispatch lock, so it also waits for
+	// the completion's drain to finish.
+	controller, err := h.svc.Controller(testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := controller.RetryTurn(ctx, queued.ID); !errors.Is(err, errClosedByPlanning) {
+		t.Errorf("retry: err = %v", err)
+	}
+	if sent := h.conv.sentTexts(); len(sent) != 1 {
+		t.Fatalf("provider got %v after the chat was implemented", sent)
+	}
+	turn, err := h.st.TurnByID(ctx, queued.ID)
+	if err != nil || turn.State != domain.TurnStateQueued {
+		t.Fatalf("follow-up = %+v, %v; want still queued", turn, err)
 	}
 }

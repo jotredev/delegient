@@ -219,6 +219,8 @@ type Controller struct {
 	sessionID domain.SessionID
 	// orchestrator marks an orchestrator's controller: only its person names it, so
 	// a thread title its own agent chooses never becomes its label.
+	// openChat is the service's planning gate.
+	openChat     func(context.Context, domain.SessionID) error
 	orchestrator bool
 	reviewID     string
 	conversation domain.ConversationRecord
@@ -1850,6 +1852,9 @@ func (c *Controller) RetryTurn(ctx context.Context, turnID string) (domain.Conve
 }
 
 func (c *Controller) retryTurnLocked(ctx context.Context, turnID string, autoResume bool) (domain.ConversationTurn, error) {
+	if err := c.requireOpenChat(ctx); err != nil {
+		return domain.ConversationTurn{}, err
+	}
 	if c.handoffActive() {
 		return domain.ConversationTurn{}, ErrControllerHandoff
 	}
@@ -2457,6 +2462,11 @@ func (c *Controller) drainLockedWithLimit(ctx context.Context, allowDispatch boo
 	}
 	if !allowDispatch {
 		return nil
+	}
+
+	// A planning chat implemented mid-response keeps its queue pending.
+	if err := c.requireOpenChat(ctx); err != nil {
+		return err
 	}
 
 	take := limit

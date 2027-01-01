@@ -20,3 +20,12 @@ func (s *Service) requireOpenChat(ctx context.Context, id domain.SessionID) erro
 	}
 	return s.chatGate.RequireOpenChat(ctx, id)
 }
+
+// requireOpenChat guards the dispatches a controller makes on its own, which
+// never pass through the service: queued work and retries.
+func (c *Controller) requireOpenChat(ctx context.Context) error {
+	if c.openChat == nil {
+		return nil
+	}
+	return c.openChat(ctx, c.sessionID)
+}

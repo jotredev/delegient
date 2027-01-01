@@ -249,6 +249,9 @@ func (s *Service) PromoteQueuedTurn(
 	if _, err := s.requireChatSession(ctx, id); err != nil {
 		return PromoteQueuedTurnResult{}, err
 	}
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return PromoteQueuedTurnResult{}, err
+	}
 	controller, err := s.Controller(id)
 	if err != nil {
 		return PromoteQueuedTurnResult{}, err
