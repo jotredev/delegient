@@ -113,20 +113,22 @@ For Next.js:
   "runtimeArgs": ["run", "dev", "--", "--port", "${PORT}"], "port": 3000 }
 ```
 
-With `autoPort` the copy's port is tried first; if it is busy, another one is
-used and everything that cited the port follows it. Without `autoPort` a busy
-port fails with `PREVIEW_PORT_IN_USE`. A port that clashes for the copy (below)
-counts as busy even while nothing listens on it, also when the number could not
-move; a command that cannot move starts on its number as before. Without
-`autoPort`, a number that did not move and that only the main folder of the same
-project declares does not count. `autoPort` never settles on one,
-the configured number included, unless that number is written in the command; if
-every port it tries clashes, it fails with `PREVIEW_PORT_UNAVAILABLE`. A number
-marked **Do not move** that only the main folder of the same project declares is
-the exception: `autoPort` tries it first and takes another only if something is
-listening there. An address
-the preview only cites keeps the copy's offset, and the daemon logs a warning if
-it clashes.
+With `autoPort` the copy's port is tried first, and when it cannot be had another
+one is used and everything that cited the port follows it. Without `autoPort` the
+preview fails with `PREVIEW_PORT_IN_USE`. A port somebody listens on cannot be
+had; whether a port nobody listens on can is decided as follows. N is the
+configured number.
+
+| The preview's number | Without `autoPort` | With `autoPort` |
+| --- | --- | --- |
+| Written in the command | N, whoever reserved it | N, whoever reserved it |
+| Moved | not if any other copy or main folder reserved it | not if any other copy or main folder reserved it |
+| Stayed N: does not fit, or **Do not move** | not if another copy owns it as a moved port; main folders and shared fixed ports do not stop it | not if anyone else reserved it, except a **Do not move** number that only the same project's main folder declares |
+| Nothing says the server can move (no `${PORT}`, no `autoPort`) | N, whoever reserved it | does not apply: `autoPort` lets it move |
+
+`autoPort` never picks a reserved port in place of N. If every one it tries is
+reserved, it fails with `PREVIEW_PORT_UNAVAILABLE`. An address the preview only
+cites keeps the copy's offset, and the daemon logs a warning if it clashes.
 
 ## Who has a port
 
@@ -139,7 +141,8 @@ chose its offset.
 - The owner never sees a clash for it, whatever another copy asks later. A main
   folder always keeps its own ports, even ones a copy owns.
 - A fixed preview port is the same number in every copy. Copies share it without a
-  notice, and it does not take a port from the copy that owns it as a moved one.
+  notice, and it does not take a port from the copy that owns it as a moved one. A
+  preview port that would not fit once moved stays, and is shared the same way.
 
 The project's `env` wins over a `.env` port number, `launch.json` `env` wins over
 both, and `PORT` is always the preview's own.

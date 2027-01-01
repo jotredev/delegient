@@ -156,10 +156,10 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 				}
 			}
 			moved := slices.Collect(maps.Values(plan.Moved))
-			// A preview port that would not fit stays, and follows the same rules.
+			// A preview port that would not fit stays, and is shared.
 			for _, p := range movable[name] {
-				if mine.Offset > 0 && p+mine.Offset > maxPort && overrides["PORT"] == "" {
-					moved = append(moved, p)
+				if mine.Offset > 0 && p+mine.Offset > maxPort && overrides["PORT"] == "" && !slices.Contains(mine.Ports, p) {
+					fail("%d does not fit and is not held", p)
 				}
 			}
 			for _, p := range moved {
@@ -180,9 +180,14 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 			// A copy with nothing to hold leaves the registry, main entries
 			// included, as it was.
 			written := mine.Path != ""
-			for _, p := range plan.OwnMain {
-				if written && (!mainHolds[p] || others[p] != "" || othersShared[p]) {
-					fail("%d is not the main folder's alone", p)
+			for _, p := range plan.CopyOwned {
+				if written && others[p] == "" {
+					fail("%d is no other copy's", p)
+				}
+			}
+			for p := range others {
+				if written && !slices.Contains(plan.CopyOwned, p) {
+					fail("%d is another copy's and is not named", p)
 				}
 			}
 			for _, p := range plan.Excepted {

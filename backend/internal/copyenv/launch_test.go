@@ -202,8 +202,8 @@ func TestPreviewPortThatDoesNotFitStays(t *testing.T) {
 		if plan.RegistryErr != nil || !maps.Equal(plan.Moved, map[int]int{3000: want}) || len(plan.Busy) != 0 {
 			t.Fatalf("copy %d: %v %v busy %v", i, plan.RegistryErr, plan.Moved, plan.Busy)
 		}
-		// The first copy holds 65500; the second sees it and does not claim it too.
-		holds := [][]int{{want, 65500}, {want}}[i]
+		// Both keep 65500 as written, and share it like a fixed port.
+		holds := []int{want, 65500}
 		if _, ports := held(t, f, dir); !slices.Equal(ports, holds) || slices.Contains(plan.Reserved, 65500) != (i == 1) {
 			t.Fatalf("copy %d holds %v", i, ports)
 		}

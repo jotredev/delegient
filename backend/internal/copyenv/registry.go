@@ -46,15 +46,11 @@ type entry struct {
 //     main folder keeps its own ports all the same.
 //   - A fixed preview port is one number in every copy. Copies share it, and it
 //     never takes a port from the copy that owns it as a moved one.
-//   - A preview that can move does not start on a port that is clashing for its
-//     copy, and autoPort never settles on one (previewserver.reserveCopyPort).
-//     A command that cannot move starts on its number as it always has.
-//   - The exception is the preview's own number, not shifted, that only the main
-//     folder of the copy's own project holds. Without autoPort it starts there as
-//     it would without copies; with autoPort only when the person marked it Do
-//     not move. Another copy's or project's reservation still clashes.
+//   - A preview port that would not fit once moved stays, and is shared like a
+//     fixed one.
+//   - What a preview does about a clash is previewserver.choosePort.
 //
-// rights applies all but the fourth, seen from one copy.
+// rights applies the ownership rules, seen from one copy.
 type rights struct {
 	owned  map[int]bool // moved ports this copy already owns
 	copies map[int]bool // moved ports another copy owns
@@ -112,6 +108,9 @@ func (r rights) onlyOwnMain() []int {
 	return out
 }
 
+// copyOwned are the ports another copy owns as moved ones.
+func (r rights) copyOwned() []int { return slices.Sorted(maps.Keys(r.copies)) }
+
 // record is what the copy's entry holds for the ports it moved and its fixed
 // ones.
 func (r rights) record(moved, fixed []int) (ports, shared []int) {
@@ -144,13 +143,13 @@ type wanted struct {
 // for it. mains are the ports of the main folders this Delegient knows. clashes
 // are the ports the copy may not take: a moved one can be among them when a
 // project's ports change after the offset was chosen.
-func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, onlyMain []int, err error) {
+func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, seen rights, err error) {
 	if r.dir == "" {
-		return 0, nil, nil, errors.New("port registry: no directory")
+		return 0, nil, rights{}, errors.New("port registry: no directory")
 	}
 	lock, err := datadirlock.AcquireNamed(ctx, r.dir, registryLock, r.lockWait)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, rights{}, fmt.Errorf("port registry: %w", err)
 	}
 	defer func() { _ = lock.Release() }()
 
@@ -160,13 +159,13 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(data, &entries); err != nil {
-			return 0, nil, nil, fmt.Errorf("port registry: %s is damaged: %w", path, err)
+			return 0, nil, rights{}, fmt.Errorf("port registry: %s is damaged: %w", path, err)
 		}
 	case !errors.Is(err, fs.ErrNotExist):
-		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, rights{}, fmt.Errorf("port registry: %w", err)
 	}
 
-	// A folder that no longer exists frees what it held.
+	// A folder that no longer exists frees what it seen.
 	entries = slices.DeleteFunc(entries, func(e entry) bool {
 		_, statErr := os.Stat(e.Path)
 		_, isMain := mains[e.Path]
@@ -183,8 +182,8 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	})
 	stale -= len(entries)
 	own := slices.IndexFunc(entries, func(e entry) bool { return e.Path == copyPath && e.Offset > 0 })
-	held := rightsOf(entries, copyPath, want.main)
-	clashes, onlyMain = held.clashes(), held.onlyOwnMain()
+	seen = rightsOf(entries, copyPath, want.main)
+	clashes = seen.clashes()
 
 	// shifted are the ports that move by offset, kept those that stay because
 	// they would not fit.
@@ -204,25 +203,27 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 		}
 		return moved, kept, fits
 	}
-	hold := func(e *entry, moved []int) { e.Ports, e.Fixed = held.record(moved, want.fixed) }
+	hold := func(e *entry, moved, kept []int) {
+		e.Ports, e.Fixed = seen.record(moved, slices.Concat(want.fixed, kept))
+	}
 	switch {
 	case len(want.required)+len(want.optional) == 0:
 		// Nothing to move: ports no longer named are let go, the offset stays.
 		switch {
 		case own >= 0:
 			offset = entries[own].Offset
-			hold(&entries[own], nil)
+			hold(&entries[own], nil, nil)
 		case len(want.fixed) > 0:
 			added := entry{Path: copyPath}
-			hold(&added, nil)
+			hold(&added, nil, nil)
 			entries = append(entries, added)
 		case stale == 0:
-			return 0, clashes, onlyMain, nil
+			return 0, clashes, seen, nil
 		}
 	case own >= 0:
 		offset = entries[own].Offset
 		moved, kept, _ := shifted(offset)
-		hold(&entries[own], append(moved, kept...))
+		hold(&entries[own], moved, kept)
 	default:
 		// A new offset moves onto numbers nobody holds at all.
 		taken := map[int]bool{}
@@ -244,24 +245,24 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 			if !slices.ContainsFunc(moved, func(port int) bool { return taken[port] || slices.Contains(kept, port) || !r.free(ctx, port) }) {
 				offset = candidate
 				added := entry{Path: copyPath, Offset: offset}
-				hold(&added, append(moved, kept...))
+				hold(&added, moved, kept)
 				entries = append(entries, added)
 				break
 			}
 		}
 		if offset == 0 {
-			return 0, nil, nil, errors.New("port registry: no free ports for this copy")
+			return 0, nil, rights{}, errors.New("port registry: no free ports for this copy")
 		}
 	}
 
 	// A probe cannot tell once the request is gone, so nothing it chose is kept.
 	if err := ctx.Err(); err != nil {
-		return 0, nil, nil, fmt.Errorf("port registry: %w", err)
+		return 0, nil, rights{}, fmt.Errorf("port registry: %w", err)
 	}
 	if err := writeEntries(path, entries); err != nil {
-		return 0, nil, nil, err
+		return 0, nil, rights{}, err
 	}
-	return offset, clashes, onlyMain, nil
+	return offset, clashes, seen, nil
 }
 
 func writeEntries(path string, entries []entry) error {

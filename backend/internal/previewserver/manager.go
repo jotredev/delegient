@@ -293,8 +293,10 @@ func (m *Manager) Start(
 
 	// Planned after the previous server stopped, so its port counts as free.
 	copyPorts := m.copyPorts(ctx, project, workspacePath, cfg)
-	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort,
-		copyPorts.exempt(cfg), func(port int) bool { return slices.Contains(copyPorts.plan.Reserved, port) })
+	choice := choosePort(copyPorts.plan, cfg.Port, cfg.AutoPort, copyPorts.follows, slices.Contains(copyPorts.written, cfg.Port))
+	port, reservation, err := reserveCopyPort(ctx, choice, cfg.Port, func(port int) bool {
+		return slices.Contains(copyPorts.plan.Reserved, port)
+	})
 	if err != nil {
 		var previewErr Error
 		if errors.As(err, &previewErr) {
@@ -903,15 +905,14 @@ func reservePort(preferred int, auto bool) (int, net.Listener, error) {
 	return tcpAddress.Port, listener, nil
 }
 
-// reserveCopyPort holds the port to launch on. A port a copy moved to must be
-// free on both loopback families: a terminal of the copy may listen on it in a
-// way that does not stop the IPv4 reservation, and it must not clash with
-// another copy's (taken), whether or not it moved. Neither may anything autoPort
-// settles on. exempt lets the configured number through; see previewPorts.exempt.
-func reserveCopyPort(ctx context.Context, preferred, configured int, auto, exempt bool, taken func(int) bool) (int, net.Listener, error) {
-	blocked := func(port int) bool { return taken(port) && (!exempt || port != configured) }
-	if (preferred != configured && (blocked(preferred) || !copyenv.PortFree(ctx, preferred))) || (!auto && blocked(preferred)) {
-		if !auto {
+// reserveCopyPort holds the port choosePort settled on. A port a copy moved to
+// must be free on both loopback families: a terminal of the copy may listen on
+// it in a way that does not stop the IPv4 reservation. Anything else picked in
+// its place is never a reserved one.
+func reserveCopyPort(ctx context.Context, choice portChoice, configured int, reserved func(int) bool) (int, net.Listener, error) {
+	preferred := choice.want
+	if choice.blocked || (preferred != configured && !copyenv.PortFree(ctx, preferred)) {
+		if !choice.another {
 			return 0, nil, serviceError(
 				"PREVIEW_PORT_IN_USE",
 				fmt.Sprintf("configured preview port %d is already in use", preferred),
@@ -919,12 +920,10 @@ func reserveCopyPort(ctx context.Context, preferred, configured int, auto, exemp
 		}
 		preferred = 0
 	}
-	if !auto {
+	if !choice.another {
 		return reservePort(preferred, false)
 	}
-	if blocked(preferred) {
-		preferred = 0
-	}
+	blocked := func(port int) bool { return (port != choice.want || choice.blocked) && reserved(port) }
 	// Rejected ports stay held until one is kept, so they are not offered again.
 	var rejected []net.Listener
 	defer func() {

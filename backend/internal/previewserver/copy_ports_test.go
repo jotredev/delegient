@@ -398,7 +398,7 @@ func TestPreviewPortReservedByAnotherCopy(t *testing.T) {
 // picked at random.
 func TestReserveCopyPortSkipsTakenPicks(t *testing.T) {
 	var refused []int
-	port, listener, err := reserveCopyPort(t.Context(), 0, 0, true, false, func(p int) bool {
+	port, listener, err := reserveCopyPort(t.Context(), portChoice{another: true}, 0, func(p int) bool {
 		if len(refused) == 3 {
 			return false
 		}
@@ -504,7 +504,7 @@ func TestLateClaimDoesNotBlockTheHolder(t *testing.T) {
 // Past the limit of picks nothing is handed out or left open.
 func TestReserveCopyPortGivesUp(t *testing.T) {
 	var refused []int
-	_, listener, err := reserveCopyPort(t.Context(), 0, 0, true, false, func(p int) bool {
+	_, listener, err := reserveCopyPort(t.Context(), portChoice{another: true}, 0, func(p int) bool {
 		refused = append(refused, p)
 		return true
 	})
@@ -512,30 +512,13 @@ func TestReserveCopyPortGivesUp(t *testing.T) {
 	if listener != nil {
 		t.Fatal("a listener was returned")
 	}
-	// The first call asks about the preferred port, which is none.
-	for _, port := range refused[1:] {
+	for _, port := range refused {
 		if !copyenv.PortFree(t.Context(), port) {
 			t.Fatalf("port %d is still held", port)
 		}
 	}
-	if len(refused) != maxPortPicks+1 {
+	if len(refused) != maxPortPicks {
 		t.Fatalf("asked %d times", len(refused))
-	}
-}
-
-// autoPort checks the configured number too, unless the command writes it.
-func TestReserveCopyPortConfiguredNumberTaken(t *testing.T) {
-	configured, _ := freePorts(t)
-	for _, written := range []bool{false, true} {
-		port, listener, err := reserveCopyPort(t.Context(), configured, configured, true, written,
-			func(p int) bool { return p == configured })
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = listener.Close()
-		if (port == configured) != written {
-			t.Fatalf("written %v: port = %d", written, port)
-		}
 	}
 }
 

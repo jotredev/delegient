@@ -51,11 +51,11 @@ type Plan struct {
 	// Reserved are the ports this copy may not take, held by another copy or a
 	// main folder whether or not anything listens there yet.
 	Reserved []int
-	// OwnMain are the numbers in Reserved that only the main folder of the copy's
-	// own project holds, and Excepted those of them marked Do not move; the rules
-	// in registry.go say which preview may still start on one.
-	OwnMain  []int
-	Excepted []int
+	// CopyOwned are the numbers in Reserved another copy owns as moved ones, and
+	// Excepted those only the main folder of the copy's own project holds that
+	// are marked Do not move.
+	CopyOwned []int
+	Excepted  []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
 	// TooLarge is set when the files give more than a process can start with;
@@ -340,12 +340,12 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	addMain(in.MainRoot, read(ctx, Input{MainRoot: in.MainRoot, ProjectEnv: in.ProjectEnv, Overrides: in.Overrides}))
 	reg := registry{dir: m.RegistryDir, lockWait: 2 * time.Second, free: free}
 	copyRoot := canonical(in.CopyRoot)
-	offset, clashes, onlyMain, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
+	offset, clashes, seen, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
 	if err != nil {
 		return fail(err)
 	}
-	plan.Reserved, plan.OwnMain = slices.Sorted(maps.Keys(clashes)), onlyMain
-	plan.Excepted = slices.DeleteFunc(slices.Clone(onlyMain), func(port int) bool { return !s.decisions[port].keep })
+	plan.Reserved, plan.CopyOwned = slices.Sorted(maps.Keys(clashes)), seen.copyOwned()
+	plan.Excepted = slices.DeleteFunc(seen.onlyOwnMain(), func(port int) bool { return !s.decisions[port].keep })
 	moved := map[int]int{}
 	for _, port := range base {
 		to := port + offset
