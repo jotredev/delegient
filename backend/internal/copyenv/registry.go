@@ -122,6 +122,10 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 		}
 	}
 
+	// A probe cannot tell once the request is gone, so nothing it chose is kept.
+	if err := ctx.Err(); err != nil {
+		return 0, nil, fmt.Errorf("port registry: %w", err)
+	}
 	data, err = json.Marshal(entries)
 	if err != nil {
 		return 0, nil, fmt.Errorf("port registry: %w", err)

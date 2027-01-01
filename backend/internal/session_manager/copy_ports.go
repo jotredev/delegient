@@ -36,7 +36,11 @@ func (m *Manager) applyCopyPorts(ctx context.Context, env map[string]string, pro
 			env[name] = value
 		}
 	}
+	// A port only a .env file names has no project value to compare: it is added
+	// where the launch resolved nothing under that name.
 	for name, value := range plan.Ports {
-		env[name] = value
+		if _, resolved := env[name]; !resolved {
+			env[name] = value
+		}
 	}
 }

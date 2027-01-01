@@ -6,6 +6,7 @@ import { apiClient } from "../lib/api-client";
 import { clientForHost } from "../lib/host-clients";
 import { staleSavedTuning } from "../lib/stale-agent-tuning";
 import { useUiStore } from "../stores/ui-store";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 
 type Project = components["schemas"]["Project"];
 type AgentConfig = { model?: string; effort?: string };
@@ -56,7 +57,7 @@ export function useResetStaleProjectTuning(args: {
 				&& tuning.modelSlot === modelSlot && tuning.effortSlot === effortSlot
 				&& invalid?.model === stale.model && invalid?.effort === stale.effort;
 		};
-		const reset = async () => {
+		const reset = () => inProjectConfigQueue(projectId, async () => {
 			if (!stillCurrent()) return;
 			const client = hostId ? clientForHost(hostId) : apiClient;
 			// Re-read before the whole-config PUT so no other change is erased.
@@ -83,7 +84,7 @@ export function useResetStaleProjectTuning(args: {
 				t("newTask.staleTuningReset.title", { defaultValue: "Project model settings reset" }),
 				undefined, { tone: "success" },
 			);
-		};
+		}, hostId);
 		let confirmed = false;
 		const runReset = () => {
 			if (confirmed) return;

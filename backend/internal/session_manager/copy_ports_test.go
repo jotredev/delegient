@@ -43,6 +43,12 @@ func TestAgentGetsOnlyThePortsOfItsCopy(t *testing.T) {
 	if env["PORT"] != "3100" || env["ADMIN_PORT"] != "7100" || len(env) != 2 {
 		t.Fatalf("env = %v", env)
 	}
+	// A port the launch already resolved under the same name is not replaced.
+	resolved := map[string]string{"ADMIN_PORT": "7000", "PORT": "9999"}
+	m.applyCopyPorts(context.Background(), resolved, "app", domain.KindWorker, dir)
+	if resolved["PORT"] != "9999" || resolved["ADMIN_PORT"] != "7100" {
+		t.Fatalf("env = %v", resolved)
+	}
 	for name, value := range env {
 		if strings.Contains(value, "MARKER") || strings.Contains(value, "localhost") {
 			t.Fatalf("%s carries a .env value", name)

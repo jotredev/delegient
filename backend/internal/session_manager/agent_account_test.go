@@ -363,7 +363,7 @@ func TestAccountPreflightEnvLeavesOtherLaunchesOnTheBoundAccount(t *testing.T) {
 	}
 	var concurrent map[string]string
 	accounts.onLaunchWith = func() {
-		concurrent = manager.runtimeEnv(rec.ID, rec.ProjectID, rec.IssueID, nil)
+		concurrent = manager.runtimeEnv(context.Background(), rec.ID, rec.ProjectID, rec.IssueID, nil)
 	}
 
 	env, err := manager.runtimeEnvOnAccount(rec, nil, "acct-b")

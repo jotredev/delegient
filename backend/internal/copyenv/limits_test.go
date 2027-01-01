@@ -2,7 +2,11 @@ package copyenv
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,6 +20,25 @@ func TestMainFolderPortsAreReservedAsTheMainFolderHasThem(t *testing.T) {
 	plan := f.plan(t, dir)
 	if plan.Files["OTHER_PORT"] == "3100" || plan.Files["OTHER_PORT"] == "3000" {
 		t.Fatalf("the copy took a port of the main folder: %v", plan.Files)
+	}
+}
+
+func TestCancelledRequestKeepsNoOffset(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "PORT=3000\n")
+	dir := f.copyDir(t, "one")
+	ctx, cancel := context.WithCancel(context.Background())
+	// The request goes away while ports are being probed.
+	f.manager.Free = func(context.Context, int) bool {
+		cancel()
+		return true
+	}
+	plan := f.manager.Plan(ctx, Input{MainRoot: f.main, CopyRoot: dir})
+	if plan.RegistryErr == nil {
+		t.Fatalf("a cancelled request chose ports: %v", plan.Numbers)
+	}
+	if _, err := os.Stat(filepath.Join(f.manager.RegistryDir, registryFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the registry was written: %v", err)
 	}
 }
 

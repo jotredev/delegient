@@ -5,6 +5,7 @@ import type { components } from "../../api/schema";
 import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 type Project = components["schemas"]["Project"];
@@ -33,9 +34,7 @@ export function ProjectPortSettings({ projectId }: { projectId: string }) {
 		},
 	});
 	const correct = useMutation({
-		// Shared with the variables editor: both replace the whole configuration.
-		scope: { id: `project-config:${projectId}` },
-		mutationFn: async ({ name, override }: { name: string; override: Override }) => {
+		mutationFn: ({ name, override }: { name: string; override: Override }) => inProjectConfigQueue(projectId, async () => {
 			// Refresh before the whole-config PUT so this cannot erase changes made elsewhere.
 			const current = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 			if (current.error) throw apiErrorException(current.error);
@@ -49,10 +48,17 @@ export function ProjectPortSettings({ projectId }: { projectId: string }) {
 				body: { displayName: project.name, config: { ...project.config, portOverrides } },
 			});
 			if (error) throw apiErrorException(error);
-		},
+		}),
 		onSettled: () => queryClient.invalidateQueries({ queryKey: ["project", projectId] }),
 	});
-	if (query.isLoading) return null;
+	// The section keeps its text and title while the project's files are read, so
+	// only the rows change once they arrive.
+	if (query.isLoading) return <div className="flex flex-col gap-(--size-settings-section-inner-gap)" aria-busy="true" aria-label={t("settings.project.loading")}>
+		<p className="px-(--settings-row-inset) text-sm leading-5 text-settings-muted">{t("settings.project.portsDescription")}</p>
+		<ProjectSettingsSection title={t("settings.project.portsTitle")} grouped>
+			<div className="settings-row-bar" />
+		</ProjectSettingsSection>
+	</div>;
 	const failure = query.error ?? correct.error;
 	const variables: PortVariable[] = query.data?.variables ?? [];
 	const skipped = query.data?.skippedFiles ?? [];

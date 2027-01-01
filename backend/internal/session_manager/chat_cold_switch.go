@@ -78,7 +78,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if err != nil {
 		return fmt.Errorf("switch %s: workspace roots: %w", id, err)
 	}
-	env, err := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, target)
+	env, err := m.runtimeEnvForHarness(ctx, rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, target)
 	if err != nil {
 		return fmt.Errorf("switch %s: agent env: %w", id, err)
 	}

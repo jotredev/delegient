@@ -220,7 +220,7 @@ func TestRuntimeEnvKeepsEndpointKeyPairedWithItsURL(t *testing.T) {
 	if !errors.Is(err, harnessendpoint.ErrIncompleteOverride) || urlOnly != nil {
 		t.Fatalf("a project gateway without its own key must stop the launch: env=%t err=%v", urlOnly != nil, err)
 	}
-	if _, _, err := manager.launchRuntimeEnvForHarness("session", "project", "", map[string]string{"ANTHROPIC_BASE_URL": "https://other.example.net"}, domain.HarnessClaudeCode); !errors.Is(err, harnessendpoint.ErrIncompleteOverride) {
+	if _, _, err := manager.launchRuntimeEnvForHarness(context.Background(), "session", "project", "", map[string]string{"ANTHROPIC_BASE_URL": "https://other.example.net"}, domain.HarnessClaudeCode); !errors.Is(err, harnessendpoint.ErrIncompleteOverride) {
 		t.Fatalf("terminal launch must stop on an incomplete override: %v", err)
 	}
 
@@ -324,7 +324,7 @@ func TestRuntimeEnvCanonicalizesCodexEndpointOverridesOnWindows(t *testing.T) {
 		"codex_api_key":      "sk-native",
 		"codex_access_token": "native-token",
 	}
-	env, err := manager.runtimeEnvForHarness("session", "project", "", project, domain.HarnessCodex)
+	env, err := manager.runtimeEnvForHarness(context.Background(), "session", "project", "", project, domain.HarnessCodex)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestRuntimeEnvStopsLaunchOnBrokenEndpointBeforeResolvingAccount(t *testing.
 		agentAccounts: accounts,
 	}
 	path := writeBrokenCodexEndpoint(t, dir)
-	if env, _, err := manager.launchRuntimeEnvForHarness("session", "project", "", nil, domain.HarnessCodex); err == nil || env != nil {
+	if env, _, err := manager.launchRuntimeEnvForHarness(context.Background(), "session", "project", "", nil, domain.HarnessCodex); err == nil || env != nil {
 		t.Fatalf("broken endpoint must stop terminal launch, got a usable env=%t, err=%v", env != nil, err)
 	}
 	if env, err := manager.chatPreflightEnv(ports.SpawnConfig{Harness: domain.HarnessCodex}, nil); err == nil || env != nil {
@@ -370,7 +370,7 @@ func TestRuntimeEnvStopsLaunchOnBrokenEndpointBeforeResolvingAccount(t *testing.
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if env, _, err := manager.launchRuntimeEnvForHarness("session", "project", "", nil, domain.HarnessCodex); err != nil || env == nil {
+	if env, _, err := manager.launchRuntimeEnvForHarness(context.Background(), "session", "project", "", nil, domain.HarnessCodex); err != nil || env == nil {
 		t.Fatalf("missing endpoint must allow native launch, got env=%t, err=%v", env != nil, err)
 	}
 }

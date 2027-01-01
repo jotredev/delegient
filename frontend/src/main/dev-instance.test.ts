@@ -149,6 +149,20 @@ describe("claimDevPort", () => {
 		}
 	});
 
+	// Only the connection finds this one: a bind on 127.0.0.1 succeeds beside it,
+	// as it does beside a server on every interface on macOS.
+	it("sees a listener that a loopback bind would miss", async () => {
+		const one = instanceFor("one");
+		const first = await claimDevPort(one);
+		const server = net.createServer();
+		await new Promise<void>((resolve) => server.listen(first, "::1", resolve));
+		try {
+			expect(await claimDevPort(one)).not.toBe(first);
+		} finally {
+			server.close();
+		}
+	});
+
 	it("never gives a stale port to two launches in separate processes", async () => {
 		// The module as the processes run it, in the same relative layout.
 		for (const [source, target] of [

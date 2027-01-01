@@ -89,11 +89,11 @@ func TestRuntimeEnvIncludesSavedProviderKeysAndProjectOverride(t *testing.T) {
 		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	base := manager.runtimeEnv("session", "project", "", nil)
+	base := manager.runtimeEnv(context.Background(), "session", "project", "", nil)
 	if base["OPENAI_API_KEY"] != "device-secret" {
 		t.Fatal("saved device provider key was not passed to the harness")
 	}
-	project := manager.runtimeEnv("session", "project", "", map[string]string{"OPENAI_API_KEY": "project-secret"})
+	project := manager.runtimeEnv(context.Background(), "session", "project", "", map[string]string{"OPENAI_API_KEY": "project-secret"})
 	if project["OPENAI_API_KEY"] != "project-secret" {
 		t.Fatal("project-specific provider key did not override the device default")
 	}
@@ -135,7 +135,7 @@ func TestRuntimeEnvInjectsBrowserCapability(t *testing.T) {
 		executable:          func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:              slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env, verifier, err := manager.launchRuntimeEnv("mer-1", "mer", "", nil)
+	env, verifier, err := manager.launchRuntimeEnv(context.Background(), "mer-1", "mer", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestRuntimeEnvClearsDaemonBrowserRuntimeSecrets(t *testing.T) {
 		executable: func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
+	env := manager.runtimeEnv(context.Background(), "mer-1", "mer", "", map[string]string{
 		EnvBrowserRuntimeToken:      "runtime-secret",
 		EnvBrowserRuntimeTokenStdin: "1",
 	})
@@ -174,7 +174,7 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 		executable:  func() (string, error) { return filepath.Join(t.TempDir(), "delegient"), nil },
 		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env := manager.runtimeEnv("mer-1", "mer", "issue-9", map[string]string{
+	env := manager.runtimeEnv(context.Background(), "mer-1", "mer", "issue-9", map[string]string{
 		"Path":                                  `C:\project\bin`,
 		"delegient_session_id":                  "hacked",
 		"Delegient_Project_Id":                  "hacked",
@@ -223,7 +223,7 @@ func TestRuntimeEnvPinsHooksToDaemonRunFile(t *testing.T) {
 		executable:  func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
+	env := manager.runtimeEnv(context.Background(), "mer-1", "mer", "", map[string]string{
 		"DELEGIENT_RUN_FILE": "/project/cannot-redirect-hooks.json",
 	})
 	if got, want := env["DELEGIENT_RUN_FILE"], daemonRunFile; got != want {
@@ -1449,7 +1449,7 @@ func TestRuntimeEnvInjectsAgentBrowserConfigOnRemoteHosts(t *testing.T) {
 		executable:      func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
+	env := manager.runtimeEnv(context.Background(), "mer-1", "mer", "", map[string]string{
 		EnvAgentBrowserURL:   "http://hacked:1",
 		EnvAgentBrowserToken: "project-secret",
 	})
@@ -1469,7 +1469,7 @@ func TestRuntimeEnvOmitsAgentBrowserConfigOnDesktopHosts(t *testing.T) {
 		executable: func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
+	env := manager.runtimeEnv(context.Background(), "mer-1", "mer", "", map[string]string{
 		EnvAgentBrowserURL:   "http://project-supplied:8080",
 		EnvAgentBrowserToken: "project-secret",
 	})

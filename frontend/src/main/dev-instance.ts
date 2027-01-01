@@ -88,7 +88,23 @@ export function applyDevInstance(env: NodeJS.ProcessEnv, home: string, appPath: 
 	};
 }
 
-function portIsFree(port: number): Promise<boolean> {
+function answers(host: string, port: number): Promise<boolean> {
+	return new Promise((resolve) => {
+		const socket = net.connect({ host, port });
+		const done = (value: boolean) => {
+			socket.destroy();
+			resolve(value);
+		};
+		socket.setTimeout(200, () => done(false));
+		socket.once("connect", () => done(true));
+		socket.once("error", () => done(false));
+	});
+}
+
+// On macOS a loopback bind succeeds beside a server listening on every
+// interface, so connecting is what finds that one. Only loopback is touched.
+async function portIsFree(port: number): Promise<boolean> {
+	if ((await answers("127.0.0.1", port)) || (await answers("::1", port))) return false;
 	return new Promise((resolve) => {
 		const server = net.createServer();
 		server.once("error", () => resolve(false));

@@ -240,6 +240,9 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 			return nil
 		}
 		for _, other := range others {
+			if ctx.Err() != nil {
+				break
+			}
 			if canonical(other.MainRoot) != canonical(in.MainRoot) {
 				addMain(other.MainRoot, read(ctx, Input{MainRoot: other.MainRoot, ProjectEnv: other.ProjectEnv, Overrides: other.Overrides}))
 			}

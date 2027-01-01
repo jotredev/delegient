@@ -1,4 +1,5 @@
 import { apiErrorException } from "../lib/api-error-exception";
+import { inProjectConfigQueue } from "../lib/project-config-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, FileCode2, Plus, Trash2 } from "@/components/app-icons";
 import { useEffect, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 	});
 	if (query.isLoading) return <div className="project-settings-form" aria-busy="true" aria-label={t("settings.project.loading")}><section><div className="settings-grouped-rows flex w-full flex-col"><div className="settings-row-bar" /></div></section></div>;
 	if (query.isError || !query.data) return <div className="flex flex-col items-start gap-3 px-(--settings-row-inset)"><p role="alert" className="text-sm text-error">{query.error instanceof Error ? query.error.message : t("settings.project.loadFailed")}</p><Button type="button" variant="quiet" size="sm" onClick={() => void query.refetch()}>{t("settings.project.retry")}</Button></div>;
-	const save = async (env: Record<string, string>) => {
+	const save = (env: Record<string, string>) => inProjectConfigQueue(projectId, async () => {
 		// Refresh before the whole-config PUT so this page cannot erase changes made elsewhere.
 		const current = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 		if (current.error) throw apiErrorException(current.error);
@@ -70,9 +71,9 @@ export function ProjectEnvironmentSettings({ projectId, onSaveState }: { project
 			body: { displayName: project.name, config: { ...project.config, env } },
 		});
 		if (updateError) throw apiErrorException(updateError);
-	};
+	});
 	return <div className="flex flex-col gap-6">
-		<VariablesEditor key={projectId} saveScope={`project-config:${projectId}`} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
+		<VariablesEditor key={projectId} initial={query.data.config?.env} description={t("settings.project.environmentDescription")} persist={save} onSaveState={onSaveState} onSaved={() => {
 			void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
 			void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
 		}} />
@@ -109,15 +110,13 @@ export function CloudProjectEnvironmentSettings({ projectId, cloudOrgId, onSaveS
 		onSaveState={onSaveState} onSaved={() => undefined} />;
 }
 
-function VariablesEditor({ initial, description, note, readOnly = false, saveScope, persist, onSaveState, onSaved }: {
+function VariablesEditor({ initial, description, note, readOnly = false, persist, onSaveState, onSaved }: {
 	initial?: Record<string, string>;
 	description: string;
 	/** Who can read the values once they are set, under the description. */
 	note?: string;
 	/** Names only: a Cloud member who is not an owner or admin cannot see or change the values. */
 	readOnly?: boolean;
-	/** Saves sharing a scope run one at a time, so none overwrites another's read. */
-	saveScope?: string;
 	persist: (env: Record<string, string>) => Promise<void>;
 	onSaveState?: (state: ProjectSettingsSaveState) => void;
 	onSaved: () => void;
@@ -147,7 +146,6 @@ function VariablesEditor({ initial, description, note, readOnly = false, saveSco
 	})();
 	const unsaveable = dirty && envDraft === null;
 	const mutation = useMutation({
-		scope: saveScope ? { id: saveScope } : undefined,
 		mutationFn: async (env: Record<string, string>) => {
 			await persist(env);
 			return env;

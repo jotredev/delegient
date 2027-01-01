@@ -57,3 +57,15 @@ it("shows why the list could not be read", async () => {
 	renderSettings();
 	expect(await screen.findByRole("alert")).toBeInTheDocument();
 });
+
+it("shows the settings loading state until the list arrives", async () => {
+	let arrive = () => {};
+	getMock.mockImplementation(() => new Promise((resolve) => (arrive = () => resolve({ data: ports }))));
+	renderSettings();
+	const busy = screen.getByLabelText("Loading project settings…");
+	expect(busy).toHaveAttribute("aria-busy", "true");
+	expect(busy.querySelector(".settings-row-bar")).toBeEmptyDOMElement();
+	arrive();
+	expect(await screen.findByText("PORT")).toBeInTheDocument();
+	expect(screen.queryByLabelText("Loading project settings…")).not.toBeInTheDocument();
+});

@@ -234,6 +234,26 @@ describe("ProjectSettingsForm", () => {
 		})));
 	});
 
+	it("keeps what another tab saved after this screen loaded", async () => {
+		const project = {
+			id: "proj-1",
+			name: "Project One",
+			kind: "single_repo",
+			path: "/repo/project-one",
+			repo: "",
+			defaultBranch: "main",
+			config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" }, autoReview: false },
+		};
+		mockProject(project);
+		renderSettings();
+		const review = await screen.findByRole("switch", { name: "Auto review PRs" });
+		mockProject({ ...project, config: { ...project.config, env: { A: "1" }, portOverrides: { PORT: "keep" } } });
+		await userEvent.click(review);
+		await waitFor(() => expect(putMock).toHaveBeenCalledWith("/api/v1/projects/{id}", expect.objectContaining({
+			body: expect.objectContaining({ config: expect.objectContaining({ autoReview: true, env: { A: "1" }, portOverrides: { PORT: "keep" } }) }),
+		})));
+	});
+
 	it.each([
 		{ field: "Worker agent", selectedAgent: "codex", selectedLabel: "Codex" },
 		{ field: "Orchestrator agent", selectedAgent: "claude-code", selectedLabel: "Claude Code" },
