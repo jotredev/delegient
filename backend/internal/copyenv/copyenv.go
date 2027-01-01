@@ -95,6 +95,11 @@ func read(ctx context.Context, in Input) scan {
 			root = f.values
 		}
 		for name, v := range f.values {
+			// The terminal gets the project's value, so references must too.
+			if configured, ok := in.ProjectEnv[name]; ok {
+				v = value{text: configured, literal: true, file: v.file}
+				f.values[name] = v
+			}
 			if _, ok := all[name]; !ok {
 				all[name] = v
 			}

@@ -193,13 +193,18 @@ func TestSubfoldersAndTheCopysOwnFiles(t *testing.T) {
 
 func TestProjectEnvWinsAndMoves(t *testing.T) {
 	f := newFixture(t)
-	write(t, f.main, ".env", "PORT=3000\nURL=http://localhost:5000\n")
+	write(t, f.main, ".env", "PORT=3000\nURL=http://localhost:5000\nAPI_URL=http://localhost:${PORT}\n")
+	// A folder of its own resolves the root's name too.
+	write(t, f.main, "web/.env", "WEB_API=http://localhost:$PORT/api\n")
 	plan := f.manager.Plan(context.Background(), Input{
 		MainRoot: f.main, CopyRoot: f.copyDir(t, "one"),
 		ProjectEnv: map[string]string{"PORT": "5000", "TOKEN": "t"},
 	})
 	wantValues(t, plan.ProjectEnv, map[string]string{"PORT": "5100", "TOKEN": "t"})
-	wantValues(t, plan.Files, map[string]string{"URL": "http://localhost:5100"})
+	// A reference to a name the project sets follows the project's value.
+	wantValues(t, plan.Files, map[string]string{
+		"URL": "http://localhost:5100", "API_URL": "http://localhost:5100", "WEB_API": "http://localhost:5100/api",
+	})
 	if _, ok := plan.Files["PORT"]; ok {
 		t.Fatal("the .env PORT must not override the project's")
 	}
