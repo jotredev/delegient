@@ -50,7 +50,7 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 	});
 
 	await test.step("answer a pending question from its card", async () => {
-		await chats.getByRole("button", { name: /All ideas/ }).click();
+		await chats.getByRole("button", { name: /All plans/ }).click();
 		const pending = card("Export to CSV");
 		await expect(pending.getByText("Needs you")).toBeVisible();
 		await pending.getByRole("button", { name: "Every row" }).click();
@@ -88,7 +88,7 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 	});
 
 	await test.step("create an issue at the simulated tracker", async () => {
-		await chats.getByRole("button", { name: /All ideas/ }).click();
+		await chats.getByRole("button", { name: /All plans/ }).click();
 		await card("Faster search").getByRole("button", { name: "Create issue" }).click();
 		const dialog = page.getByRole("dialog");
 		await expect(dialog).toContainText(PLANNING_REPO);
