@@ -137,21 +137,17 @@ func (s *Service) hasQueued(ctx context.Context, id domain.SessionID) (bool, err
 	return s.chats.HasQueued(ctx, id)
 }
 
-// answering reports whether the agent is in the middle of a response. A waiting
-// session counts only with a live turn or card: a turn that ended asking to sign
-// in waits too.
+// answering reports whether the agent is in the middle of a response. A session
+// reading idle or waiting is asked too: a message on its way to the agent has not
+// moved it yet, and a turn that ended asking to sign in leaves it waiting.
 func (s *Service) answering(ctx context.Context, rec domain.SessionRecord) (bool, error) {
-	switch rec.Activity.State {
-	case domain.ActivityActive:
+	if rec.Activity.State == domain.ActivityActive || rec.ProvisionState.IsProvisioning() {
 		return true, nil
-	case domain.ActivityWaitingInput, domain.ActivityBlocked:
-		if s.chats == nil {
-			return true, nil
-		}
-		return s.chats.HasLiveWork(ctx, rec.ID)
-	default:
-		return rec.ProvisionState.IsProvisioning(), nil
 	}
+	if s.chats == nil {
+		return rec.Activity.State == domain.ActivityWaitingInput || rec.Activity.State == domain.ActivityBlocked, nil
+	}
+	return s.chats.HasLiveWork(ctx, rec.ID)
 }
 
 // SettleChats settles every planning chat of a project. It reads the project

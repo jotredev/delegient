@@ -38,7 +38,7 @@ func (s *Service) HasQueued(ctx context.Context, id domain.SessionID) (bool, err
 	return err == nil, err
 }
 
-// HasLiveWork reports a running turn, or a card still waiting on the person.
+// HasLiveWork reports a turn running or on its way to the provider, or a card still waiting on the person.
 func (s *Service) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error) {
 	conversation, err := s.store.ConversationForSession(ctx, id)
 	if errors.Is(err, domain.ErrNoConversation) {
@@ -47,7 +47,7 @@ func (s *Service) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, e
 	if err != nil {
 		return false, err
 	}
-	if controller, err := s.Controller(id); err == nil && controller.busy() {
+	if controller, err := s.Controller(id); err == nil && controller.dispatchingOrBusy() {
 		return true, nil
 	}
 	return s.store.HasPendingConversationInteractions(ctx, conversation.ID)
@@ -60,4 +60,14 @@ func (c *Controller) requireOpenChat(ctx context.Context) error {
 		return nil
 	}
 	return c.openChat(ctx, c.sessionID)
+}
+
+// dispatch holds sendMu until it has the turn's ID, so a held lock counts as
+// work. It never waits: a caller retries later.
+func (c *Controller) dispatchingOrBusy() bool {
+	if !c.sendMu.TryLock() {
+		return true
+	}
+	defer c.sendMu.Unlock()
+	return c.busy()
 }

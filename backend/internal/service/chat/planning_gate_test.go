@@ -124,3 +124,27 @@ func TestAQueuedMessageStaysPendingOnceTheChatIsImplemented(t *testing.T) {
 		t.Fatalf("HasLiveWork = %v, %v with a turn running", live, err)
 	}
 }
+
+// The provider has the message before the controller records its turn ID.
+func TestATurnBeingDispatchedIsLiveWork(t *testing.T) {
+	h := newHarness(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	h.conv.onSend = func(string) { close(entered); <-release }
+	ctx := context.Background()
+	sent := make(chan error, 1)
+	go func() {
+		_, err := h.svc.Send(ctx, testSession, ports.ChatUserMessage{
+			Text: "go", ClientMessageID: "go", Origin: domain.MessageOriginHuman,
+		})
+		sent <- err
+	}()
+	<-entered
+	live, err := h.svc.HasLiveWork(ctx, testSession)
+	close(release)
+	if err != nil || !live {
+		t.Errorf("HasLiveWork = %v, %v during dispatch", live, err)
+	}
+	if err := <-sent; err != nil {
+		t.Fatal(err)
+	}
+}

@@ -362,6 +362,24 @@ func TestAnImplementedChatWaitsOnlyForALiveTurn(t *testing.T) {
 	})
 }
 
+// A message already on its way to the agent leaves the session reading idle.
+func TestAnIdleChatWithATurnInFlightIsNotStopped(t *testing.T) {
+	f := newFixture(t)
+	chats := f.conversations()
+	chats.live = true
+	idea := f.idea()
+	f.activity(f.chat, domain.ActivityIdle)
+	f.done(idea.ID, true)
+	if f.record(f.chat).IsTerminated {
+		t.Fatal("stopped the agent in the middle of a dispatch")
+	}
+	chats.live = false
+	f.svc.SettleChats(context.Background(), "p")
+	if !f.record(f.chat).IsTerminated {
+		t.Fatal("the sweep did not close it once the turn ended")
+	}
+}
+
 func TestAChatThatFailsToReopenIsRetried(t *testing.T) {
 	f := newFixture(t)
 	idea := f.idea()
