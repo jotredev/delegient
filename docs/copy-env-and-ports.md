@@ -43,7 +43,9 @@ settings list those files as too large. The moved ports are kept.
 Names that change how a shell or a tool runs are never set, among them `PATH`,
 `HOME`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS1`, `SHELLOPTS`,
 `NODE_OPTIONS`, `PYTHONPATH`, `RUBYOPT`, `GIT_*`, `SSH_*`, `DELEGIENT_*`, `EDITOR`,
-`PAGER`, `TERM`, `TMPDIR` and `USER`.
+`PAGER`, `TERM`, `TMPDIR` and `USER`. Coming from a
+`.env` file, such a name does not count for ports or the settings either; one set in the
+project's `env` is applied as usual.
 
 ## Which ports move
 

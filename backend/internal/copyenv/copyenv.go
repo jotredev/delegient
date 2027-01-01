@@ -115,6 +115,11 @@ func read(ctx context.Context, in Input) scan {
 			if _, configured := in.ProjectEnv[name]; configured {
 				continue
 			}
+			// Never set, so it counts for nothing here. References to it still
+			// resolve from the scopes.
+			if blocked.MatchString(name) {
+				continue
+			}
 			text, ok := expansion.top(name, v, []map[string]value{f.values, root, all})
 			if !ok {
 				if !oversized[v.file] {
@@ -148,9 +153,7 @@ func read(ctx context.Context, in Input) scan {
 func (s *scan) checkTotal(folders []folder) {
 	total := 0
 	for name, text := range s.values {
-		if !blocked.MatchString(name) {
-			total += len(name) + len(text) + 2
-		}
+		total += len(name) + len(text) + 2
 	}
 	if s.tooLarge = total > maxEnvTotal; !s.tooLarge {
 		return
@@ -229,9 +232,6 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 	plan := Plan{Files: map[string]string{}, ProjectEnv: maps.Clone(in.ProjectEnv), ConfiguredEnv: in.ProjectEnv, Ports: map[string]string{}}
 	moved := m.claim(ctx, in, s, &plan)
 	for name, text := range s.values {
-		if blocked.MatchString(name) {
-			continue
-		}
 		plan.Files[name] = rewrite(name, text, moved)
 		if port, ok := parsePort(text); ok && portName.MatchString(name) && moved[port] != 0 {
 			plan.Ports[name] = plan.Files[name]
