@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -41,7 +42,7 @@ func TestLaunchPortsAreHeldByEveryPlan(t *testing.T) {
 	dir, other := f.copyDir(t, "one"), f.copyDir(t, "two")
 	write(t, dir, launchPath, launchBody)
 	write(t, other, launchPath, launchBody)
-	want := []int{3100, 4100, 5273, 8600}
+	want := []int{3100, 4100, 5273, 8500}
 
 	var first Plan
 	for i := range 4 {
@@ -59,7 +60,7 @@ func TestLaunchPortsAreHeldByEveryPlan(t *testing.T) {
 			t.Fatalf("other copy offset = %d", offset)
 		}
 	}
-	if !maps.Equal(first.Moved, map[int]int{3000: 3100, 4000: 4100, 5173: 5273, 8500: 8600}) {
+	if !maps.Equal(first.Moved, map[int]int{3000: 3100, 4000: 4100, 5173: 5273}) {
 		t.Fatalf("moved = %v", first.Moved)
 	}
 	// What only launch.json names is reserved, never shown to a terminal.
@@ -116,7 +117,7 @@ func TestLaunchPortsDoNotChangeDecisionsAndMainsKeepThem(t *testing.T) {
 	write(t, f.main, ".env", "DATABASE_URL=postgres://localhost:6543/db\n")
 	write(t, f.main, launchPath, `{"configurations":[{"port":3100}]}`)
 	dir := f.copyDir(t, "one")
-	write(t, dir, launchPath, `{"configurations":[{"port":3000,"env":{"API_URL":"http://localhost:6543"}}]}`)
+	write(t, dir, launchPath, `{"configurations":[{"port":3000,"autoPort":true,"env":{"API_URL":"http://localhost:6543"}}]}`)
 	plan := f.plan(t, dir)
 	if !maps.Equal(plan.Moved, map[int]int{3000: 3200}) {
 		t.Fatalf("moved = %v", plan.Moved)
@@ -146,16 +147,143 @@ func TestPlanNamesPortsAnotherCopyReserved(t *testing.T) {
 	f.plan(t, one)
 	f.plan(t, two)
 	// The first copy's new launch.json port moves onto the second copy's.
-	write(t, one, launchPath, `{"version":1,"configurations":[{"name":"web","runtimeExecutable":"x","port":3100}]}`)
+	write(t, one, launchPath, `{"version":1,"configurations":[{"name":"web","runtimeExecutable":"x","port":3100,"autoPort":true}]}`)
 	plan := f.plan(t, one)
-	if !slices.Equal(plan.Conflicts, []int{3200}) {
-		t.Fatalf("conflicts = %v", plan.Conflicts)
+	if !slices.Contains(plan.Reserved, 3200) || plan.Moved[3100] != 3200 {
+		t.Fatalf("reserved %v moved %v", plan.Reserved, plan.Moved)
 	}
 	if len(plan.Busy) != 0 {
 		t.Fatalf("busy = %v, want no notice for a launch.json port", plan.Busy)
 	}
 	write(t, one, ".env", "OTHER_PORT=3100\n")
-	if plan := f.plan(t, one); !slices.Equal(plan.Conflicts, []int{3200}) || !slices.Equal(plan.Busy, []int{3200}) {
-		t.Fatalf("env port: conflicts %v busy %v", plan.Conflicts, plan.Busy)
+	if plan := f.plan(t, one); !slices.Contains(plan.Reserved, 3200) || !slices.Equal(plan.Busy, []int{3200}) {
+		t.Fatalf("env port: reserved %v busy %v", plan.Reserved, plan.Busy)
+	}
+}
+
+// configs is a launch.json with these configurations.
+func configs(list ...string) string {
+	return `{"version":1,"configurations":[` + strings.Join(list, ",") + `]}`
+}
+
+// A preview port that never moves is held where it is, whether the copy is new
+// or already had its ports, and does not keep the others from moving.
+func TestFixedPreviewPortHoldsOnlyItself(t *testing.T) {
+	const fixed = `{"port":65535,"url":"http://localhost:65535","runtimeArgs":["--port=65535"],"env":{"SELF":"http://localhost:65535"}}`
+	for name, had := range map[string]bool{"new copy": false, "copy with ports": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			write(t, f.main, ".env", "API_PORT=3000\n")
+			dir := f.copyDir(t, "one")
+			if had {
+				f.plan(t, dir)
+			}
+			write(t, dir, launchPath, configs(fixed))
+			plan := f.plan(t, dir)
+			if plan.RegistryErr != nil || plan.Ports["API_PORT"] != "3100" || !maps.Equal(plan.Moved, map[int]int{3000: 3100}) {
+				t.Fatalf("plan: %v %v %v", plan.RegistryErr, plan.Ports, plan.Moved)
+			}
+			if offset, ports := held(t, f, dir); offset != 100 || !slices.Equal(ports, []int{3100, 65535}) {
+				t.Fatalf("offset %d ports %v", offset, ports)
+			}
+		})
+	}
+}
+
+// A port that could move but does not fit stays; the rest of the copy moves.
+func TestPreviewPortThatDoesNotFitStays(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "API_PORT=3000\n")
+	one, two := f.copyDir(t, "one"), f.copyDir(t, "two")
+	for i, dir := range []string{one, two} {
+		write(t, dir, launchPath, configs(`{"port":65500,"autoPort":true}`))
+		plan := f.plan(t, dir)
+		want := 3100 + 100*i
+		if plan.RegistryErr != nil || !maps.Equal(plan.Moved, map[int]int{3000: want}) || len(plan.Busy) != 0 {
+			t.Fatalf("copy %d: %v %v busy %v", i, plan.RegistryErr, plan.Moved, plan.Busy)
+		}
+		if _, ports := held(t, f, dir); !slices.Equal(ports, []int{want, 65500}) {
+			t.Fatalf("copy %d holds %v", i, ports)
+		}
+	}
+}
+
+// One number, fixed for one preview and movable for another, is held both ways.
+func TestSamePreviewNumberFixedAndMovable(t *testing.T) {
+	f := newFixture(t)
+	dir := f.copyDir(t, "one")
+	write(t, dir, launchPath, configs(`{"port":5173}`, `{"port":5173,"runtimeArgs":["${PORT}"]}`))
+	plan := f.plan(t, dir)
+	if !maps.Equal(plan.Moved, map[int]int{5173: 5273}) {
+		t.Fatalf("moved = %v", plan.Moved)
+	}
+	if _, ports := held(t, f, dir); !slices.Equal(ports, []int{5273, 5173}) {
+		t.Fatalf("holds %v", ports)
+	}
+}
+
+// A number the .env files name reaches the terminal moved, as it always has,
+// even though a preview keeps it.
+func TestFixedPreviewNumberInEnvMovesForTerminals(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "PORT=3000\n")
+	dir := f.copyDir(t, "one")
+	write(t, dir, launchPath, configs(`{"port":3000}`))
+	plan := f.plan(t, dir)
+	if plan.Ports["PORT"] != "3100" || !slices.Equal(plan.Numbers, []int{3100}) || len(plan.Busy) != 0 {
+		t.Fatalf("ports %v numbers %v busy %v", plan.Ports, plan.Numbers, plan.Busy)
+	}
+}
+
+func TestTwoCopiesWithTheSameFixedPreview(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "API_PORT=3000\n")
+	one, two := f.copyDir(t, "one"), f.copyDir(t, "two")
+	write(t, one, launchPath, configs(`{"port":8500}`))
+	write(t, two, launchPath, configs(`{"port":8500}`))
+	for range 2 {
+		for i, dir := range []string{one, two} {
+			plan := f.plan(t, dir)
+			offset, _ := held(t, f, dir)
+			if offset != 100*(i+1) || len(plan.Busy) != 0 || slices.Contains(plan.Reserved, 3000+offset) {
+				t.Fatalf("copy %d: offset %d busy %v reserved %v", i, offset, plan.Busy, plan.Reserved)
+			}
+		}
+	}
+}
+
+// Ports added to, changed in and removed from launch.json while the copy is in
+// use keep its offset, and say when another copy holds where they go.
+func TestLaunchPortEditsKeepTheOffset(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.main, ".env", "API_PORT=3000\n")
+	one, two := f.copyDir(t, "one"), f.copyDir(t, "two")
+	f.plan(t, one)
+	write(t, two, launchPath, configs(`{"port":5100}`, `{"port":6100}`))
+	f.plan(t, two)
+	for _, step := range []struct {
+		name  string
+		body  string
+		moved map[int]int
+		holds []int
+	}{
+		{"added", configs(`{"port":5000,"autoPort":true}`), map[int]int{3000: 3100, 5000: 5100}, []int{3100, 5100}},
+		{"changed", configs(`{"port":6000,"autoPort":true}`), map[int]int{3000: 3100, 6000: 6100}, []int{3100, 6100}},
+		{"removed", configs(), map[int]int{3000: 3100}, []int{3100}},
+	} {
+		write(t, one, launchPath, step.body)
+		plan := f.plan(t, one)
+		offset, ports := held(t, f, one)
+		if offset != 100 || !maps.Equal(plan.Moved, step.moved) || !slices.Equal(ports, step.holds) {
+			t.Fatalf("%s: offset %d moved %v holds %v", step.name, offset, plan.Moved, ports)
+		}
+		for from, to := range step.moved {
+			if from != 3000 && !slices.Contains(plan.Reserved, to) {
+				t.Fatalf("%s: reserved %v lacks %d", step.name, plan.Reserved, to)
+			}
+		}
+		if len(plan.Busy) != 0 {
+			t.Fatalf("%s: busy %v", step.name, plan.Busy)
+		}
 	}
 }

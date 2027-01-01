@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -390,5 +391,69 @@ func TestPreviewPortReservedByAnotherCopy(t *testing.T) {
 				t.Fatalf("port = %d, PORT = %q, want one no copy holds", status.Port, env["PORT"])
 			}
 		})
+	}
+}
+
+// autoPort never settles on a port another copy or main folder holds, even one
+// picked at random.
+func TestReserveCopyPortSkipsTakenPicks(t *testing.T) {
+	var refused []int
+	port, listener, err := reserveCopyPort(t.Context(), 0, 0, true, func(p int) bool {
+		if len(refused) == 3 {
+			return false
+		}
+		refused = append(refused, p)
+		return true
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	if len(refused) != 3 || slices.Contains(refused, port) {
+		t.Fatalf("port = %d, refused %v", port, refused)
+	}
+}
+
+// "Keep" leaves a number where it is in everything a preview receives.
+func TestPreviewKeepsAPortMarkedNotToMove(t *testing.T) {
+	web, api := freePorts(t)
+	f := fullSetup(t, web, api)
+	f.record.Config.PortOverrides = map[string]string{"PORT": copyenv.OverrideKeep}
+	f.manager.SetCopyEnv(copyenv.NewProjects(copyProjects{f.record}, f.registry))
+	cfg := fullConfig(web, api)
+	cfg.RuntimeArgs = []string{"--port", "${PORT}"}
+	dir, out := f.copyDir(t, "one", cfg)
+	status, env := f.start(t, "one", "app", dir, out)
+	same := local(web)
+	if status.Port != web || status.URL != same+"/" {
+		t.Fatalf("port %d url %q, want %d", status.Port, status.URL, web)
+	}
+	wantEnv(t, env, map[string]string{
+		"PORT": itoa(web), "WEB_URL": same, "PUBLIC_URL": same, "SELF": same, "API_URL": local(api + 100),
+	})
+}
+
+// Neither the configured value of a project variable nor the moved one reaches
+// logs, errors or the server history.
+func TestPreviewHidesProjectValuesAsConfiguredAndAsMoved(t *testing.T) {
+	web, _ := freePorts(t)
+	secret := "http://localhost:" + itoa(web) + "/" + marker
+	f := newCopyFixture(t, "", map[string]string{"HOOK": secret})
+	rec := &history{}
+	f.manager.SetRecorder(rec)
+	dir, _ := f.copyDir(t, "one", Configuration{Port: web, RuntimeArgs: []string{"${PORT}"}, Env: map[string]string{"DELEGIENT_PREVIEW_LEAK": "HOOK"}})
+	status, err := f.manager.Start(t.Context(), "one", "app", dir, "", f.record.Config.Env)
+	if err == nil {
+		t.Fatal("Start succeeded, want the server to exit")
+	}
+	logs := strings.Join(status.Logs, "\n")
+	all := strings.Join([]string{err.Error(), status.Error, logs, f.log.String(), strings.Join(rec.commands, " ")}, "\n")
+	for _, value := range []string{secret, "http://localhost:" + itoa(web+100) + "/" + marker} {
+		if strings.Contains(all, value) {
+			t.Errorf("%q leaked: %s", value, all)
+		}
+	}
+	if strings.Count(logs, "[REDACTED]") != 2 {
+		t.Fatalf("logs = %q, want both values hidden", logs)
 	}
 }

@@ -25,6 +25,14 @@ func TestPreviewServerHelper(t *testing.T) {
 		return
 	}
 	if os.Getenv("DELEGIENT_PREVIEW_TEST_HELPER") == "1" {
+		if name := os.Getenv("DELEGIENT_PREVIEW_LEAK"); name != "" {
+			// Prints the value it received and the one with the configured port.
+			value, port := os.Getenv(name), os.Getenv("PORT")
+			n, _ := strconv.Atoi(port)
+			fmt.Fprintln(os.Stderr, value)
+			fmt.Fprintln(os.Stderr, strings.Replace(value, port, strconv.Itoa(n-100), 1))
+			os.Exit(3)
+		}
 		servePreviewHelper(t)
 		return
 	}

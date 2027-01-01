@@ -99,7 +99,8 @@ configuration's `port` moves to the copy's one only when `${PORT}` appears in
 `runtimeExecutable`, `runtimeArgs` or `env`, or the configuration has
 `autoPort`, and the number is not typed in the command. Otherwise it stays,
 everywhere. Local addresses in the project's and the configuration's `env` follow
-the copy's ports. To give a copy its own port, write `${PORT}` (or set
+the copy's ports. With `autoPort`, a port another copy or a main folder reserved
+is never picked. To give a copy its own port, write `${PORT}` (or set
 `autoPort`):
 
 - Vite ignores `PORT`:

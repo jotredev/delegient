@@ -48,9 +48,9 @@ type Plan struct {
 	Numbers []int
 	// Busy are the copy's ports that something else is using.
 	Busy []int
-	// Conflicts are the moved ports another copy or a main folder reserves too,
-	// those only launch.json names included. Their server may not be up yet.
-	Conflicts []int
+	// Reserved are the ports other copies and main folders hold, whether or not
+	// anything listens there yet. A preview does not take one.
+	Reserved []int
 	// RegistryErr says why no port was moved.
 	RegistryErr error
 	// TooLarge is set when the files give more than a process can start with;
@@ -96,8 +96,10 @@ type scan struct {
 	// launchOnly are the ports only launch.json names: reserved, never in a
 	// terminal's environment or notice.
 	launchOnly map[int]bool
-	problems   []Problem
-	tooLarge   bool
+	// fixed are the ports launch.json's previews keep as written: held too.
+	fixed    []int
+	problems []Problem
+	tooLarge bool
 }
 
 func read(ctx context.Context, in Input) scan {
@@ -166,7 +168,9 @@ func read(ctx context.Context, in Input) scan {
 		dir = in.MainRoot
 	}
 	s.launchOnly = map[int]bool{}
-	for port, d := range decide(slices.Concat(s.refs, launchRefs(ctx, dir)), in.Overrides) {
+	var launch []ref
+	launch, s.fixed = launchPorts(ctx, dir)
+	for port, d := range decide(slices.Concat(s.refs, launch), in.Overrides) {
 		if _, known := s.decisions[port]; !known {
 			s.decisions[port] = d
 			s.launchOnly[port] = true
@@ -279,10 +283,22 @@ func (m *Manager) Plan(ctx context.Context, in Input) Plan {
 
 // claim returns where each moved port goes, and records what went wrong.
 func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[int]int {
+	var want wanted
 	base := s.ports(true)
-	if len(base) == 0 {
-		// Ports the copy held and no longer names are let go, best effort.
-		(registry{dir: m.RegistryDir, lockWait: 2 * time.Second}).release(ctx, canonical(in.CopyRoot))
+	for _, port := range base {
+		if s.launchOnly[port] {
+			want.optional = append(want.optional, port)
+		} else {
+			want.required = append(want.required, port)
+		}
+	}
+	want.fixed = s.fixed
+	// A copy that names no port still reads what others hold, best effort.
+	nothing := len(base) == 0 && len(want.fixed) == 0
+	fail := func(err error) map[int]int {
+		if !nothing {
+			plan.RegistryErr = err
+		}
 		return nil
 	}
 	free, own := m.Free, m.Own
@@ -295,18 +311,14 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	// Every main folder keeps its ports, including this project's unmoved ones.
 	mains := map[string][]int{}
 	addMain := func(root string, found scan) {
-		ports := make([]int, 0, len(found.decisions))
-		for port := range found.decisions {
-			ports = append(ports, port)
-		}
-		sort.Ints(ports)
-		mains[canonical(root)] = ports
+		ports := slices.AppendSeq(slices.Clone(found.fixed), maps.Keys(found.decisions))
+		slices.Sort(ports)
+		mains[canonical(root)] = slices.Compact(ports)
 	}
 	if m.Mains != nil {
 		others, err := m.Mains(ctx)
 		if err != nil {
-			plan.RegistryErr = err
-			return nil
+			return fail(err)
 		}
 		for _, other := range others {
 			if ctx.Err() != nil {
@@ -322,11 +334,11 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 	addMain(in.MainRoot, read(ctx, Input{MainRoot: in.MainRoot, ProjectEnv: in.ProjectEnv, Overrides: in.Overrides}))
 	reg := registry{dir: m.RegistryDir, lockWait: 2 * time.Second, free: free}
 	copyRoot := canonical(in.CopyRoot)
-	offset, collided, err := reg.claim(ctx, copyRoot, base, slices.Concat(knownServicePorts, s.ports(false)), mains)
+	offset, others, err := reg.claim(ctx, copyRoot, want, slices.Concat(knownServicePorts, s.ports(false)), mains)
 	if err != nil {
-		plan.RegistryErr = err
-		return nil
+		return fail(err)
 	}
+	plan.Reserved = slices.Sorted(maps.Keys(others))
 	moved := map[int]int{}
 	for _, port := range base {
 		to := port + offset
@@ -337,14 +349,11 @@ func (m *Manager) claim(ctx context.Context, in Input, s scan, plan *Plan) map[i
 			continue
 		}
 		moved[port] = to
-		if slices.Contains(collided, to) {
-			plan.Conflicts = append(plan.Conflicts, to)
-		}
 		if s.launchOnly[port] {
 			continue
 		}
 		plan.Numbers = append(plan.Numbers, to)
-		if slices.Contains(collided, to) || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
+		if others[to] || (!free(ctx, to) && !own(ctx, to, copyRoot)) {
 			plan.Busy = append(plan.Busy, to)
 		}
 	}

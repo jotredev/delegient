@@ -84,7 +84,10 @@ A worker's preview uses the ports of its copy. The ports and local addresses in
 `.delegient/launch.json` join the same reservation: every terminal, agent, script
 and preview of the copy reads that file, and a port removed from it is released.
 They do not add anything to a terminal's or agent's environment. A number the
-project already names keeps the decision made for it.
+project already names keeps the decision made for it. A `port` that stays (see
+below) is reserved as written, and one that would pass 65535 once moved stays
+too; neither keeps the copy's other ports from moving. Citing such a `port` from
+`url` or `env` does not move it.
 
 The configuration's `port` moves only when the server is known to take it from
 outside:
@@ -112,10 +115,11 @@ For Next.js:
 
 With `autoPort` the copy's port is tried first; if it is busy, another one is
 used and everything that cited the port follows it. Without `autoPort` a busy
-port fails with `PREVIEW_PORT_IN_USE`. A port another copy or the main folder
-reserved counts as busy even while nothing listens on it. That rule covers the
-server's own port: an address the preview cites for another service keeps the
-copy's offset, and the daemon logs a warning if another copy reserved it too.
+port fails with `PREVIEW_PORT_IN_USE`. A port another copy or a main folder
+reserved counts as busy even while nothing listens on it, and `autoPort` does not
+pick one. That rule covers the server's own port: an address the preview cites
+for another service keeps the copy's offset, and the daemon logs a warning if
+another copy reserved it too.
 
 The project's `env` wins over a `.env` port number, `launch.json` `env` wins over
 both, and `PORT` is always the preview's own.

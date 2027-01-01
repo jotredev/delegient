@@ -42,6 +42,7 @@ const (
 	maxBufferedPartialBytes = 16 * 1024
 	failedStatusRetention   = 5 * time.Minute
 	processRegistryFile     = "preview-processes.json"
+	maxPortPicks            = 100
 )
 
 // State is the lifecycle state of a managed preview process.
@@ -292,7 +293,9 @@ func (m *Manager) Start(
 
 	// Planned after the previous server stopped, so its port counts as free.
 	copyPorts := m.copyPorts(ctx, project, workspacePath, cfg)
-	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort, copyPorts.plan.Conflicts)
+	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort, func(port int) bool {
+		return slices.Contains(copyPorts.plan.Reserved, port)
+	})
 	if err != nil {
 		var previewErr Error
 		if errors.As(err, &previewErr) {
@@ -904,8 +907,9 @@ func reservePort(preferred int, auto bool) (int, net.Listener, error) {
 // reserveCopyPort holds the port to launch on. A port a copy moved to must be
 // free on both loopback families: a terminal of the copy may listen on it in a
 // way that does not stop the IPv4 reservation.
-func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool, reserved []int) (int, net.Listener, error) {
-	if preferred != configured && (slices.Contains(reserved, preferred) || !copyenv.PortFree(ctx, preferred)) {
+// A port picked for autoPort is never one taken by another copy or main folder.
+func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool, taken func(int) bool) (int, net.Listener, error) {
+	if preferred != configured && (taken(preferred) || !copyenv.PortFree(ctx, preferred)) {
 		if !auto {
 			return 0, nil, serviceError(
 				"PREVIEW_PORT_IN_USE",
@@ -914,7 +918,21 @@ func reserveCopyPort(ctx context.Context, preferred, configured int, auto bool, 
 		}
 		preferred = 0
 	}
-	return reservePort(preferred, auto)
+	// Rejected ports stay held until one is kept, so they are not offered again.
+	var rejected []net.Listener
+	defer func() {
+		for _, listener := range rejected {
+			_ = listener.Close()
+		}
+	}()
+	for {
+		port, listener, err := reservePort(preferred, auto)
+		if err != nil || port == configured || !taken(port) || len(rejected) == maxPortPicks {
+			return port, listener, err
+		}
+		rejected = append(rejected, listener)
+		preferred = 0
+	}
 }
 
 func previewEnvironment(

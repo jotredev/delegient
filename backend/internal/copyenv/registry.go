@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -38,11 +39,18 @@ type registry struct {
 	free     func(ctx context.Context, port int) bool
 }
 
-// claim keeps copyPath's offset, choosing one the first time, for the ports in
-// base. mains are the ports of the main folders this Delegient knows. collided
-// lists moved ports that another copy or a main folder also uses, which can
-// only happen when the project's ports change after the offset was chosen.
-func (r registry) claim(ctx context.Context, copyPath string, base, reserved []int, mains map[string][]int) (offset int, collided []int, err error) {
+// wanted are the ports one copy asks the registry to hold.
+type wanted struct {
+	required []int // move with the offset, which has to fit them all
+	optional []int // move with the offset when they fit, and stay otherwise
+	fixed    []int // held as they are
+}
+
+// claim keeps copyPath's offset, choosing one the first time, and holds want
+// for it. mains are the ports of the main folders this Delegient knows. others
+// are the ports every other copy and main folder holds: a moved port can be one
+// of them when the project's ports change after the offset was chosen.
+func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, others map[int]bool, err error) {
 	if r.dir == "" {
 		return 0, nil, errors.New("port registry: no directory")
 	}
@@ -73,47 +81,73 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 	for main, ports := range mains {
 		entries = append(entries, entry{Path: main, Ports: ports})
 	}
-	used := map[int]bool{}
+	// A copy that holds only fixed ports has no offset yet; it is written anew.
+	stale := len(entries)
+	entries = slices.DeleteFunc(entries, func(e entry) bool {
+		_, isMain := mains[e.Path]
+		return e.Path == copyPath && e.Offset == 0 && !isMain
+	})
+	stale -= len(entries)
+	others = map[int]bool{}
 	own := -1
 	for i, e := range entries {
-		if e.Path == copyPath && e.Offset > 0 {
-			own = i
+		if e.Path == copyPath {
+			if e.Offset > 0 {
+				own = i
+			}
 			continue
 		}
 		for _, port := range e.Ports {
-			used[port] = true
+			others[port] = true
 		}
 	}
 
-	moved := func(offset int) []int {
-		var ports []int
-		for _, port := range base {
+	// shifted are the ports that move by offset, kept those held as they are.
+	shifted := func(offset int) (moved, kept []int, fits bool) {
+		kept = slices.Clone(want.fixed)
+		for _, port := range want.required {
 			if port+offset <= maxPort {
-				ports = append(ports, port+offset)
+				moved = append(moved, port+offset)
 			}
 		}
-		return ports
+		fits = len(moved) == len(want.required)
+		for _, port := range want.optional {
+			if port+offset <= maxPort {
+				moved = append(moved, port+offset)
+			} else {
+				kept = append(kept, port)
+			}
+		}
+		return moved, kept, fits
 	}
-	if own >= 0 {
-		offset = entries[own].Offset
-		for _, port := range moved(offset) {
-			if used[port] {
-				collided = append(collided, port)
-			}
+	switch {
+	case len(want.required)+len(want.optional) == 0:
+		// Nothing to move: ports no longer named are let go, the offset stays.
+		if own >= 0 {
+			offset = entries[own].Offset
+			entries[own].Ports = want.fixed
+		} else if len(want.fixed) > 0 {
+			entries = append(entries, entry{Path: copyPath, Ports: want.fixed})
+		} else if stale == 0 {
+			return 0, others, nil
 		}
-		entries[own].Ports = moved(offset)
-	} else {
-		for _, port := range reserved {
-			used[port] = true
+	case own >= 0:
+		offset = entries[own].Offset
+		moved, kept, _ := shifted(offset)
+		entries[own].Ports = slices.Concat(moved, kept)
+	default:
+		taken := maps.Clone(others)
+		for _, port := range slices.Concat(reserved, want.fixed) {
+			taken[port] = true
 		}
 		for candidate := offsetStep; candidate < maxPort; candidate += offsetStep {
-			ports := moved(candidate)
-			if len(ports) != len(base) {
+			moved, kept, fits := shifted(candidate)
+			if !fits {
 				break
 			}
-			if !slices.ContainsFunc(ports, func(port int) bool { return used[port] || !r.free(ctx, port) }) {
+			if !slices.ContainsFunc(moved, func(port int) bool { return taken[port] || !r.free(ctx, port) }) {
 				offset = candidate
-				entries = append(entries, entry{Path: copyPath, Offset: offset, Ports: ports})
+				entries = append(entries, entry{Path: copyPath, Offset: offset, Ports: slices.Concat(moved, kept)})
 				break
 			}
 		}
@@ -129,35 +163,7 @@ func (r registry) claim(ctx context.Context, copyPath string, base, reserved []i
 	if err := writeEntries(path, entries); err != nil {
 		return 0, nil, err
 	}
-	return offset, collided, nil
-}
-
-// release empties the ports a copy holds and keeps its offset. Without a
-// registry, an entry or a readable file there is nothing to do.
-func (r registry) release(ctx context.Context, copyPath string) {
-	if r.dir == "" {
-		return
-	}
-	path := filepath.Join(r.dir, registryFile)
-	if _, err := os.Stat(path); err != nil {
-		return
-	}
-	lock, err := datadirlock.AcquireNamed(ctx, r.dir, registryLock, r.lockWait)
-	if err != nil {
-		return
-	}
-	defer func() { _ = lock.Release() }()
-	var entries []entry
-	data, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(data, &entries) != nil {
-		return
-	}
-	i := slices.IndexFunc(entries, func(e entry) bool { return e.Path == copyPath && e.Offset > 0 && len(e.Ports) > 0 })
-	if i < 0 {
-		return
-	}
-	entries[i].Ports = nil
-	_ = writeEntries(path, entries)
+	return offset, others, nil
 }
 
 func writeEntries(path string, entries []entry) error {

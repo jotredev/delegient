@@ -3,10 +3,7 @@ package previewserver
 import (
 	"context"
 	"maps"
-	"net/url"
-	"regexp"
-	"strconv"
-	"strings"
+	"slices"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/copyenv"
@@ -25,16 +22,12 @@ func (m *Manager) SetCopyEnv(c CopyEnv) { m.copyEnv = c }
 // with them unmoved.
 const copyPlanTimeout = 5 * time.Second
 
-var writtenNumbers = regexp.MustCompile(`\d+`)
-
 // previewPorts is how one preview of a copy uses the copy's ports.
 type previewPorts struct {
 	plan copyenv.Plan
-	// own is the server's port as the configuration writes it: port, or the
-	// number in url without one. Zero when neither names one.
-	own int
-	// follows says own can move: the command takes its port from ${PORT}, or
-	// the configuration allows another one, and does not write the number.
+	// own is the server's port as the configuration writes it, and follows says
+	// it can move; see copyenv.LaunchConfig.OwnPort.
+	own     int
 	follows bool
 	// written are the numbers typed in the command, which stay put everywhere.
 	written []int
@@ -58,30 +51,23 @@ func (m *Manager) copyPorts(ctx context.Context, project domain.ProjectID, dir s
 		return p
 	}
 	p.plan = plan
-	if len(plan.Conflicts) > 0 {
+	var shared []int
+	for _, to := range plan.Moved {
+		if slices.Contains(plan.Reserved, to) {
+			shared = append(shared, to)
+		}
+	}
+	if len(shared) > 0 {
 		// The offset stays, so what cites these ports may reach another copy.
-		m.log.Warn("preview cites ports another copy reserved", "projectID", project, "ports", plan.Conflicts)
+		slices.Sort(shared)
+		m.log.Warn("preview cites ports another copy reserved", "projectID", project, "ports", shared)
 	}
-	command := append([]string{cfg.RuntimeExecutable}, cfg.RuntimeArgs...)
-	for _, digits := range writtenNumbers.FindAllString(strings.Join(command, " "), -1) {
-		if n, err := strconv.Atoi(digits); err == nil {
-			p.written = append(p.written, n)
-		}
+	launch := copyenv.LaunchConfig{
+		RuntimeExecutable: cfg.RuntimeExecutable, RuntimeArgs: cfg.RuntimeArgs,
+		Port: cfg.Port, AutoPort: cfg.AutoPort, URL: cfg.URL, Env: cfg.Env,
 	}
-	if p.own == 0 {
-		if parsed, err := url.Parse(cfg.URL); err == nil {
-			p.own, _ = strconv.Atoi(parsed.Port())
-		}
-		return p
-	}
-	takesPort := cfg.AutoPort || strings.Contains(strings.Join(command, " "), "${PORT}")
-	for _, value := range cfg.Env {
-		takesPort = takesPort || strings.Contains(value, "${PORT}")
-	}
-	p.follows = takesPort
-	for _, n := range p.written {
-		p.follows = p.follows && n != p.own
-	}
+	p.own, p.follows = launch.OwnPort()
+	p.written = launch.Written()
 	return p
 }
 
