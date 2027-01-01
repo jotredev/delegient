@@ -634,3 +634,45 @@ func TestPreviewAutoPortOnANumberMarkedNotToMove(t *testing.T) {
 		})
 	}
 }
+
+// Without autoPort a preview whose number cannot shift still gives way to
+// another copy's reservation. A command that cannot move, and a number only the
+// project's own main folder declares, open as they always have.
+func TestPreviewUnshiftedPortWithoutAutoPort(t *testing.T) {
+	for name, tc := range map[string]struct {
+		heldByCopy, fixedCommand, refused bool
+	}{
+		"held by another copy":                  {heldByCopy: true, refused: true},
+		"held by another copy, fixed command":   {heldByCopy: true, fixedCommand: true},
+		"declared by its own main folder alone": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if !copyenv.PortFree(t.Context(), 65500) {
+				t.Skip("65500 is busy")
+			}
+			f := newCopyFixture(t, "", nil)
+			if tc.heldByCopy {
+				one := filepath.Join(f.base, "one")
+				writeFile(t, filepath.Join(one, ".delegient", "launch.json"), `{"configurations":[{"port":65400,"autoPort":true}]}`)
+				plan, err := f.manager.copyEnv.ForCopy(t.Context(), "app", one)
+				if err != nil || plan.Moved[65400] != 65500 {
+					t.Fatalf("plan: %v %v", plan.Moved, err)
+				}
+			}
+			writeFile(t, filepath.Join(f.main, ".delegient", "launch.json"), `{"configurations":[{"port":65500,"autoPort":true}]}`)
+			cfg := Configuration{Port: 65500, RuntimeArgs: []string{"--port", "${PORT}"}}
+			if tc.fixedCommand {
+				cfg = Configuration{Port: 65500, Env: map[string]string{"DELEGIENT_PREVIEW_LISTEN": "65500"}}
+			}
+			dir, out := f.copyDir(t, "two", cfg)
+			if tc.refused {
+				_, err := f.manager.Start(t.Context(), "two", "app", dir, "", nil)
+				assertPreviewErrorCode(t, err, "PREVIEW_PORT_IN_USE")
+				return
+			}
+			if status, _ := f.start(t, "two", "app", dir, out); status.Port != 65500 {
+				t.Fatalf("port = %d", status.Port)
+			}
+		})
+	}
+}

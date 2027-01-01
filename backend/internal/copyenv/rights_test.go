@@ -180,6 +180,11 @@ func TestRegistryRightsUnderRandomSequences(t *testing.T) {
 			// A copy with nothing to hold leaves the registry, main entries
 			// included, as it was.
 			written := mine.Path != ""
+			for _, p := range plan.OwnMain {
+				if written && (!mainHolds[p] || others[p] != "" || othersShared[p]) {
+					fail("%d is not the main folder's alone", p)
+				}
+			}
 			for _, p := range plan.Excepted {
 				if !written {
 					break

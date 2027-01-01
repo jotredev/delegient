@@ -46,11 +46,13 @@ type entry struct {
 //     main folder keeps its own ports all the same.
 //   - A fixed preview port is one number in every copy. Copies share it, and it
 //     never takes a port from the copy that owns it as a moved one.
-//   - autoPort never settles on a port that is clashing for its copy, unless the
-//     number is written in the command (previewserver.reserveCopyPort).
-//   - One exception to that: a number the person marked Do not move, which only
-//     the main folder of the copy's own project holds, is tried first as it would
-//     be without copies. Another copy's or project's reservation still clashes.
+//   - A preview that can move does not start on a port that is clashing for its
+//     copy, and autoPort never settles on one (previewserver.reserveCopyPort).
+//     A command that cannot move starts on its number as it always has.
+//   - The exception is the preview's own number, not shifted, that only the main
+//     folder of the copy's own project holds. Without autoPort it starts there as
+//     it would without copies; with autoPort only when the person marked it Do
+//     not move. Another copy's or project's reservation still clashes.
 //
 // rights applies all but the fourth, seen from one copy.
 type rights struct {
@@ -97,15 +99,16 @@ func (r rights) clashes() map[int]bool {
 	return out
 }
 
-// excepted are the Do not move numbers among kept that clash only because the
-// main folder of the copy's own project holds them.
-func (r rights) excepted(kept []int) []int {
+// onlyOwnMain are the ports that clash only because the main folder of the
+// copy's own project holds them.
+func (r rights) onlyOwnMain() []int {
 	var out []int
-	for _, port := range kept {
-		if r.main[port] && !r.mains[port] && !r.copies[port] && !r.shared[port] {
+	for port := range r.main {
+		if !r.mains[port] && !r.copies[port] && !r.shared[port] {
 			out = append(out, port)
 		}
 	}
+	slices.Sort(out)
 	return out
 }
 
@@ -135,14 +138,13 @@ type wanted struct {
 	fixed    []int // held as they are
 
 	main string // the main folder of the copy's project
-	keep []int  // numbers marked Do not move
 }
 
 // claim keeps copyPath's offset, choosing one the first time, and holds want
 // for it. mains are the ports of the main folders this Delegient knows. clashes
 // are the ports the copy may not take: a moved one can be among them when a
 // project's ports change after the offset was chosen.
-func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, excepted []int, err error) {
+func (r registry) claim(ctx context.Context, copyPath string, want wanted, reserved []int, mains map[string][]int) (offset int, clashes map[int]bool, onlyMain []int, err error) {
 	if r.dir == "" {
 		return 0, nil, nil, errors.New("port registry: no directory")
 	}
@@ -182,7 +184,7 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	stale -= len(entries)
 	own := slices.IndexFunc(entries, func(e entry) bool { return e.Path == copyPath && e.Offset > 0 })
 	held := rightsOf(entries, copyPath, want.main)
-	clashes, excepted = held.clashes(), held.excepted(want.keep)
+	clashes, onlyMain = held.clashes(), held.onlyOwnMain()
 
 	// shifted are the ports that move by offset, kept those that stay because
 	// they would not fit.
@@ -215,7 +217,7 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 			hold(&added, nil)
 			entries = append(entries, added)
 		case stale == 0:
-			return 0, clashes, excepted, nil
+			return 0, clashes, onlyMain, nil
 		}
 	case own >= 0:
 		offset = entries[own].Offset
@@ -259,7 +261,7 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 	if err := writeEntries(path, entries); err != nil {
 		return 0, nil, nil, err
 	}
-	return offset, clashes, excepted, nil
+	return offset, clashes, onlyMain, nil
 }
 
 func writeEntries(path string, entries []entry) error {

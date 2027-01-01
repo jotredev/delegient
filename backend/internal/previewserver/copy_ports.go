@@ -71,6 +71,19 @@ func (m *Manager) copyPorts(ctx context.Context, project domain.ProjectID, dir s
 	return p
 }
 
+// exempt says the preview may start on its configured number even if it clashes:
+// the command cannot move off it, or only the main folder of its own project
+// holds it (with autoPort, only when marked Do not move).
+func (p previewPorts) exempt(cfg Configuration) bool {
+	if slices.Contains(p.written, cfg.Port) {
+		return true
+	}
+	if cfg.AutoPort {
+		return slices.Contains(p.plan.Excepted, cfg.Port)
+	}
+	return !p.follows || slices.Contains(p.plan.OwnMain, cfg.Port)
+}
+
 // preferred is the port to try first.
 func (p previewPorts) preferred(cfg Configuration) int {
 	if to := p.plan.Moved[cfg.Port]; p.follows && to != 0 {

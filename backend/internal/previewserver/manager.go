@@ -294,9 +294,7 @@ func (m *Manager) Start(
 	// Planned after the previous server stopped, so its port counts as free.
 	copyPorts := m.copyPorts(ctx, project, workspacePath, cfg)
 	port, reservation, err := reserveCopyPort(ctx, copyPorts.preferred(cfg), cfg.Port, cfg.AutoPort,
-		slices.Contains(copyPorts.written, cfg.Port) || slices.Contains(copyPorts.plan.Excepted, cfg.Port), func(port int) bool {
-			return slices.Contains(copyPorts.plan.Reserved, port)
-		})
+		copyPorts.exempt(cfg), func(port int) bool { return slices.Contains(copyPorts.plan.Reserved, port) })
 	if err != nil {
 		var previewErr Error
 		if errors.As(err, &previewErr) {
@@ -908,13 +906,11 @@ func reservePort(preferred int, auto bool) (int, net.Listener, error) {
 // reserveCopyPort holds the port to launch on. A port a copy moved to must be
 // free on both loopback families: a terminal of the copy may listen on it in a
 // way that does not stop the IPv4 reservation, and it must not clash with
-// another copy's (taken). Neither may anything autoPort settles on, the
-// configured number included. exempt lets the configured number through: it is
-// written in the command, so the server listens there whatever Delegient picks,
-// or it is one of the plan's Excepted.
+// another copy's (taken), whether or not it moved. Neither may anything autoPort
+// settles on. exempt lets the configured number through; see previewPorts.exempt.
 func reserveCopyPort(ctx context.Context, preferred, configured int, auto, exempt bool, taken func(int) bool) (int, net.Listener, error) {
 	blocked := func(port int) bool { return taken(port) && (!exempt || port != configured) }
-	if preferred != configured && (blocked(preferred) || !copyenv.PortFree(ctx, preferred)) {
+	if (preferred != configured && (blocked(preferred) || !copyenv.PortFree(ctx, preferred))) || (!auto && blocked(preferred)) {
 		if !auto {
 			return 0, nil, serviceError(
 				"PREVIEW_PORT_IN_USE",

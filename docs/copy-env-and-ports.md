@@ -116,7 +116,10 @@ For Next.js:
 With `autoPort` the copy's port is tried first; if it is busy, another one is
 used and everything that cited the port follows it. Without `autoPort` a busy
 port fails with `PREVIEW_PORT_IN_USE`. A port that clashes for the copy (below)
-counts as busy even while nothing listens on it. `autoPort` never settles on one,
+counts as busy even while nothing listens on it, also when the number could not
+move; a command that cannot move starts on its number as before. Without
+`autoPort`, a number that did not move and that only the main folder of the same
+project declares does not count. `autoPort` never settles on one,
 the configured number included, unless that number is written in the command; if
 every port it tries clashes, it fails with `PREVIEW_PORT_UNAVAILABLE`. A number
 marked **Do not move** that only the main folder of the same project declares is
