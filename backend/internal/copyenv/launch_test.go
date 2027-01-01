@@ -202,7 +202,9 @@ func TestPreviewPortThatDoesNotFitStays(t *testing.T) {
 		if plan.RegistryErr != nil || !maps.Equal(plan.Moved, map[int]int{3000: want}) || len(plan.Busy) != 0 {
 			t.Fatalf("copy %d: %v %v busy %v", i, plan.RegistryErr, plan.Moved, plan.Busy)
 		}
-		if _, ports := held(t, f, dir); !slices.Equal(ports, []int{want, 65500}) {
+		// The first copy holds 65500; the second sees it and does not claim it too.
+		holds := [][]int{{want, 65500}, {want}}[i]
+		if _, ports := held(t, f, dir); !slices.Equal(ports, holds) || slices.Contains(plan.Reserved, 65500) != (i == 1) {
 			t.Fatalf("copy %d holds %v", i, ports)
 		}
 	}
@@ -253,7 +255,8 @@ func TestTwoCopiesWithTheSameFixedPreview(t *testing.T) {
 }
 
 // Ports added to, changed in and removed from launch.json while the copy is in
-// use keep its offset, and say when another copy holds where they go.
+// use keep its offset, and say when another copy holds where they go; those stay
+// that copy's.
 func TestLaunchPortEditsKeepTheOffset(t *testing.T) {
 	f := newFixture(t)
 	write(t, f.main, ".env", "API_PORT=3000\n")
@@ -267,8 +270,9 @@ func TestLaunchPortEditsKeepTheOffset(t *testing.T) {
 		moved map[int]int
 		holds []int
 	}{
-		{"added", configs(`{"port":5000,"autoPort":true}`), map[int]int{3000: 3100, 5000: 5100}, []int{3100, 5100}},
-		{"changed", configs(`{"port":6000,"autoPort":true}`), map[int]int{3000: 3100, 6000: 6100}, []int{3100, 6100}},
+		{"added", configs(`{"port":5000,"autoPort":true}`), map[int]int{3000: 3100, 5000: 5100}, []int{3100}},
+		{"changed", configs(`{"port":6000,"autoPort":true}`), map[int]int{3000: 3100, 6000: 6100}, []int{3100}},
+		{"changed to a free one", configs(`{"port":7000,"autoPort":true}`), map[int]int{3000: 3100, 7000: 7100}, []int{3100, 7100}},
 		{"removed", configs(), map[int]int{3000: 3100}, []int{3100}},
 	} {
 		write(t, one, launchPath, step.body)
@@ -278,7 +282,7 @@ func TestLaunchPortEditsKeepTheOffset(t *testing.T) {
 			t.Fatalf("%s: offset %d moved %v holds %v", step.name, offset, plan.Moved, ports)
 		}
 		for from, to := range step.moved {
-			if from != 3000 && !slices.Contains(plan.Reserved, to) {
+			if from != 3000 && from != 7000 && !slices.Contains(plan.Reserved, to) {
 				t.Fatalf("%s: reserved %v lacks %d", step.name, plan.Reserved, to)
 			}
 		}

@@ -457,3 +457,46 @@ func TestPreviewHidesProjectValuesAsConfiguredAndAsMoved(t *testing.T) {
 		t.Fatalf("logs = %q, want both values hidden", logs)
 	}
 }
+
+// A copy that later comes to a number another one holds does not take it from
+// the holder: the holder's preview still starts there.
+func TestLateClaimDoesNotBlockTheHolder(t *testing.T) {
+	for name, claim := range map[string]func(dir string, port int) (file, body string){
+		"movable preview": func(_ string, port int) (string, string) {
+			return ".delegient/launch.json", `{"configurations":[{"port":` + itoa(port+100) + `,"autoPort":true}]}`
+		},
+		"fixed preview": func(_ string, port int) (string, string) {
+			return ".delegient/launch.json", `{"configurations":[{"port":` + itoa(port+200) + `}]}`
+		},
+		".env port": func(_ string, port int) (string, string) {
+			return ".env", "OTHER_PORT=" + itoa(port+100) + "\n"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api, _ := freePorts(t)
+			f := newCopyFixture(t, "API_PORT="+itoa(api)+"\n", nil)
+			one, two := filepath.Join(f.base, "one"), filepath.Join(f.base, "two")
+			for _, dir := range []string{one, two} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.manager.copyEnv.ForCopy(t.Context(), "app", dir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file, body := claim(one, api)
+			writeFile(t, filepath.Join(one, file), body)
+			late, err := f.manager.copyEnv.ForCopy(t.Context(), "app", one)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(late.Reserved, api+200) {
+				t.Fatalf("reserved = %v, want the late copy to see %d", late.Reserved, api+200)
+			}
+			dir, out := f.copyDir(t, "two", Configuration{Port: api, RuntimeArgs: []string{"${PORT}"}})
+			if status, _ := f.start(t, "two", "app", dir, out); status.Port != api+200 {
+				t.Fatalf("port = %d, want %d", status.Port, api+200)
+			}
+		})
+	}
+}

@@ -102,6 +102,12 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 		}
 	}
 
+	// A number belongs to whoever held it first. This copy still sees it in
+	// others; recording it too would make the holder see it as taken.
+	unheld := func(ports ...[]int) []int {
+		return slices.DeleteFunc(slices.Concat(ports...), func(port int) bool { return others[port] })
+	}
+
 	// shifted are the ports that move by offset, kept those held as they are.
 	shifted := func(offset int) (moved, kept []int, fits bool) {
 		kept = slices.Clone(want.fixed)
@@ -125,16 +131,16 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 		// Nothing to move: ports no longer named are let go, the offset stays.
 		if own >= 0 {
 			offset = entries[own].Offset
-			entries[own].Ports = want.fixed
+			entries[own].Ports = unheld(want.fixed)
 		} else if len(want.fixed) > 0 {
-			entries = append(entries, entry{Path: copyPath, Ports: want.fixed})
+			entries = append(entries, entry{Path: copyPath, Ports: unheld(want.fixed)})
 		} else if stale == 0 {
 			return 0, others, nil
 		}
 	case own >= 0:
 		offset = entries[own].Offset
 		moved, kept, _ := shifted(offset)
-		entries[own].Ports = slices.Concat(moved, kept)
+		entries[own].Ports = unheld(moved, kept)
 	default:
 		taken := maps.Clone(others)
 		for _, port := range slices.Concat(reserved, want.fixed) {
@@ -147,7 +153,7 @@ func (r registry) claim(ctx context.Context, copyPath string, want wanted, reser
 			}
 			if !slices.ContainsFunc(moved, func(port int) bool { return taken[port] || !r.free(ctx, port) }) {
 				offset = candidate
-				entries = append(entries, entry{Path: copyPath, Offset: offset, Ports: slices.Concat(moved, kept)})
+				entries = append(entries, entry{Path: copyPath, Offset: offset, Ports: unheld(moved, kept)})
 				break
 			}
 		}

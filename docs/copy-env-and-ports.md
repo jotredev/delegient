@@ -117,7 +117,9 @@ With `autoPort` the copy's port is tried first; if it is busy, another one is
 used and everything that cited the port follows it. Without `autoPort` a busy
 port fails with `PREVIEW_PORT_IN_USE`. A port another copy or a main folder
 reserved counts as busy even while nothing listens on it, and `autoPort` does not
-pick one. That rule covers the server's own port: an address the preview cites
+pick one. The number stays with whoever reserved it first, so a
+copy that comes to it later does not block the holder. That rule covers the
+server's own port: an address the preview cites
 for another service keeps the copy's offset, and the daemon logs a warning if
 another copy reserved it too.
 
