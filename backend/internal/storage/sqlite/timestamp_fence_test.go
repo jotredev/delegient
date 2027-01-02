@@ -140,8 +140,9 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// changes and writes nothing but a change_log row, which representation-only
 	// repair removes with the other CDC rows.
 	// planning_*_cdc_* write nothing but a change_log row, which
-	// representation-only repair removes with the other CDC rows.
-	const reviewed = "faae67160bea92b10fabb174bb7c0ca60d6ff66ad12064b760e96efc585a3de7"
+	// representation-only repair removes with the other CDC rows. Those on
+	// worker_spawn_queue fire on inserts and deletes only; repair does neither.
+	const reviewed = "b24de714bdd0a0e4fec3af7647777af916025d659e030cdf0220c52f7195b3da"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}
