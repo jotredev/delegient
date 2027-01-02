@@ -832,14 +832,15 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	// Already there, also when a stop fell between the checkout and its ref.
 	if current == sha {
 		if !dirty {
-			_, err = git(ctx, repo, "update-ref", head, sha)
+			err = c.place(ctx, repo, id, sha)
 		}
 		return false, dirty, err
 	}
 	// next names where a move was headed. A clean copy sitting there is placed
-	// there, whatever stopped the move from being recorded.
+	// there, whatever stopped the move from being recorded. Moves check out no
+	// branch, so one on a branch is the person's.
 	next := c.ref(id, "next")
-	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current {
+	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current && detached(ctx, path) {
 		if err := c.place(ctx, repo, id, current); err != nil {
 			return false, true, err
 		}
@@ -864,9 +865,19 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	}
 	// Ignored files stay: a checkout that would write over one does not happen.
 	if _, err := git(ctx, path, "-c", "core.hooksPath="+os.DevNull, "checkout", "--detach", "--no-overwrite-ignore", sha); err != nil {
+		// A move git refused must not be recognized later as one that happened.
+		if after, ok := commit(ctx, path, "HEAD"); ok && after == current {
+			_, _ = git(ctx, repo, "update-ref", "-d", next)
+		}
 		return false, true, err
 	}
 	return true, false, c.place(ctx, repo, id, sha)
+}
+
+// detached reports a checkout that is on no branch.
+func detached(ctx context.Context, path string) bool {
+	name, err := git(ctx, path, "rev-parse", "--symbolic-full-name", "HEAD")
+	return err == nil && name == "HEAD"
 }
 
 // place records the commit the checkout was put on, which ends a move to it.
