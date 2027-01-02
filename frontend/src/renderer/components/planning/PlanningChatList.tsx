@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { PlanningChatPlans, ROW_MENU_CLASS } from "./PlanningChatPlans";
+import { PlanningChatPlans, ROW_FADE_CLASS, ROW_MENU_CLASS } from "./PlanningChatPlans";
 import { usePlanningChats, usePlanningIdeas, type PlanningChat, type PlanningIdea } from "./usePlanning";
 import { usePlanningChatActions } from "./usePlanningChatActions";
 
@@ -90,80 +90,85 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 						<LoaderCircle aria-hidden="true" className="size-3 animate-spin text-status-working motion-reduce:animate-none" />
 					</span>
 				) : null}
-				{draft === undefined ? (
-					<DropdownMenu>
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<DropdownMenuTrigger asChild>
-									<Button
-										type="button"
-										variant="quiet"
-										size="icon-xs"
-										aria-label={t("planning.panel.chatOptions", { title })}
-										className={ROW_MENU_CLASS}
-									>
-										<MoreVertical aria-hidden="true" />
-									</Button>
-								</DropdownMenuTrigger>
-							</TooltipTrigger>
-							<TooltipContent>{t("planning.panel.options")}</TooltipContent>
-						</Tooltip>
-						<DropdownMenuContent
-							align="start"
-							onCloseAutoFocus={(event) => {
-								if (!renaming.current) return;
-								renaming.current = false;
-								event.preventDefault();
-							}}
-						>
-							<DropdownMenuItem
-								onSelect={() => {
-									renaming.current = true;
-									setDraft(chat.title);
+				{/* The options lie over the plans' icon and count, which fade under them. */}
+				<div className="relative flex shrink-0">
+					{draft === undefined ? (
+						<DropdownMenu>
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<DropdownMenuTrigger asChild>
+										<Button
+											type="button"
+											variant="quiet"
+											size="icon-xs"
+											aria-label={t("planning.panel.chatOptions", { title })}
+											className={cn(ROW_MENU_CLASS, count > 0 && "absolute inset-y-0 left-0.5 my-auto")}
+										>
+											<MoreVertical aria-hidden="true" />
+										</Button>
+									</DropdownMenuTrigger>
+								</TooltipTrigger>
+								<TooltipContent>{t("planning.panel.options")}</TooltipContent>
+							</Tooltip>
+							<DropdownMenuContent
+								align="start"
+								onCloseAutoFocus={(event) => {
+									if (!renaming.current) return;
+									renaming.current = false;
+									event.preventDefault();
 								}}
 							>
-								<Pencil aria-hidden="true" />
-								{t("planning.panel.renameChat")}
-							</DropdownMenuItem>
-							{chat.implemented ? null : chat.closed ? (
-								<DropdownMenuItem onSelect={() => resume.mutate(chat, { onSuccess: onOpen })}>
-									<Play aria-hidden="true" />
-									{t("planning.panel.resume")}
+								<DropdownMenuItem
+									onSelect={() => {
+										renaming.current = true;
+										setDraft(chat.title);
+									}}
+								>
+									<Pencil aria-hidden="true" />
+									{t("planning.panel.renameChat")}
 								</DropdownMenuItem>
-							) : (
-								<DropdownMenuItem onSelect={() => close.mutate(chat)}>
-									<X aria-hidden="true" />
-									{t("planning.panel.close")}
+								{chat.implemented ? null : chat.closed ? (
+									<DropdownMenuItem onSelect={() => resume.mutate(chat, { onSuccess: onOpen })}>
+										<Play aria-hidden="true" />
+										{t("planning.panel.resume")}
+									</DropdownMenuItem>
+								) : (
+									<DropdownMenuItem onSelect={() => close.mutate(chat)}>
+										<X aria-hidden="true" />
+										{t("planning.panel.close")}
+									</DropdownMenuItem>
+								)}
+								<DropdownMenuSeparator />
+								<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+									<Trash2 aria-hidden="true" />
+									{t("planning.panel.deleteChat")}
 								</DropdownMenuItem>
-							)}
-							<DropdownMenuSeparator />
-							<DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-								<Trash2 aria-hidden="true" />
-								{t("planning.panel.deleteChat")}
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				) : null}
-				{count > 0 ? (
-					<Button
-						type="button"
-						variant="quiet"
-						size="sm"
-						aria-expanded={unfolded}
-						aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count })}
-						className="shrink-0 gap-1 px-1.5 text-xs text-muted-foreground tabular-nums"
-						disabled={plansUnknown}
-						onClick={onToggle}
-					>
-						{needsYou && !unfolded ? (
-							<QuestionMark aria-hidden="true" data-needs-you="" className="text-status-in-review" />
-						) : (
-							<ListTodo aria-hidden="true" />
-						)}
-						{count}
-						{unfolded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-					</Button>
-				) : null}
+							</DropdownMenuContent>
+						</DropdownMenu>
+					) : null}
+					{count > 0 ? (
+						<Button
+							type="button"
+							variant="quiet"
+							size="sm"
+							aria-expanded={unfolded}
+							aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count })}
+							className="shrink-0 gap-1 px-1.5 text-xs text-muted-foreground tabular-nums"
+							disabled={plansUnknown}
+							onClick={onToggle}
+						>
+							<span data-row-fade="" className={cn("flex items-center gap-1", draft === undefined && ROW_FADE_CLASS)}>
+								{needsYou && !unfolded ? (
+									<QuestionMark aria-hidden="true" data-needs-you="" className="text-status-in-review" />
+								) : (
+									<ListTodo aria-hidden="true" />
+								)}
+								{count}
+							</span>
+							{unfolded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+						</Button>
+					) : null}
+				</div>
 			</div>
 			{open ? <PlanningChatPlans projectId={projectId} plans={plans} activeIdea={activeIdea} /> : null}
 			<ConfirmDialog

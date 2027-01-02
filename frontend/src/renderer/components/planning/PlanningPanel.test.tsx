@@ -350,16 +350,44 @@ describe("planning column", () => {
 		expect(screen.getByRole("button", { name: /^Only/ })).toBeInTheDocument();
 	});
 
-	it("keeps the room of the options button, so hovering moves nothing", async () => {
-		h.chats = [chat("s1", "First")];
+	it("lays the options over what they replace, so the name keeps the room and hovering moves nothing", async () => {
+		h.chats = [chat("s1", "First"), chat("s2", "Empty")];
 		h.ideas = [plan("Only", "s1")];
 		h.pathname = "/projects/app/planning/chats/s1";
 		show(<PlanningChatList projectId="app" />);
 		for (const name of ["Options for First", "Options for Only"]) {
 			const options = await screen.findByRole("button", { name });
-			expect(options).toHaveClass("opacity-0");
-			expect(options.className).not.toMatch(/(^|[\s:])(w-\d|px-0)/);
+			// Over the row, not in it; and out of the pointer's way while unseen.
+			expect(options).toHaveClass("absolute", "opacity-0", "pointer-events-none");
+			expect(options).toHaveClass("group-hover/row:opacity-100", "group-hover/row:pointer-events-auto");
+			expect(options).toHaveClass("group-has-focus-visible/row:opacity-100", "aria-expanded:opacity-100");
 		}
+		// The count and the steps fade under them; the arrow stays.
+		const toggle = screen.getByRole("button", { name: /^Plans of First/ });
+		for (const fade of [
+			toggle.querySelector("[data-row-fade]"),
+			screen.getByRole("button", { name: /^Only/ }).querySelector("[data-row-fade]"),
+		]) {
+			expect(fade).toHaveClass("group-hover/row:opacity-0", "group-has-focus-visible/row:opacity-0");
+		}
+		expect(toggle.querySelectorAll("[data-row-fade] svg")).toHaveLength(1);
+		expect(toggle.querySelectorAll("svg")).toHaveLength(2);
+		// With no plans there is nothing to lie over: only the options keep room.
+		const alone = screen.getByRole("button", { name: "Options for Empty" });
+		expect(alone).toHaveClass("opacity-0", "pointer-events-none");
+		expect(alone).not.toHaveClass("absolute");
+	});
+
+	it("reaches the unseen options by keyboard", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		const user = userEvent.setup();
+		show(<PlanningChatList projectId="app" />);
+		const name = await screen.findByRole("button", { name: /^First/ });
+		name.focus();
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Options for First" })).toHaveFocus();
 	});
 
 	it("sets Delete apart from the other actions in every menu", async () => {

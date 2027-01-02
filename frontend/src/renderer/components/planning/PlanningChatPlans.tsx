@@ -18,9 +18,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PLAN_STATUS_LABEL, PlanSteps } from "./PlanSteps";
 import { useDeletePlanningIdea, useUpdatePlanningIdea, type PlanningIdea } from "./usePlanning";
 
-/** Row actions always keep their room and only show on hover or focus, so nothing shifts. */
+/**
+ * A row's options show on hover, keyboard focus or while their menu is open; unseen,
+ * they take no clicks. Only opacity changes, so nothing shifts.
+ */
 export const ROW_MENU_CLASS =
-	"shrink-0 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 data-[state=open]:opacity-100";
+	"shrink-0 pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100";
+
+/** What the options lie over fades out exactly when they show. */
+export const ROW_FADE_CLASS =
+	"group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 group-has-[[aria-haspopup=menu][aria-expanded=true]]/row:opacity-0";
 
 async function downloadPlan(plan: PlanningIdea) {
 	const { data, error } = await apiClient.GET("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: plan.id } } });
@@ -67,7 +74,9 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 									<ListTodo aria-hidden="true" className="size-3.5" />
 								</span>
 								<span className="min-w-0 flex-1 truncate">{plan.title}</span>
-								<PlanSteps status={plan.status} />
+								<span data-row-fade="" className={cn("flex shrink-0", ROW_FADE_CLASS)}>
+									<PlanSteps status={plan.status} />
+								</span>
 							</Pressable>
 						</TooltipTrigger>
 						<TooltipContent side="right">{`${plan.title} · ${t(PLAN_STATUS_LABEL[plan.status])}`}</TooltipContent>
@@ -79,7 +88,7 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 								variant="quiet"
 								size="icon-xs"
 								aria-label={t("planning.panel.ideaOptions", { title: plan.title })}
-								className={ROW_MENU_CLASS}
+								className={cn(ROW_MENU_CLASS, "absolute inset-y-0 right-0.5 my-auto")}
 							>
 								<MoreVertical aria-hidden="true" />
 							</Button>
