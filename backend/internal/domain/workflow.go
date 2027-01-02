@@ -121,7 +121,7 @@ type WorkflowNode struct {
 	// later replacement of the plan keeps it.
 	AddedByDelegient bool
 	CreatedAt        time.Time
-	UpdatedAt     time.Time
+	UpdatedAt        time.Time
 }
 
 // WorkflowPlanInput is a full replacement of a plan's definition.
