@@ -1451,7 +1451,7 @@ func Run(buildVersion string) (retErr error) {
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
 	stopWorkflow := startWorkflowTracker(ctx, workflowTracker, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
-	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, tracker, cfg.GitLab, log)
+	planningLauncher := newPlanningLauncher(planningSvc, store, sessionSvc, workerQueue, tracker, cfg.GitLab, log)
 	sessionSvc.SetLaunchKeeper(planningLauncher)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher, cdcPipe.Broadcaster, log)
 	defer func() { stop(); <-planningSweepDone }()

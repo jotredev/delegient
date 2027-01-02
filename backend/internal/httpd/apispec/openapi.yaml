@@ -26572,10 +26572,17 @@ components:
     LaunchPlanningIdeasRequest:
       properties:
         ideaIds:
+          description: 'The idea to launch: exactly one.'
           items:
             type: string
           type: array
         requestId:
+          type: string
+        target:
+          description: What takes the idea; an orchestrator when omitted.
+          enum:
+          - orchestrator
+          - worker
           type: string
       required:
       - ideaIds
@@ -26583,10 +26590,19 @@ components:
       type: object
     LaunchPlanningIdeasResponse:
       properties:
+        queued:
+          type: boolean
         sessionId:
+          description: The orchestrator or worker; empty while the worker waits in
+            the queue.
+          type: string
+        target:
+          enum:
+          - orchestrator
+          - worker
           type: string
       required:
-      - sessionId
+      - target
       type: object
     LaunchSessionDeviceRequest:
       properties:
@@ -28316,6 +28332,7 @@ components:
         status:
           enum:
           - done
+          - queued
           - running
           - needs_you
           - ready
@@ -28405,6 +28422,7 @@ components:
         status:
           enum:
           - done
+          - queued
           - running
           - needs_you
           - ready
@@ -28558,11 +28576,18 @@ components:
           type:
           - "null"
           - string
-        orchestratorSessionId:
+        queued:
+          type: boolean
+        sessionId:
+          type: string
+        target:
+          enum:
+          - orchestrator
+          - worker
           type: string
       required:
       - id
-      - orchestratorSessionId
+      - target
       - integratedAt
       - createdAt
       type: object

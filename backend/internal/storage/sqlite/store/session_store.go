@@ -1219,6 +1219,15 @@ WHERE conversation_id IN (`+sessionCascadedConversations+`)
   AND retry_of_turn_id IS NOT NULL`, id); err != nil {
 		return false, fmt.Errorf("delete session %s: unlink retries: %w", id, err)
 	}
+	// A launched idea outlives its session: its pull requests go with the
+	// session, so they are kept with the launch first.
+	q := s.txQueries(tx)
+	if err := q.BindPlanningLaunchesOfSession(ctx, string(id)); err != nil {
+		return false, fmt.Errorf("delete session %s: bind planning launches: %w", id, err)
+	}
+	if err := q.KeepPlanningLaunchPRs(ctx, string(id)); err != nil {
+		return false, fmt.Errorf("delete session %s: keep launch pull requests: %w", id, err)
+	}
 	// Raw ExecContext for the same sqlc DELETE-parsing reason as DeleteSession.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM change_log WHERE session_id = ?`, id); err != nil {
 		return false, fmt.Errorf("delete session %s: clear change log: %w", id, err)

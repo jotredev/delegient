@@ -2,6 +2,7 @@ package session_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -18,6 +19,10 @@ func (l launchInto) SpawnOrchestrator(context.Context, sessionsvc.SpawnOrchestra
 
 func (launchInto) ProjectTrackerRepo(context.Context, domain.ProjectID) (domain.TrackerRepo, error) {
 	return domain.TrackerRepo{}, nil
+}
+
+func (launchInto) Spawn(context.Context, ports.SpawnConfig) (domain.Session, int, int, error) {
+	return domain.Session{}, 0, 0, errors.New("no worker is launched here")
 }
 
 type mergedEverywhere struct{}

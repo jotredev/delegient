@@ -465,10 +465,14 @@ func newReportRouter(recs []domain.SessionRecord) reportRouter {
 }
 
 // of names the sender's own orchestrator while it is not terminated, else the
-// project's newest live one (senders with no owner, or whose owner ended).
+// project's newest live one (senders with no owner, or whose owner ended). A
+// worker launched from Planning takes no other.
 func (r reportRouter) of(sender domain.SessionID) domain.SessionID {
 	if owner, ok := r.byID[r.byID[sender].OrchestratorSessionID]; ok && owner.Kind == domain.KindOrchestrator && !owner.IsTerminated {
 		return owner.ID
+	}
+	if domain.LaunchedFromPlan(r.byID[sender]) {
+		return ""
 	}
 	return r.newest
 }

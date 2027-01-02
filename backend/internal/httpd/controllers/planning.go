@@ -32,7 +32,7 @@ type PlanningService interface {
 	SetDone(ctx context.Context, id string, done bool) (planning.IdeaDetailView, error)
 	Issue(ctx context.Context, projectID domain.ProjectID, number string) (planning.IssueView, error)
 	CreateIssues(ctx context.Context, projectID domain.ProjectID, in planning.IssuesInput) (planning.IssuesResult, error)
-	Launch(ctx context.Context, projectID domain.ProjectID, in planning.LaunchInput) (domain.SessionID, error)
+	Launch(ctx context.Context, projectID domain.ProjectID, in planning.LaunchInput) (planning.LaunchResult, error)
 }
 
 // PlanningController serves the project planning routes. A nil Svc answers 501.
@@ -239,6 +239,6 @@ func (c *PlanningController) launch(w http.ResponseWriter, r *http.Request) {
 	if !planningBody(w, r, maxPlanningBodyBytes, &req) {
 		return
 	}
-	session, err := c.Svc.Launch(r.Context(), planningProject(r), planning.LaunchInput{IdeaIDs: req.IdeaIDs, RequestID: req.RequestID})
-	writePlanning(w, r, http.StatusCreated, LaunchPlanningIdeasResponse{SessionID: string(session)}, err)
+	out, err := c.Svc.Launch(r.Context(), planningProject(r), planning.LaunchInput{IdeaIDs: req.IdeaIDs, RequestID: req.RequestID, Target: domain.PlanningLaunchTarget(req.Target)})
+	writePlanning(w, r, http.StatusCreated, LaunchPlanningIdeasResponse{Target: string(out.Target), SessionID: string(out.SessionID), Queued: out.Queued}, err)
 }

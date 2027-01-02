@@ -596,11 +596,15 @@ func (s *Service) tellOrchestrator(ctx context.Context, rec domain.SessionRecord
 		return
 	}
 	// Only the worker's own orchestrator, when it is still live.
+	own := false
 	for _, o := range orchestrators {
 		if o.ID == rec.OrchestratorSessionID {
-			orchestrators = []domain.Session{o}
+			orchestrators, own = []domain.Session{o}, true
 			break
 		}
+	}
+	if !own && domain.LaunchedFromPlan(rec) {
+		return
 	}
 	msg := fmt.Sprintf("Worker %s moved to Delegient Cloud as session %s and continues there. Do not respawn it.", rec.ID, d.SessionID)
 	for _, o := range orchestrators {

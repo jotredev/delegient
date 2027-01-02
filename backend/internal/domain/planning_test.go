@@ -16,7 +16,7 @@ func TestDerivePlanningIdeaStatus(t *testing.T) {
 	}
 	// Every fact at once, so each row below proves which one wins.
 	all := PlanningIdeaFacts{
-		DoneByPerson: true, HasLaunch: true, OrchestratorLive: true,
+		DoneByPerson: true, HasLaunch: true, SessionLive: true,
 		PendingQuestions: 1, Complete: true, LastActivity: stale, Now: now,
 	}
 	cases := []struct {
@@ -27,7 +27,8 @@ func TestDerivePlanningIdeaStatus(t *testing.T) {
 		{"done beats everything", all, PlanningIdeaDone},
 		{"integrated launch is done", with(func(f *PlanningIdeaFacts) { f.HasLaunch, f.LaunchIntegrated = true, true }), PlanningIdeaDone},
 		{"completed issue is done", with(func(f *PlanningIdeaFacts) { f.IssueCompleted = true }), PlanningIdeaDone},
-		{"running beats a question", with(func(f *PlanningIdeaFacts) { f.HasLaunch, f.OrchestratorLive, f.PendingQuestions = true, true, 1 }), PlanningIdeaRunning},
+		{"running beats a question", with(func(f *PlanningIdeaFacts) { f.HasLaunch, f.SessionLive, f.PendingQuestions = true, true, 1 }), PlanningIdeaRunning},
+		{"queued beats a question", with(func(f *PlanningIdeaFacts) { f.HasLaunch, f.LaunchQueued, f.PendingQuestions = true, true, 1 }), PlanningIdeaQueued},
 		{"ended orchestrator falls back", with(func(f *PlanningIdeaFacts) { f.HasLaunch = true }), PlanningIdeaNew},
 		{"question beats ready", with(func(f *PlanningIdeaFacts) { f.PendingQuestions, f.Complete = 1, true }), PlanningIdeaNeedsYou},
 		{"ready beats paused", with(func(f *PlanningIdeaFacts) { f.Complete, f.LastActivity = true, stale }), PlanningIdeaReady},

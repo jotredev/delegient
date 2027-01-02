@@ -57,6 +57,9 @@ type Store interface {
 
 	ListPlanningProjectLaunches(ctx context.Context, project domain.ProjectID) ([]domain.PlanningLaunch, error)
 	ListPlanningIdeaLaunches(ctx context.Context, ideaID string) ([]domain.PlanningLaunch, error)
+	BindPlanningLaunch(ctx context.Context, id string, session domain.SessionID) error
+	GetSessionByClientRequestID(ctx context.Context, id string) (domain.SessionRecord, bool, error)
+	ListQueuedSpawns(ctx context.Context, project domain.ProjectID) ([]domain.QueuedSpawn, error)
 }
 
 // Sessions starts, reopens and closes planning chats.
@@ -159,12 +162,15 @@ type IssueRefView struct {
 	ClosedAt *time.Time `json:"closedAt"`
 }
 
-// LaunchView is one orchestrator an idea was launched into.
+// LaunchView is one launch of an idea.
 type LaunchView struct {
-	ID                    string     `json:"id"`
-	OrchestratorSessionID string     `json:"orchestratorSessionId"`
-	IntegratedAt          *time.Time `json:"integratedAt"`
-	CreatedAt             time.Time  `json:"createdAt"`
+	ID     string `json:"id"`
+	Target string `json:"target" enum:"orchestrator,worker"`
+	// SessionID is empty while the worker waits in the queue.
+	SessionID    string     `json:"sessionId,omitempty"`
+	Queued       bool       `json:"queued,omitempty"`
+	IntegratedAt *time.Time `json:"integratedAt"`
+	CreatedAt    time.Time  `json:"createdAt"`
 }
 
 // ProgressView counts the parts of the latest launch's plan.
@@ -181,7 +187,7 @@ type IdeaView struct {
 	ChatTitle        string         `json:"chatTitle"`
 	Title            string         `json:"title"`
 	Summary          string         `json:"summary"`
-	Status           string         `json:"status" enum:"done,running,needs_you,ready,paused,idea"`
+	Status           string         `json:"status" enum:"done,queued,running,needs_you,ready,paused,idea"`
 	Complete         bool           `json:"complete"`
 	Author           string         `json:"author" enum:"agent,user"`
 	Version          int            `json:"version"`
@@ -439,6 +445,10 @@ func (s *Service) Idea(ctx context.Context, id string) (IdeaDetailView, error) {
 	if err != nil {
 		return IdeaDetailView{}, err
 	}
+	launches, err = s.resolveLaunches(ctx, idea.ProjectID, launches)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
 	view, err := s.ideaView(ctx, idea, questions, launches)
 	if err != nil {
 		return IdeaDetailView{}, err
@@ -487,6 +497,10 @@ func (s *Service) ideaViews(ctx context.Context, projectID domain.ProjectID) ([]
 		return nil, err
 	}
 	launches, err := s.store.ListPlanningProjectLaunches(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	launches, err = s.resolveLaunches(ctx, projectID, launches)
 	if err != nil {
 		return nil, err
 	}
@@ -546,18 +560,21 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 	}
 	for _, l := range launches {
 		view.Launches = append(view.Launches, LaunchView{
-			ID: l.ID, OrchestratorSessionID: string(l.OrchestratorSessionID), IntegratedAt: l.IntegratedAt, CreatedAt: l.CreatedAt,
+			ID: l.ID, Target: string(l.Target), SessionID: string(l.SessionID), Queued: l.Queued,
+			IntegratedAt: l.IntegratedAt, CreatedAt: l.CreatedAt,
 		})
 	}
 	if latest != nil {
 		facts.HasLaunch = true
 		facts.LaunchIntegrated = latest.IntegratedAt != nil
-		rec, ok, err := s.store.GetSession(ctx, latest.OrchestratorSessionID)
+		facts.LaunchQueued = latest.Queued
+		rec, ok, err := s.store.GetSession(ctx, latest.SessionID)
 		if err != nil {
 			return IdeaView{}, err
 		}
-		facts.OrchestratorLive = ok && !rec.IsTerminated
-		if plan, ok := s.plan(ctx, latest.OrchestratorSessionID); ok {
+		facts.SessionLive = ok && !rec.IsTerminated
+		// Only an orchestrator has a workflow plan.
+		if plan, ok := s.launchedPlan(ctx, *latest); ok {
 			facts.LaunchIntegrated = facts.LaunchIntegrated || plan.Status == string(domain.WorkflowPlanIntegrated)
 			progress := ProgressView{Total: len(plan.Nodes)}
 			for _, node := range plan.Nodes {
@@ -571,6 +588,13 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 	}
 	view.Status = string(domain.DerivePlanningIdeaStatus(facts))
 	return view, nil
+}
+
+func (s *Service) launchedPlan(ctx context.Context, launch domain.PlanningLaunch) (workflowsvc.PlanView, bool) {
+	if launch.Target != domain.PlanningTargetOrchestrator || launch.SessionID == "" {
+		return workflowsvc.PlanView{}, false
+	}
+	return s.plan(ctx, launch.SessionID)
 }
 
 // plan reads an orchestrator's plan; one that has none, or cannot be read,
@@ -640,6 +664,10 @@ func (s *Service) SetDone(ctx context.Context, id string, done bool) (IdeaDetail
 		return IdeaDetailView{}, err
 	}
 	launches, err := s.store.ListPlanningIdeaLaunches(ctx, id)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	launches, err = s.resolveLaunches(ctx, idea.ProjectID, launches)
 	if err != nil {
 		return IdeaDetailView{}, err
 	}

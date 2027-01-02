@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,18 +15,26 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 	workflowsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/workflow"
 )
 
-// launchWorld is the outside of the launcher: orchestrators, the tracker, the
-// SCM provider and workflow plans.
+// launchWorld is the outside of the launcher: orchestrators and workers, the
+// tracker, the SCM provider and workflow plans. The worker queue is the real one.
 type launchWorld struct {
 	f        *fixture
 	l        *planning.Launcher
 	spawns   []sessionsvc.SpawnOrchestratorInput
 	requests map[string]domain.SessionID
-	// loseSpawn drops the answer after the orchestrator was created.
+	// loseSpawn drops the answer after the session was created; spawnErr fails
+	// before it is.
 	loseSpawn bool
+	spawnErr  error
+	workers   []ports.SpawnConfig
+	queue     *workerqueue.Service
+	// limit is the project's worker limit.
+	limit int
+	mu    sync.Mutex
 
 	created []domain.Issue
 	// createErr is returned by CreateIssue; with loseCreate the issue still exists.
@@ -48,7 +57,7 @@ func newLaunchWorld(t *testing.T) *launchWorld {
 		f: newFixture(t), requests: map[string]domain.SessionID{}, createErr: map[string]error{},
 		states: map[string]domain.NormalizedIssueState{},
 		repo:   domain.TrackerRepo{Provider: domain.TrackerProviderGitHub, Native: "o/r"}, remote: map[string]ports.SCMPRObservation{},
-		plans: map[domain.SessionID]workflowsvc.PlanView{}, byID: map[string]workflowsvc.PlanView{},
+		plans: map[domain.SessionID]workflowsvc.PlanView{}, byID: map[string]workflowsvc.PlanView{}, limit: 5,
 	}
 	w.build()
 	return w
@@ -56,8 +65,12 @@ func newLaunchWorld(t *testing.T) *launchWorld {
 
 func (w *launchWorld) build() {
 	w.f.svc.SetPlans(w)
+	w.queue = workerqueue.New(workerqueue.Deps{
+		Store: w.f.store, Sessions: queueSessions{w}, Projects: w, ClientRequests: w.f.store,
+		Clock: func() time.Time { return w.f.now },
+	})
 	w.l = planning.NewLauncher(w.f.svc, planning.LaunchDeps{
-		Store: w.f.store, Sessions: w, Tracker: w, PullRequests: w,
+		Store: w.f.store, Sessions: w, Queue: w.queue, Tracker: w, PullRequests: w,
 		Run: func(fn func()) { fn() },
 	})
 }
@@ -144,6 +157,61 @@ func (w *launchWorld) PlanByID(_ context.Context, id domain.WorkflowPlanID) (wor
 	return workflowsvc.PlanView{}, apierr.NotFound("WORKFLOW_PLAN_NOT_FOUND", "none")
 }
 
+func (w *launchWorld) ProjectConfig(context.Context, domain.ProjectID) (domain.ProjectConfig, bool, error) {
+	return domain.ProjectConfig{MaxParallelWorkers: &w.limit}, true, nil
+}
+
+func (w *launchWorld) Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	rec, found, err := w.f.store.GetSessionByClientRequestID(ctx, cfg.ClientRequestID)
+	if err != nil {
+		return domain.Session{}, 0, 0, err
+	}
+	if !found {
+		if err := w.spawnErr; err != nil {
+			return domain.Session{}, 0, 0, err
+		}
+		w.workers = append(w.workers, cfg)
+		rec, err = w.f.store.CreateSession(ctx, domain.SessionRecord{
+			ProjectID: "p", Kind: domain.KindWorker, Mode: domain.SessionModeChat,
+			ClientRequestID: cfg.ClientRequestID, ClientRequestHash: cfg.ClientRequestHash,
+			Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: w.f.now}, CreatedAt: w.f.now, UpdatedAt: w.f.now,
+		})
+		if err != nil {
+			return domain.Session{}, 0, 0, err
+		}
+	}
+	if w.loseSpawn {
+		w.loseSpawn = false
+		return domain.Session{}, 0, 0, errors.New("connection lost")
+	}
+	return domain.Session{SessionRecord: rec}, 0, 0, nil
+}
+
+// queueSessions is the session service as the worker queue uses it.
+type queueSessions struct{ *launchWorld }
+
+func (queueSessions) Send(context.Context, domain.SessionID, string, *ports.SpawnAttachment) error {
+	return errors.New("a plan's worker tells nobody")
+}
+
+// List is the session read model the queue counts places with.
+func (w queueSessions) List(ctx context.Context, filter sessionsvc.ListFilter) ([]domain.Session, error) {
+	recs, err := w.f.store.ListSessions(ctx, "p")
+	if err != nil {
+		return nil, err
+	}
+	var out []domain.Session
+	for _, rec := range recs {
+		if (filter.Kind != "" && rec.Kind != filter.Kind) || (filter.OrchestratorOnly && rec.Kind != domain.KindOrchestrator) {
+			continue
+		}
+		out = append(out, domain.Session{SessionRecord: rec})
+	}
+	return out, nil
+}
+
 // session stores one session of project p.
 func (f *fixture) session(kind domain.SessionKind, parent domain.SessionID) domain.SessionID {
 	f.t.Helper()
@@ -178,7 +246,24 @@ func (w *launchWorld) tie(ideaID string, number int) {
 }
 
 func (w *launchWorld) launch(requestID string, ids ...string) (domain.SessionID, error) {
-	return w.l.Launch(context.Background(), "p", planning.LaunchInput{IdeaIDs: ids, RequestID: requestID})
+	out, err := w.l.Launch(context.Background(), "p", planning.LaunchInput{IdeaIDs: ids, RequestID: requestID})
+	return out.SessionID, err
+}
+
+// launchTogether records one orchestrator holding several ideas, as launching
+// them together did before ideas were launched one at a time.
+func (w *launchWorld) launchTogether(ids ...string) domain.SessionID {
+	w.f.t.Helper()
+	orchestrator := w.f.session(domain.KindOrchestrator, "")
+	for i, id := range ids {
+		if err := w.f.store.AddPlanningLaunch(context.Background(), domain.PlanningLaunch{
+			ID: fmt.Sprintf("legacy-%d", i), IdeaID: id, Target: domain.PlanningTargetOrchestrator,
+			SessionID: orchestrator, RequestID: "legacy", CreatedAt: w.f.now,
+		}); err != nil {
+			w.f.t.Fatal(err)
+		}
+	}
+	return orchestrator
 }
 
 func (w *launchWorld) view(id string) planning.IdeaDetailView {
@@ -199,87 +284,61 @@ func errCode(t *testing.T, err error) string {
 	return apiErr.Code
 }
 
-func TestLaunchSendsEveryDocumentAndNamesAfterTheFirst(t *testing.T) {
+func TestLaunchSendsTheDocumentAndNamesAfterTheIdea(t *testing.T) {
 	w := newLaunchWorld(t)
 	a := w.newIdea("Alpha", "## Qué es\n\nalpha body\n")
-	b := w.newIdea("Beta", "beta body")
-	if _, err := w.f.svc.AddQuestion(context.Background(), b, "Which color?", nil, planning.Actor{}); err != nil {
+	w.tie(a, 7)
+	if _, err := w.f.svc.AddQuestion(context.Background(), a, "Which color?", nil, planning.Actor{}); err != nil {
 		t.Fatal(err)
 	}
 
-	session, err := w.launch("r1", a, b)
+	session, err := w.launch("r1", a)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := w.spawns[0]
-	if !got.New || got.Name != "Alpha +1" {
+	if !got.New || got.Name != "Alpha" {
 		t.Fatalf("spawn = %+v", got)
 	}
-	for _, want := range []string{"Alpha", "alpha body", "Beta", "beta body", "Which color?", "un solo issue"} {
+	for _, want := range []string{"Alpha", "alpha body", "Which color?", "https://github.com/o/r/issues/7", "no crees otro"} {
 		if !strings.Contains(got.Prompt, want) {
 			t.Fatalf("prompt lacks %q:\n%s", want, got.Prompt)
 		}
 	}
-	for _, id := range []string{a, b} {
-		v := w.view(id)
-		if v.Status != "running" || len(v.Launches) != 1 || v.Launches[0].OrchestratorSessionID != string(session) {
-			t.Fatalf("idea = %+v", v.IdeaView)
-		}
+	v := w.view(a)
+	if v.Status != "running" || len(v.Launches) != 1 || v.Launches[0].SessionID != string(session) || v.Launches[0].Target != "orchestrator" {
+		t.Fatalf("idea = %+v", v.IdeaView)
 	}
 }
 
-func TestLaunchUsesTheIdeasIssueAndTiesItToAll(t *testing.T) {
+func TestSeveralIdeasAreNotLaunchedTogether(t *testing.T) {
 	w := newLaunchWorld(t)
 	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
-	w.tie(a, 7)
-
-	if _, err := w.launch("r1", a, b); err != nil {
-		t.Fatal(err)
-	}
-	prompt := w.spawns[0].Prompt
-	if !strings.Contains(prompt, "https://github.com/o/r/issues/7") || !strings.Contains(prompt, "no crees otro") {
-		t.Fatalf("prompt = %s", prompt)
-	}
-	if v := w.view(b); v.Issue == nil || v.Issue.Number != 7 {
-		t.Fatalf("issue = %+v", v.Issue)
-	}
-}
-
-func TestLaunchRefusesDifferentIssues(t *testing.T) {
-	w := newLaunchWorld(t)
-	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
-	w.tie(a, 7)
-	w.tie(b, 8)
 	_, err := w.launch("r1", a, b)
-	if errCode(t, err) != "PLANNING_DIFFERENT_ISSUES" || len(w.spawns) != 0 {
+	if errCode(t, err) != "PLANNING_ONE_IDEA" || len(w.spawns) != 0 || len(w.view(a).Launches) != 0 {
 		t.Fatalf("err = %v, spawns = %d", err, len(w.spawns))
 	}
 }
 
-func TestTheSameIssueIsOnTheSameServer(t *testing.T) {
-	first := "https://gitlab.com/org/app/-/issues/7"
-	for second, same := range map[string]bool{
-		"https://GitLab.com:443/org/app/-/issues/7":  true,
-		"https://git.example.com/org/app/-/issues/7": false,
-		"https://gitlab.com:8443/org/app/-/issues/7": false,
-	} {
-		t.Run(second, func(t *testing.T) {
-			w := newLaunchWorld(t)
-			a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
-			for id, address := range map[string]string{a: first, b: second} {
-				issue := domain.PlanningIssue{Provider: "gitlab", Repo: "org/app", Number: 7, URL: address}
-				if err := w.f.store.SetPlanningIdeaIssue(context.Background(), id, issue, w.f.now); err != nil {
-					t.Fatal(err)
-				}
-			}
-			_, err := w.launch("r1", a, b)
-			if same && err != nil {
-				t.Fatal(err)
-			}
-			if !same && (errCode(t, err) != "PLANNING_DIFFERENT_ISSUES" || len(w.spawns) != 0) {
-				t.Fatalf("err = %v, spawns = %d", err, len(w.spawns))
-			}
-		})
+func TestIdeasLaunchedTogetherKeepTheirOrchestrator(t *testing.T) {
+	w := newLaunchWorld(t)
+	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
+	orchestrator := w.launchTogether(a, b)
+	for _, id := range []string{a, b} {
+		v := w.view(id)
+		if v.Status != "running" || v.Launches[0].SessionID != string(orchestrator) {
+			t.Fatalf("idea = %+v", v.IdeaView)
+		}
+		if again, err := w.launch("r-"+id, id); err != nil || again != orchestrator {
+			t.Fatalf("launch = %s, %v; want %s", again, err, orchestrator)
+		}
+	}
+	w.pr(orchestrator, 1, true, false)
+	w.sweep()
+	for _, id := range []string{a, b} {
+		if got := w.view(id).Status; got != "done" || len(w.spawns) != 0 {
+			t.Fatalf("status = %s, spawns = %d", got, len(w.spawns))
+		}
 	}
 }
 
@@ -309,21 +368,14 @@ func TestLaunchTwiceOrAfterALostAnswerKeepsOneOrchestrator(t *testing.T) {
 	}
 }
 
-func TestLaunchRefusesToMixARunningIdeaAndRelaunchesAnOrphan(t *testing.T) {
+func TestAnIdeaWhoseOrchestratorEndedLaunchesAgain(t *testing.T) {
 	w := newLaunchWorld(t)
-	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
+	a := w.newIdea("Alpha", "a")
 	session, err := w.launch("r1", a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.launch("r2", a, b); errCode(t, err) != "PLANNING_IDEA_RUNNING" {
-		t.Fatal(err)
-	}
-	rec, _, _ := w.f.store.GetSession(context.Background(), session)
-	rec.IsTerminated = true
-	if err := w.f.store.UpdateSession(context.Background(), rec); err != nil {
-		t.Fatal(err)
-	}
+	w.end(session)
 	w.f.now = w.f.now.Add(time.Minute)
 	next, err := w.launch("r3", a)
 	if err != nil || next == session || len(w.view(a).Launches) != 2 {
@@ -362,7 +414,9 @@ func TestIdeaOfADeletedOrchestratorLaunchesAgain(t *testing.T) {
 	}
 }
 
-func TestRelaunchingAFinishedIdeaFollowsTheNewLaunch(t *testing.T) {
+// Finished ideas are no longer launched again. One that was, before, keeps
+// following its newer launch.
+func TestAFinishedIdeaIsNotLaunchedAgain(t *testing.T) {
 	ctx := context.Background()
 	for name, finish := range map[string]func(*launchWorld, string){
 		"marked done by the person": func(w *launchWorld, id string) {
@@ -388,18 +442,14 @@ func TestRelaunchingAFinishedIdeaFollowsTheNewLaunch(t *testing.T) {
 			if got := w.view(a).Status; got != "done" {
 				t.Fatalf("before launching: status = %s, want done", got)
 			}
+			if _, err := w.launch("r0", a); errCode(t, err) != "PLANNING_IDEA_IMPLEMENTED" || len(w.spawns) != 0 {
+				t.Fatalf("launch = %v, %d spawns", err, len(w.spawns))
+			}
 			w.f.now = w.f.now.Add(time.Minute)
 
-			first, err := w.launch("r1", a)
-			if err != nil {
-				t.Fatal(err)
-			}
+			w.launchTogether(a)
 			if got := w.view(a); got.Status != "running" || got.DoneAt != nil {
-				t.Fatalf("after launching: status = %s, doneAt = %v; want running", got.Status, got.DoneAt)
-			}
-			again, err := w.launch("r2", a)
-			if err != nil || again != first || len(w.spawns) != 1 {
-				t.Fatalf("second launch = %s, %v, %d spawns; want the running one", again, err, len(w.spawns))
+				t.Fatalf("launched before: status = %s, doneAt = %v; want running", got.Status, got.DoneAt)
 			}
 			// The person can still mark the new launch done.
 			w.f.now = w.f.now.Add(time.Minute)
@@ -427,7 +477,7 @@ func TestARepeatedRequestWithOtherIdeasIsRefused(t *testing.T) {
 			}
 			between(w, first)
 
-			if _, err := w.launch("r1", a, b); errCode(t, err) != "PLANNING_REQUEST_REUSED" {
+			if _, err := w.launch("r1", b); errCode(t, err) != "PLANNING_REQUEST_REUSED" {
 				t.Fatalf("launch with another idea = %v, want PLANNING_REQUEST_REUSED", err)
 			}
 			if got := w.view(b); len(got.Launches) != 0 {
@@ -437,30 +487,5 @@ func TestARepeatedRequestWithOtherIdeasIsRefused(t *testing.T) {
 				t.Fatalf("same ideas again = %s, %v; want %s", again, err, first)
 			}
 		})
-	}
-}
-
-func TestARepeatedRequestFinishesAPartialRecord(t *testing.T) {
-	w := newLaunchWorld(t)
-	ctx := context.Background()
-	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
-	w.loseSpawn = true
-	if _, err := w.launch("r1", a, b); err == nil {
-		t.Fatal("want the lost answer")
-	}
-	session := w.requests["planning:p:r1"]
-	// Only the first idea got recorded.
-	if err := w.f.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{
-		ID: "half", IdeaID: a, OrchestratorSessionID: session, RequestID: "r1", CreatedAt: w.f.now,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	again, err := w.launch("r1", b, a)
-	if err != nil || again != session {
-		t.Fatalf("retry = %s, %v; want %s", again, err, session)
-	}
-	if got := w.view(b); len(got.Launches) != 1 || len(w.spawns) != 1 {
-		t.Fatalf("Beta launches = %+v, spawns = %d", got.Launches, len(w.spawns))
 	}
 }

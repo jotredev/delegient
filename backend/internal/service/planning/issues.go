@@ -96,6 +96,9 @@ func (l *Launcher) CreateIssues(ctx context.Context, project domain.ProjectID, i
 	// preview. What is published is what was compared.
 	bodies, fingerprints := map[string]string{}, map[string]string{}
 	for _, idea := range ideas {
+		if err := l.requireUnimplemented(ctx, idea.ID); err != nil {
+			return IssuesResult{}, err
+		}
 		if idea.Issue != nil {
 			continue
 		}

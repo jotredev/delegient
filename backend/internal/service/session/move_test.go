@@ -133,6 +133,20 @@ func TestCompleteMoveTellsOnlyTheOwningOrchestrator(t *testing.T) {
 	}
 }
 
+func TestCompleteMoveOfAPlanWorkerTellsNoOtherOrchestrator(t *testing.T) {
+	st := newFakeStore()
+	st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator}
+	var told []domain.SessionID
+	fc := &fakeCommander{sendFunc: func(id domain.SessionID, _ string) error { told = append(told, id); return nil }}
+	svc := NewWithDeps(Deps{Manager: fc, Store: moveStore{fakeStore: st}})
+
+	rec := domain.SessionRecord{ID: "mer-3", ProjectID: "mer", Kind: domain.KindWorker, ClientRequestID: "planning:mer:r1"}
+	svc.tellOrchestrator(context.Background(), rec, domain.SessionMove{SessionID: "cloud-1"})
+	if len(told) != 0 {
+		t.Fatalf("told %v", told)
+	}
+}
+
 // A move/complete retried after the user resumed the session here never
 // archives it: the session stays, and the refusal says the Cloud copy remains.
 func TestCompleteMoveRefusesASessionResumedHere(t *testing.T) {

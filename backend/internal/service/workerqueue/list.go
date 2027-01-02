@@ -44,13 +44,13 @@ func (s *Service) List(ctx context.Context, projectID domain.ProjectID) (QueueVi
 	view := QueueView{Capacity: capacity, Entries: make([]QueueEntry, 0, len(entries))}
 	// Read once: every preview matches its base against the same plans.
 	var plans []domain.WorkflowPlan
-	if s.d.Dependencies != nil && slices.ContainsFunc(entries, func(e domain.QueuedSpawn) bool { return toSpawnConfig(e).BaseBranch != "" }) {
+	if s.d.Dependencies != nil && slices.ContainsFunc(entries, func(e domain.QueuedSpawn) bool { return SpawnConfig(e).BaseBranch != "" }) {
 		if plans, err = s.d.Dependencies.ActivePlans(ctx); err != nil {
 			return QueueView{}, err
 		}
 	}
 	for i, e := range entries {
-		spawn := toSpawnConfig(e)
+		spawn := SpawnConfig(e)
 		issuePart := domain.IsIssueBranch(plans, projectID, spawn.BaseBranch)
 		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(spawn, cfg, issuePart)})
 	}

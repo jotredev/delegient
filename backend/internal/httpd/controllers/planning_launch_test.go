@@ -17,7 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
 
-func TestLaunchingIdeasWithDifferentIssuesIsRefused(t *testing.T) {
+func TestLaunchingSeveralIdeasIsRefused(t *testing.T) {
 	ctx := context.Background()
 	store, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
@@ -30,12 +30,9 @@ func TestLaunchingIdeasWithDifferentIssuesIsRefused(t *testing.T) {
 	}
 	svc := planning.New(planning.Deps{Store: store})
 	ids := []string{}
-	for i, title := range []string{"Alpha", "Beta"} {
+	for _, title := range []string{"Alpha", "Beta"} {
 		idea, err := svc.CreateIdea(ctx, "p", planning.IdeaInput{Title: title}, planning.Actor{})
 		if err != nil {
-			t.Fatal(err)
-		}
-		if err := store.SetPlanningIdeaIssue(ctx, idea.ID, domain.PlanningIssue{Provider: "github", Repo: "o/r", Number: i + 1}, now); err != nil {
 			t.Fatal(err)
 		}
 		ids = append(ids, `"`+idea.ID+`"`)
@@ -52,7 +49,7 @@ func TestLaunchingIdeasWithDifferentIssuesIsRefused(t *testing.T) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "PLANNING_DIFFERENT_ISSUES") {
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "PLANNING_ONE_IDEA") {
 		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 }

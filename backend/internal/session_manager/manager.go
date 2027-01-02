@@ -7719,7 +7719,8 @@ func (m *Manager) workspaceProjectPrompt(ctx context.Context, kind domain.Sessio
 
 // workerOrchestratorID names the orchestrator a worker's prompt points at: its
 // own while that one is not terminated, else the project's first live one (a
-// worker with no owner, or whose owner ended).
+// worker with no owner, or whose owner ended). A worker launched from Planning
+// takes no other.
 func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.ProjectID, worker domain.SessionID) (domain.SessionID, bool, error) {
 	rec, ok, err := m.store.GetSession(ctx, worker)
 	if err != nil {
@@ -7733,6 +7734,9 @@ func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.Proje
 		if found && !owner.IsTerminated {
 			return owner.ID, true, nil
 		}
+	}
+	if ok && domain.LaunchedFromPlan(rec) {
+		return "", false, nil
 	}
 	return m.activeOrchestratorSessionID(ctx, project)
 }

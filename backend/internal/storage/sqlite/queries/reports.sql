@@ -52,20 +52,32 @@ SELECT * FROM reports WHERE project_id = ? ORDER BY created_at, id;
 -- name: ListPendingReportSchedule :many
 SELECT * FROM reports
 WHERE delivery_state = 'pending'
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?;
 
 -- name: ListPendingReportsByProjectSchedule :many
 SELECT * FROM reports
-WHERE project_id = ? AND delivery_state = 'pending'
+WHERE reports.project_id = ? AND delivery_state = 'pending'
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?;
 
 -- name: ListPendingReportsOfDoneProjects :many
 SELECT * FROM reports
-WHERE delivery_state = 'pending' AND project_id IN (
-  SELECT project_id FROM reports WHERE delivery_state = 'pending' AND state = 'done'
+WHERE delivery_state = 'pending' AND reports.project_id IN (
+  SELECT d.project_id FROM reports d WHERE d.delivery_state = 'pending' AND d.state = 'done'
 )
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY project_id, available_at, created_at, id;
 
 -- name: AssignPendingReportsToBatch :exec

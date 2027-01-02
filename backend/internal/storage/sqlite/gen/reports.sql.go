@@ -587,6 +587,10 @@ func (q *Queries) LatestReportsBySessions(ctx context.Context, jsonEach interfac
 const listPendingReportSchedule = `-- name: ListPendingReportSchedule :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts FROM reports
 WHERE delivery_state = 'pending'
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?
 `
@@ -689,7 +693,11 @@ func (q *Queries) ListPendingReports(ctx context.Context, arg ListPendingReports
 
 const listPendingReportsByProjectSchedule = `-- name: ListPendingReportsByProjectSchedule :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts FROM reports
-WHERE project_id = ? AND delivery_state = 'pending'
+WHERE reports.project_id = ? AND delivery_state = 'pending'
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?
 `
@@ -743,9 +751,13 @@ func (q *Queries) ListPendingReportsByProjectSchedule(ctx context.Context, arg L
 
 const listPendingReportsOfDoneProjects = `-- name: ListPendingReportsOfDoneProjects :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts FROM reports
-WHERE delivery_state = 'pending' AND project_id IN (
-  SELECT project_id FROM reports WHERE delivery_state = 'pending' AND state = 'done'
+WHERE delivery_state = 'pending' AND reports.project_id IN (
+  SELECT d.project_id FROM reports d WHERE d.delivery_state = 'pending' AND d.state = 'done'
 )
+  AND reports.session_id NOT IN (
+    SELECT w.id FROM sessions w
+    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+      AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY project_id, available_at, created_at, id
 `
 

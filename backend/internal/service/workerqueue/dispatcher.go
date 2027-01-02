@@ -171,7 +171,7 @@ func (s *Service) dropAll(ctx context.Context, projectID domain.ProjectID, entri
 func (s *Service) start(ctx context.Context, c claimed) {
 	defer c.release()
 	defer s.setStarting(c.entry.ID, false)
-	sess, _, _, err := s.d.Sessions.Spawn(ctx, toSpawnConfig(c.entry))
+	sess, _, _, err := s.d.Sessions.Spawn(ctx, SpawnConfig(c.entry))
 	if err != nil && (errors.Is(err, context.Canceled) || ctx.Err() != nil) {
 		// The daemon is stopping: the task stays queued for its next run.
 		s.d.Log.Info("worker queue: queued spawn cut short; it stays queued", "project", c.entry.ProjectID, "issue", c.entry.IssueNumber, "err", err)
@@ -230,8 +230,8 @@ func isOrchestratorIn(orchestrators []domain.Session, id domain.SessionID) bool 
 	return id != "" && slices.ContainsFunc(orchestrators, func(o domain.Session) bool { return o.ID == id && o.Kind == domain.KindOrchestrator })
 }
 
-// toSpawnConfig rebuilds the spawn request a queued entry kept.
-func toSpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
+// SpawnConfig rebuilds the spawn request a queued entry kept.
+func SpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
 	r := e.Request
 	return ports.SpawnConfig{
 		ProjectID: e.ProjectID, IssueID: r.IssueID, ParentSessionID: r.ParentSessionID, TrackerProvider: r.TrackerProvider,

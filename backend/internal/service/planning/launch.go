@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -16,7 +15,9 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 )
 
 // LaunchStore is what launching, creating issues and following ideas to done
@@ -27,7 +28,6 @@ type LaunchStore interface {
 	ListPRFactsForSession(ctx context.Context, id domain.SessionID) ([]domain.PRFacts, error)
 	AddPlanningLaunch(ctx context.Context, launch domain.PlanningLaunch) error
 	MarkPlanningLaunchIntegrated(ctx context.Context, id string, at time.Time) error
-	GetSessionByClientRequestID(ctx context.Context, id string) (domain.SessionRecord, bool, error)
 	GetPlanningLaunchWork(ctx context.Context, launchID string) (domain.PlanningLaunchWork, error)
 	SavePlanningLaunchWork(ctx context.Context, launchID string, work domain.PlanningLaunchWork) error
 	SetPlanningIdeaIssue(ctx context.Context, id string, issue domain.PlanningIssue, now time.Time) error
@@ -36,10 +36,17 @@ type LaunchStore interface {
 	ReleasePlanningIdeaIssueRequest(ctx context.Context, id string) error
 }
 
-// LaunchSessions starts orchestrators and says where a project's issues live.
+// LaunchSessions starts orchestrators and workers and says where a project's
+// issues live.
 type LaunchSessions interface {
 	SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error)
+	Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error)
 	ProjectTrackerRepo(ctx context.Context, project domain.ProjectID) (domain.TrackerRepo, error)
+}
+
+// WorkerQueue starts a worker or makes it wait for a place.
+type WorkerQueue interface {
+	Admit(ctx context.Context, in workerqueue.AdmitInput) (workerqueue.Ticket, error)
 }
 
 // LaunchDeps are the launcher's collaborators. Tracker and PullRequests may be
@@ -47,6 +54,7 @@ type LaunchSessions interface {
 type LaunchDeps struct {
 	Store        LaunchStore
 	Sessions     LaunchSessions
+	Queue        WorkerQueue
 	Tracker      IssueTracker
 	PullRequests PullRequests
 	// Run runs background work; nil runs it in a new goroutine.
@@ -54,11 +62,12 @@ type LaunchDeps struct {
 }
 
 // Launcher is the planning service together with what takes an idea from the
-// record to an issue or an orchestrator, and on to done.
+// record to an issue, an orchestrator or a worker, and on to done.
 type Launcher struct {
 	*Service
 	store    LaunchStore
 	sessions LaunchSessions
+	queue    WorkerQueue
 	tracker  IssueTracker
 	prs      PullRequests
 	run      func(func())
@@ -77,7 +86,7 @@ type Launcher struct {
 // NewLauncher builds the launcher over the planning service.
 func NewLauncher(svc *Service, deps LaunchDeps) *Launcher {
 	l := &Launcher{
-		Service: svc, store: deps.Store, sessions: deps.Sessions, tracker: deps.Tracker,
+		Service: svc, store: deps.Store, sessions: deps.Sessions, queue: deps.Queue, tracker: deps.Tracker,
 		prs: deps.PullRequests, run: deps.Run, checked: map[string]time.Time{},
 	}
 	if l.run == nil {
@@ -86,97 +95,185 @@ func NewLauncher(svc *Service, deps LaunchDeps) *Launcher {
 	return l
 }
 
-// LaunchInput names the ideas to take to one orchestrator. RequestID stays the
-// same when the same request is sent again.
+// LaunchInput names the idea to launch and what takes it. RequestID stays the
+// same when the same request is sent again. IdeaIDs holds one idea.
 type LaunchInput struct {
 	IdeaIDs   []string
 	RequestID string
+	// Target defaults to an orchestrator.
+	Target domain.PlanningLaunchTarget
 }
 
-// maxLaunchPromptBytes is the longest first message an orchestrator takes, the
-// same limit a task's brief has.
+// LaunchResult is what took the idea. SessionID is empty while its worker waits
+// in the project's queue.
+type LaunchResult struct {
+	Target    domain.PlanningLaunchTarget
+	SessionID domain.SessionID
+	Queued    bool
+}
+
+// maxLaunchPromptBytes is the longest first message an agent takes, the same
+// limit a task's brief has.
 const maxLaunchPromptBytes = 100 << 10
 
 const (
-	maxRequestIDLen     = 128
-	maxOrchestratorName = 100
+	maxRequestIDLen = 128
+	maxSessionName  = 100
 )
 
-var errRequestReused = apierr.Conflict("PLANNING_REQUEST_REUSED", "This request id was used for other ideas", nil)
+var errRequestReused = apierr.Conflict("PLANNING_REQUEST_REUSED", "This request id was used for another launch", nil)
 
-// Launch opens one orchestrator that starts from the ideas' documents. Ideas
-// already running return theirs.
-func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in LaunchInput) (domain.SessionID, error) {
+// Launch opens one orchestrator or one worker that starts from the idea's
+// document. An idea already running or queued returns what it has.
+//
+// The launch is recorded before anything is asked to start, so that a cut at
+// any point is found again by its client request id instead of starting twice.
+func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in LaunchInput) (LaunchResult, error) {
+	var none LaunchResult
 	if err := l.requireProject(ctx, project); err != nil {
-		return "", err
+		return none, err
 	}
 	requestID := strings.TrimSpace(in.RequestID)
 	if requestID == "" || len(requestID) > maxRequestIDLen {
-		return "", apierr.Invalid("PLANNING_REQUEST_ID_REQUIRED", "Send a request id", nil)
+		return none, apierr.Invalid("PLANNING_REQUEST_ID_REQUIRED", "Send a request id", nil)
+	}
+	target := in.Target
+	switch target {
+	case "":
+		target = domain.PlanningTargetOrchestrator
+	case domain.PlanningTargetOrchestrator, domain.PlanningTargetWorker:
+	default:
+		return none, apierr.Invalid("PLANNING_TARGET_INVALID", "Launch into an orchestrator or a worker", nil)
 	}
 	l.launchMu.Lock()
 	defer l.launchMu.Unlock()
 
 	ideas, err := l.projectIdeas(ctx, project, in.IdeaIDs)
 	if err != nil {
-		return "", err
+		return none, err
 	}
-	sum := sha256.Sum256([]byte(strings.Join(sortedIDs(ideas), ",")))
+	if len(ideas) > 1 {
+		return none, apierr.Invalid("PLANNING_ONE_IDEA", "Launch one plan at a time", nil)
+	}
+	idea := ideas[0]
+	sum := sha256.Sum256([]byte(idea.ID))
 	hash := hex.EncodeToString(sum[:])
-	clientID := "planning:" + string(project) + ":" + requestID
-	// A request names one set of ideas: repeating it with others would tie them
-	// to an orchestrator that never read their documents.
+	clientID := domain.PlanningClientRequestID(project, requestID)
+	// A request names one idea: repeating it for another would tie it to a
+	// session that never read its document.
 	spawned, known, err := l.store.GetSessionByClientRequestID(ctx, clientID)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	if known && spawned.ClientRequestHash != hash {
-		return "", errRequestReused
+		return none, errRequestReused
 	}
-	latest := make([]*domain.PlanningLaunch, len(ideas))
-	var answered domain.SessionID
-	recorded := 0
-	for i, idea := range ideas {
-		launches, err := l.store.ListPlanningIdeaLaunches(ctx, idea.ID)
-		if err != nil {
-			return "", err
-		}
-		for _, launch := range launches {
-			if launch.RequestID == requestID {
-				answered = launch.OrchestratorSessionID
-				recorded++
-				break
+	all, err := l.store.ListPlanningProjectLaunches(ctx, project)
+	if err != nil {
+		return none, err
+	}
+	var recorded []domain.PlanningLaunch
+	var launchID string
+	for _, launch := range all {
+		if launch.RequestID == requestID {
+			if launch.IdeaID != idea.ID || launch.Target != target {
+				return none, errRequestReused
 			}
+			launchID = launch.ID
 		}
-		latest[i] = latestLaunch(launches)
-	}
-	if answered != "" {
-		// With its orchestrator deleted, the records are all that names the set.
-		if !known && recorded < len(ideas) {
-			return "", errRequestReused
+		if launch.IdeaID == idea.ID {
+			recorded = append(recorded, launch)
 		}
-		// The request was answered; finish whatever it left unrecorded.
-		return answered, l.record(ctx, ideas, answered, requestID)
 	}
-	if session, err := l.running(ctx, ideas, latest); session != "" || err != nil {
-		return session, err
-	}
-	if _, err := sharedIssue(ideas); err != nil {
-		return "", err
-	}
-	prompt, err := l.launchPrompt(ctx, ideas)
+	launches, err := l.resolveLaunches(ctx, project, recorded)
 	if err != nil {
-		return "", err
+		return none, err
 	}
-	session, err := l.sessions.SpawnOrchestrator(ctx, sessionsvc.SpawnOrchestratorInput{
-		ProjectID: project, New: true, Name: orchestratorName(ideas), Prompt: prompt,
-		ClientRequestID:   clientID,
-		ClientRequestHash: hash,
-	})
+	for _, launch := range launches {
+		if launch.RequestID == requestID {
+			return resultOf(launch), nil
+		}
+	}
+	latest := latestLaunch(launches)
+	if busy, err := l.running(ctx, idea, latest); err != nil {
+		return none, err
+	} else if busy {
+		return resultOf(*latest), nil
+	}
+	if err := l.requireUnimplemented(ctx, idea.ID); err != nil {
+		return none, err
+	}
+	if target == domain.PlanningTargetWorker && idea.Issue == nil {
+		return none, apierr.Invalid("PLANNING_ISSUE_REQUIRED", "Create the plan's issue before launching a worker", nil)
+	}
+	prompt, err := l.launchPrompt(ctx, idea, target)
 	if err != nil {
-		return "", err
+		return none, err
 	}
-	return session.ID, l.record(ctx, ideas, session.ID, requestID)
+	if launchID == "" {
+		launchID = uuid.NewString()
+		if err := l.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{
+			ID: launchID, IdeaID: idea.ID, Target: target, RequestID: requestID, CreatedAt: l.now(),
+		}); err != nil {
+			return none, fmt.Errorf("planning: record launch of %s: %w", idea.ID, err)
+		}
+	}
+	var session domain.Session
+	if target == domain.PlanningTargetOrchestrator {
+		session, err = l.sessions.SpawnOrchestrator(ctx, sessionsvc.SpawnOrchestratorInput{
+			ProjectID: project, New: true, Name: sessionName(idea.Title), Prompt: prompt,
+			ClientRequestID: clientID, ClientRequestHash: hash,
+		})
+	} else {
+		var ticket workerqueue.Ticket
+		ticket, err = l.queue.Admit(ctx, workerAdmission(project, idea, prompt, clientID, hash))
+		if err != nil {
+			return none, err
+		}
+		if ticket.Queued {
+			// Its issue has one place in the queue, which may be someone else's.
+			if ticket.Entry.Request.ClientRequestID != clientID {
+				return none, apierr.Conflict("PLANNING_ISSUE_QUEUED", "Another task for this issue is already waiting in the queue", nil)
+			}
+			return LaunchResult{Target: target, Queued: true}, nil
+		}
+		defer ticket.Release()
+		request := workerAdmission(project, idea, prompt, clientID, hash).Request
+		session, _, _, err = l.sessions.Spawn(ctx, workerqueue.SpawnConfig(domain.QueuedSpawn{ProjectID: project, Request: request}))
+	}
+	if err != nil {
+		return none, err
+	}
+	// The session exists: a caller giving up must not leave it unrecorded, and
+	// one that fails to be written is found by its client request id.
+	if err := l.store.BindPlanningLaunch(context.WithoutCancel(ctx), launchID, session.ID); err != nil {
+		l.log.Warn("planning: record launched session", "idea", idea.ID, "sessionID", session.ID, "error", err)
+	}
+	return LaunchResult{Target: target, SessionID: session.ID}, nil
+}
+
+func resultOf(launch domain.PlanningLaunch) LaunchResult {
+	return LaunchResult{Target: launch.Target, SessionID: launch.SessionID, Queued: launch.Queued}
+}
+
+// workerAdmission is the task a plan's worker starts as. It names no agent, so
+// the project's worker agent takes it.
+func workerAdmission(project domain.ProjectID, idea domain.PlanningIdea, prompt, clientID, hash string) workerqueue.AdmitInput {
+	return workerqueue.AdmitInput{
+		ProjectID: project, IssueNumber: idea.Issue.Number, Kind: domain.KindWorker, WantsQueue: true,
+		Request: domain.QueuedSpawnRequest{
+			IssueID: domain.IssueID(issueRef(*idea.Issue)), TrackerProvider: domain.TrackerProvider(idea.Issue.Provider),
+			Prompt: prompt, DisplayName: sessionName(idea.Title), DisplayNameExplicit: true, Async: true,
+			ClientRequestID: clientID, ClientRequestHash: hash,
+		},
+	}
+}
+
+func issueRef(issue domain.PlanningIssue) string {
+	if issue.URL != "" {
+		return issue.URL
+	}
+	return fmt.Sprintf("%s#%d", issue.Repo, issue.Number)
 }
 
 // projectIdeas reads the chosen ideas in the order given, each once.
@@ -203,143 +300,71 @@ func (l *Launcher) projectIdeas(ctx context.Context, project domain.ProjectID, i
 	return ideas, nil
 }
 
-// running returns the orchestrator every idea is already running in. A mix of
-// running and other ideas is refused.
-func (l *Launcher) running(ctx context.Context, ideas []domain.PlanningIdea, latest []*domain.PlanningLaunch) (domain.SessionID, error) {
-	var session domain.SessionID
-	var titles []string
-	same := true
-	for i, idea := range ideas {
-		launch := latest[i]
-		if launch == nil || launch.IntegratedAt != nil || sinceLaunch(idea.DoneAt, launch) != nil ||
-			(idea.Issue != nil && sinceLaunch(idea.Issue.ClosedAt, launch) != nil) {
-			same = false
-			continue
-		}
-		rec, ok, err := l.store.GetSession(ctx, launch.OrchestratorSessionID)
-		if err != nil {
-			return "", err
-		}
-		if !ok || rec.IsTerminated {
-			same = false
-			continue
-		}
-		titles = append(titles, idea.Title)
-		if session != "" && session != rec.ID {
-			same = false
-		}
-		session = rec.ID
+// running says whether the idea's latest launch still works on it, or waits to.
+func (l *Launcher) running(ctx context.Context, idea domain.PlanningIdea, latest *domain.PlanningLaunch) (bool, error) {
+	if latest == nil || latest.IntegratedAt != nil || sinceLaunch(idea.DoneAt, latest) != nil ||
+		(idea.Issue != nil && sinceLaunch(idea.Issue.ClosedAt, latest) != nil) {
+		return false, nil
 	}
-	switch {
-	case len(titles) == 0:
-		return "", nil
-	case same:
-		return session, nil
-	default:
-		return "", apierr.Conflict("PLANNING_IDEA_RUNNING",
-			"Already being worked on: "+strings.Join(titles, ", "), map[string]any{"titles": titles})
+	if latest.Queued {
+		return true, nil
 	}
+	rec, ok, err := l.store.GetSession(ctx, latest.SessionID)
+	return ok && !rec.IsTerminated, err
 }
 
-// sameIssue says whether two references name one issue. A repository and number
-// repeat from one server to another.
-func sameIssue(a, b domain.PlanningIssue) bool {
-	return a.Provider == b.Provider && a.Repo == b.Repo && a.Number == b.Number && serverOf(a.URL) == serverOf(b.URL)
-}
-
-// serverOf is an address's host and port, without the port its scheme implies.
-func serverOf(address string) string {
-	u, err := url.Parse(address)
+// resolveLaunches finds the session of each launch recorded without one, or its
+// place in the queue. A launch with neither started nothing, because its worker
+// left the queue or failed to start, and is left out.
+func (s *Service) resolveLaunches(ctx context.Context, project domain.ProjectID, launches []domain.PlanningLaunch) ([]domain.PlanningLaunch, error) {
+	if !slices.ContainsFunc(launches, func(x domain.PlanningLaunch) bool { return x.SessionID == "" }) {
+		return launches, nil
+	}
+	// The queue is read first: an entry leaves it only once its session exists.
+	queued, err := s.store.ListQueuedSpawns(ctx, project)
 	if err != nil {
-		return ""
+		return nil, err
 	}
-	implied := map[string]string{"http": ":80", "https": ":443"}[u.Scheme]
-	return strings.TrimSuffix(strings.ToLower(u.Host), implied)
-}
-
-// sharedIssue is the one issue the ideas are tied to, if any.
-func sharedIssue(ideas []domain.PlanningIdea) (*domain.PlanningIssue, error) {
-	var shared *domain.PlanningIssue
-	for _, idea := range ideas {
-		issue := idea.Issue
-		if issue == nil {
-			continue
-		}
-		if shared != nil && !sameIssue(*shared, *issue) {
-			return nil, apierr.Conflict("PLANNING_DIFFERENT_ISSUES", "These ideas have different issues; launch them separately", nil)
-		}
-		shared = issue
-	}
-	return shared, nil
-}
-
-// record ties the orchestrator to every idea that does not have it yet, and the
-// shared issue to every idea without one.
-func (l *Launcher) record(ctx context.Context, ideas []domain.PlanningIdea, session domain.SessionID, requestID string) error {
-	// The orchestrator exists: a caller giving up must not leave it unrecorded.
-	ctx = context.WithoutCancel(ctx)
-	now := l.now()
-	issue, err := sharedIssue(ideas)
-	if err != nil {
-		return err
-	}
-	for _, idea := range ideas {
-		launches, err := l.store.ListPlanningIdeaLaunches(ctx, idea.ID)
-		if err != nil {
-			return err
-		}
-		if !slices.ContainsFunc(launches, func(x domain.PlanningLaunch) bool { return x.RequestID == requestID }) {
-			if err := l.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{
-				ID: uuid.NewString(), IdeaID: idea.ID, OrchestratorSessionID: session, RequestID: requestID, CreatedAt: now,
-			}); err != nil {
-				return fmt.Errorf("planning: record launch of %s: %w", idea.ID, err)
+	out := make([]domain.PlanningLaunch, 0, len(launches))
+	for _, launch := range launches {
+		if launch.SessionID == "" {
+			clientID := domain.PlanningClientRequestID(project, launch.RequestID)
+			rec, ok, err := s.store.GetSessionByClientRequestID(ctx, clientID)
+			if err != nil {
+				return nil, err
+			}
+			switch {
+			case ok:
+				launch.SessionID = rec.ID
+				if err := s.store.BindPlanningLaunch(ctx, launch.ID, rec.ID); err != nil {
+					return nil, err
+				}
+			case slices.ContainsFunc(queued, func(e domain.QueuedSpawn) bool { return e.Request.ClientRequestID == clientID }):
+				launch.Queued = true
+			default:
+				continue
 			}
 		}
-		if issue != nil && idea.Issue == nil {
-			if err := l.store.SetPlanningIdeaIssue(ctx, idea.ID, *issue, now); err != nil {
-				return apiError(err)
-			}
-		}
+		out = append(out, launch)
 	}
-	return nil
+	return out, nil
 }
 
-func sortedIDs(ideas []domain.PlanningIdea) []string {
-	ids := make([]string, 0, len(ideas))
-	for _, idea := range ideas {
-		ids = append(ids, idea.ID)
-	}
-	slices.Sort(ids)
-	return ids
-}
-
-// orchestratorName is the first idea's title and how many more it carries.
-func orchestratorName(ideas []domain.PlanningIdea) string {
-	suffix := ""
-	if len(ideas) > 1 {
-		suffix = fmt.Sprintf(" +%d", len(ideas)-1)
-	}
-	title := strings.Join(strings.Fields(ideas[0].Title), " ")
-	if limit := maxOrchestratorName - utf8.RuneCountInString(suffix); utf8.RuneCountInString(title) > limit {
-		title = strings.TrimSpace(string([]rune(title)[:limit-1])) + "…"
-	}
-	return title + suffix
-}
-
-// launchTexts frames the documents: one idea, several, and the issue to use.
-type launchTexts struct{ one, many, issue string }
+// launchTexts frames the document: the idea, the issue to use and, for a
+// worker, what closes it.
+type launchTexts struct{ idea, issue, closes string }
 
 var launchMessages = map[string]launchTexts{
-	"de":    {"Arbeite an dieser Idee aus der Planung. Ihr vollständiges Dokument steht unten.", "Arbeite diese Ideen aus der Planung gemeinsam als ein einziges Issue ab. Ihre vollständigen Dokumente stehen unten.", "Das Issue existiert bereits: %s. Verwende es und erstelle kein weiteres."},
-	"en":    {"Work on this idea from Planning. Its full document is below.", "Work on these ideas from Planning together, as a single issue. Their full documents are below.", "The issue already exists: %s. Use it and do not create another."},
-	"es":    {"Trabaja esta idea de Planeación. Abajo está su documento completo.", "Trabaja estas ideas de Planeación juntas, como un solo issue. Abajo están sus documentos completos.", "Ya existe el issue: %s. Usa ese y no crees otro."},
-	"fr":    {"Travaille sur cette idée de la Planification. Son document complet est ci-dessous.", "Travaille sur ces idées de la Planification ensemble, comme une seule issue. Leurs documents entiers sont ci-dessous.", "L’issue existe déjà : %s. Utilise-la et n’en crée pas d’autre."},
-	"ja":    {"プランニングのこのアイデアに取り組んでください。全文は以下にあります。", "プランニングのこれらのアイデアを 1 つの issue としてまとめて進めてください。全文は以下にあります。", "issue はすでにあります: %s。これを使い、新しく作らないでください。"},
-	"ko":    {"기획의 이 아이디어를 작업하세요. 전체 문서는 아래에 있습니다.", "기획의 이 아이디어들을 하나의 issue로 함께 작업하세요. 전체 문서는 아래에 있습니다.", "issue가 이미 있습니다: %s. 이것을 사용하고 새로 만들지 마세요."},
-	"pt-BR": {"Trabalhe nesta ideia do Planejamento. O documento completo está abaixo.", "Trabalhe nestas ideias do Planejamento juntas, como uma única issue. Os documentos completos estão abaixo.", "A issue já existe: %s. Use essa e não crie outra."},
-	"ru":    {"Поработайте над этой идеей из Планирования. Полный документ ниже.", "Поработайте над этими идеями из Планирования вместе, как над одним issue. Полные документы ниже.", "Issue уже существует: %s. Используйте его и не создавайте новый."},
-	"tr":    {"Planlamadaki bu fikir üzerinde çalış. Belgesinin tamamı aşağıda.", "Planlamadaki bu fikirleri tek bir issue olarak birlikte ele al. Belgelerinin tamamı aşağıda.", "Issue zaten var: %s. Onu kullan, yenisini oluşturma."},
-	"zh-CN": {"请处理规划中的这个想法。完整文档见下文。", "请将规划中的这些想法作为同一个 issue 一起处理。完整文档见下文。", "issue 已经存在：%s。请使用它，不要新建。"},
+	"de":    {"Arbeite an dieser Idee aus der Planung. Ihr vollständiges Dokument steht unten.", "Das Issue existiert bereits: %s. Verwende es und erstelle kein weiteres.", "Öffne einen Pull Request, der es schließt (Closes %s)."},
+	"en":    {"Work on this idea from Planning. Its full document is below.", "The issue already exists: %s. Use it and do not create another.", "Open a pull request that closes it (Closes %s)."},
+	"es":    {"Trabaja esta idea de Planeación. Abajo está su documento completo.", "Ya existe el issue: %s. Usa ese y no crees otro.", "Abre un pull request que lo cierre (Closes %s)."},
+	"fr":    {"Travaille sur cette idée de la Planification. Son document complet est ci-dessous.", "L’issue existe déjà : %s. Utilise-la et n’en crée pas d’autre.", "Ouvre une pull request qui la ferme (Closes %s)."},
+	"ja":    {"プランニングのこのアイデアに取り組んでください。全文は以下にあります。", "issue はすでにあります: %s。これを使い、新しく作らないでください。", "この issue を閉じる pull request を作成してください (Closes %s)。"},
+	"ko":    {"기획의 이 아이디어를 작업하세요. 전체 문서는 아래에 있습니다.", "issue가 이미 있습니다: %s. 이것을 사용하고 새로 만들지 마세요.", "이 issue를 닫는 pull request를 여세요 (Closes %s)."},
+	"pt-BR": {"Trabalhe nesta ideia do Planejamento. O documento completo está abaixo.", "A issue já existe: %s. Use essa e não crie outra.", "Abra um pull request que a feche (Closes %s)."},
+	"ru":    {"Поработайте над этой идеей из Планирования. Полный документ ниже.", "Issue уже существует: %s. Используйте его и не создавайте новый.", "Откройте pull request, который его закрывает (Closes %s)."},
+	"tr":    {"Planlamadaki bu fikir üzerinde çalış. Belgesinin tamamı aşağıda.", "Issue zaten var: %s. Onu kullan, yenisini oluşturma.", "Onu kapatan bir pull request aç (Closes %s)."},
+	"zh-CN": {"请处理规划中的这个想法。完整文档见下文。", "issue 已经存在：%s。请使用它，不要新建。", "请创建一个能关闭它的 pull request（Closes %s）。"},
 }
 
 func textsFor(locale string) launchTexts {
@@ -369,36 +394,35 @@ func (l *Launcher) ideaDocument(ctx context.Context, idea domain.PlanningIdea) (
 	return strings.Join(parts, "\n\n"), nil
 }
 
-// launchPrompt is the orchestrator's first message: every chosen document.
-func (l *Launcher) launchPrompt(ctx context.Context, ideas []domain.PlanningIdea) (string, error) {
-	texts := textsFor(ideas[0].Locale)
-	var b strings.Builder
-	if len(ideas) > 1 {
-		b.WriteString(texts.many)
-	} else {
-		b.WriteString(texts.one)
-	}
-	issue, err := sharedIssue(ideas)
+// launchPrompt is the first message: the document and, when the idea has one,
+// its issue.
+func (l *Launcher) launchPrompt(ctx context.Context, idea domain.PlanningIdea, target domain.PlanningLaunchTarget) (string, error) {
+	texts := textsFor(idea.Locale)
+	document, err := l.ideaDocument(ctx, idea)
 	if err != nil {
 		return "", err
 	}
-	if issue != nil {
-		ref := issue.URL
-		if ref == "" {
-			ref = fmt.Sprintf("%s#%d", issue.Repo, issue.Number)
+	var b strings.Builder
+	b.WriteString(texts.idea)
+	if idea.Issue != nil {
+		b.WriteString("\n" + fmt.Sprintf(texts.issue, issueRef(*idea.Issue)))
+		if target == domain.PlanningTargetWorker {
+			b.WriteString("\n" + fmt.Sprintf(texts.closes, fmt.Sprintf("%s#%d", idea.Issue.Repo, idea.Issue.Number)))
 		}
-		b.WriteString("\n" + fmt.Sprintf(texts.issue, ref))
 	}
-	for _, idea := range ideas {
-		document, err := l.ideaDocument(ctx, idea)
-		if err != nil {
-			return "", err
-		}
-		b.WriteString("\n\n---\n\n# " + oneLine(idea.Title) + "\n\n" + document)
-	}
+	b.WriteString("\n\n---\n\n# " + oneLine(idea.Title) + "\n\n" + document)
 	prompt := b.String() + "\n"
 	if len(prompt) > maxLaunchPromptBytes {
-		return "", apierr.Invalid("PLANNING_PROMPT_TOO_LONG", "The documents are too long for one orchestrator; launch fewer ideas or shorten them", nil)
+		return "", apierr.Invalid("PLANNING_PROMPT_TOO_LONG", "The document is too long to launch; shorten it", nil)
 	}
 	return prompt, nil
+}
+
+// sessionName is the idea's title, cut to what a session's name takes.
+func sessionName(title string) string {
+	title = strings.Join(strings.Fields(title), " ")
+	if utf8.RuneCountInString(title) > maxSessionName {
+		title = strings.TrimSpace(string([]rune(title)[:maxSessionName-1])) + "…"
+	}
+	return title
 }

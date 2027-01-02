@@ -37,8 +37,8 @@ const (
 	SweepEvery = 30 * time.Second
 )
 
-// launchWork is what a launch's orchestrator produced. It is stored with the
-// launch because deleting an orchestrator deletes its pull request records.
+// launchWork is what a launch's orchestrator or worker produced. It is stored
+// with the launch because deleting a session deletes its pull request records.
 type launchWork struct {
 	planID string
 	prs    map[string]*workPR
@@ -76,10 +76,14 @@ func (l *Launcher) sweepProject(ctx context.Context, project domain.ProjectID) e
 	if err != nil {
 		return err
 	}
+	if launches, err = l.resolveLaunches(ctx, project, launches); err != nil {
+		return err
+	}
 	open := map[domain.SessionID][]domain.PlanningLaunch{}
 	for _, launch := range launches {
-		if launch.IntegratedAt == nil {
-			open[launch.OrchestratorSessionID] = append(open[launch.OrchestratorSessionID], launch)
+		// A queued worker has produced nothing yet.
+		if launch.IntegratedAt == nil && launch.SessionID != "" {
+			open[launch.SessionID] = append(open[launch.SessionID], launch)
 		}
 	}
 	if len(open) == 0 {
@@ -114,7 +118,7 @@ func (l *Launcher) KeepLaunchWork(ctx context.Context, orchestrator domain.Sessi
 	}
 	var group []domain.PlanningLaunch
 	for _, launch := range launches {
-		if launch.OrchestratorSessionID == orchestrator && launch.IntegratedAt == nil {
+		if launch.SessionID == orchestrator && launch.IntegratedAt == nil {
 			group = append(group, launch)
 		}
 	}
@@ -166,7 +170,12 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 		}
 	}
 
-	plan, planned := l.launchPlan(ctx, orchestrator, work.planID)
+	worker := group[0].Target == domain.PlanningTargetWorker
+	var plan workflowsvc.PlanView
+	var planned bool
+	if !worker {
+		plan, planned = l.launchPlan(ctx, orchestrator, work.planID)
+	}
 	if planned {
 		work.planID = plan.ID
 		if plan.FinalPR != nil && plan.FinalPR.URL != "" {
@@ -187,7 +196,9 @@ func (l *Launcher) follow(ctx context.Context, project domain.ProjectID, orchest
 	}
 
 	var integrated bool
-	if work.planID != "" {
+	if worker {
+		integrated = work.delivered()
+	} else if work.planID != "" {
 		final := work.final()
 		integrated = (planned && plan.Status == string(domain.WorkflowPlanIntegrated)) ||
 			(final != nil && final.Merged)
@@ -246,6 +257,19 @@ func (w *launchWork) pr(address string, number int) *workPR {
 		w.prs[address] = pr
 	}
 	return pr
+}
+
+// delivered says whether a lone worker's work is merged: a pull request it
+// closed to open another does not count against it.
+func (w *launchWork) delivered() bool {
+	merged := false
+	for _, pr := range w.prs {
+		if !pr.Merged && !pr.Closed {
+			return false
+		}
+		merged = merged || pr.Merged
+	}
+	return merged
 }
 
 func (w *launchWork) final() *workPR {
