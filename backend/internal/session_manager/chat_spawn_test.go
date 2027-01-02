@@ -72,6 +72,7 @@ type recordingLauncher struct {
 	permissionModes  []ports.PermissionMode
 	preflightErr     error
 	startErr         error
+	liveWork         bool
 	turnErr          error
 	live             bool
 	beforeStart      func(ChatStart)
@@ -231,6 +232,10 @@ func (l *recordingLauncher) RelaySessionChatTurn(_ context.Context, _ domain.Ses
 	l.relayIDs = append(l.relayIDs, clientMessageID)
 	l.relayOptions = append(l.relayOptions, options)
 	return "turn-relay", l.turnErr
+}
+
+func (l *recordingLauncher) HasLiveWork(context.Context, domain.SessionID) (bool, error) {
+	return l.liveWork, nil
 }
 
 func (l *recordingLauncher) StopChat(_ context.Context, id domain.SessionID) error { //nolint:unparam

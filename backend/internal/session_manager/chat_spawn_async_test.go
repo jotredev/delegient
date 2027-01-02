@@ -1558,3 +1558,22 @@ func TestRestoringAFailedStartLeavesItReady(t *testing.T) {
 		t.Fatalf("restored = terminated %v, %q", got.IsTerminated, got.ProvisionState)
 	}
 }
+
+// A turn the person started themselves keeps the controller.
+func TestARetryKeepsAControllerWithATurnRunning(t *testing.T) {
+	for name, busy := range map[string]bool{"idle": false, "a turn running": true} {
+		t.Run(name, func(t *testing.T) {
+			launcher := &recordingLauncher{drainErr: errors.New("delivery failed"), live: true, liveWork: busy}
+			m, st, _ := newChatManager(launcher)
+			rec := mkLive("mer-1")
+			rec.Mode, rec.Kind, rec.ProvisionState = domain.SessionModeChat, domain.KindWorker, domain.SessionProvisionFailed
+			st.sessions[rec.ID] = rec
+			if _, err := m.ResumeAgentWithMode(context.Background(), rec.ID); err == nil {
+				t.Fatal("retry succeeded with a delivery that fails")
+			}
+			if closed := len(launcher.stopped) > 0; closed == busy {
+				t.Fatalf("controller closed = %v with a turn running = %v", closed, busy)
+			}
+		})
+	}
+}

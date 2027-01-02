@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
@@ -145,5 +146,126 @@ func TestSwitchingTheAgentOfAFailedPlanWorkerKeepsItsSession(t *testing.T) {
 	}
 	if !h.Chat.HasLiveChatController(session) {
 		t.Fatal("the switched agent was stopped")
+	}
+}
+
+// failedStart is a plan's worker whose start failed in one of the two shapes a
+// retry meets: with no controller, or with one still attached.
+func failedStart(t *testing.T, h planHarness, attached bool) domain.SessionID {
+	t.Helper()
+	h.FailDrain.Store(!attached)
+	session := h.launch("r1").SessionID
+	if attached {
+		h.FinishTurn()
+		waitFor(t, func() bool {
+			busy, err := h.Chat.HasLiveWork(context.Background(), session)
+			return err == nil && !busy
+		})
+		if _, err := h.Store.SetSessionProvisionState(context.Background(), session, domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.Chat.HasLiveChatController(session); got != attached {
+		t.Fatalf("controller attached = %v, want %v", got, attached)
+	}
+	return session
+}
+
+func provisionState(t *testing.T, h planHarness, id domain.SessionID) domain.SessionProvisionState {
+	t.Helper()
+	rec, _, err := h.Store.GetSession(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rec.ProvisionState
+}
+
+func queuedTurns(t *testing.T, h planHarness, id domain.SessionID) int {
+	t.Helper()
+	conversation, err := h.Store.ConversationForSession(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := h.Store.LoadConversationSnapshot(context.Background(), conversation.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, turn := range snapshot.Turns {
+		if turn.State == domain.TurnStateQueued {
+			n++
+		}
+	}
+	return n
+}
+
+func TestARetryThatCannotDeliverClosesItsController(t *testing.T) {
+	ctx := context.Background()
+	for name, attached := range map[string]bool{"resumed for the retry": false, "already attached": true} {
+		t.Run(name, func(t *testing.T) {
+			failedRetry := func(t *testing.T) (planHarness, domain.SessionID) {
+				h := newPlanHarness(t)
+				session := failedStart(t, h, attached)
+				queued := queuedTurns(t, h, session)
+				h.FailDrain.Store(true)
+				if _, err := h.sessions.ResumeAgent(ctx, session); err == nil {
+					t.Fatal("retry succeeded with a delivery that fails")
+				}
+				if h.Chat.HasLiveChatController(session) || provisionState(t, h, session) != domain.SessionProvisionFailed {
+					t.Fatalf("after the retry: attached = %v, %q", h.Chat.HasLiveChatController(session), provisionState(t, h, session))
+				}
+				if got := queuedTurns(t, h, session); got != queued {
+					t.Fatalf("queued = %d, want the %d still there", got, queued)
+				}
+				h.FailDrain.Store(false)
+				return h, session
+			}
+			t.Run("launching again replaces it", func(t *testing.T) {
+				h, session := failedRetry(t)
+				if got := h.launch("r2").SessionID; got == session {
+					t.Fatalf("launching again gave the failed %q", got)
+				}
+			})
+			t.Run("retrying works", func(t *testing.T) {
+				h, session := failedRetry(t)
+				if _, err := h.sessions.ResumeAgent(ctx, session); err != nil {
+					t.Fatal(err)
+				}
+				if provisionState(t, h, session) != domain.SessionProvisionReady || queuedTurns(t, h, session) != 0 {
+					t.Fatalf("retried = %q, queued %d", provisionState(t, h, session), queuedTurns(t, h, session))
+				}
+			})
+		})
+	}
+}
+
+// The brief was delivered, so the agent is working even if that was not saved.
+func TestARetryThatCannotSaveReadyKeepsItsController(t *testing.T) {
+	ctx := context.Background()
+	for name, attached := range map[string]bool{"resumed for the retry": false, "already attached": true} {
+		t.Run(name, func(t *testing.T) {
+			h := newPlanHarness(t)
+			session := failedStart(t, h, attached)
+			h.FailDrain.Store(false)
+			h.FailReady.Store(true)
+			if _, err := h.sessions.ResumeAgent(ctx, session); err == nil {
+				t.Fatal("retry succeeded with a write that fails")
+			}
+			if !h.Chat.HasLiveChatController(session) || provisionState(t, h, session) != domain.SessionProvisionFailed {
+				t.Fatalf("after the retry: attached = %v, %q", h.Chat.HasLiveChatController(session), provisionState(t, h, session))
+			}
+			if got := h.launch("r2").SessionID; got != session {
+				t.Fatalf("launching again gave %q, want %q", got, session)
+			}
+		})
+	}
+}
+
+func waitFor(t *testing.T, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !done(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out")
+		}
 	}
 }

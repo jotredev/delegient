@@ -31,7 +31,12 @@ type StartHarness struct {
 	RejectTurns *atomic.Bool
 	// RefuseResume makes the Codex provider unable to start again.
 	RefuseResume *atomic.Bool
-	Chat         *chatsvc.Service
+	// FailDrain fails delivery and leaves the queue as it is; FailReady fails
+	// the write that saves a start as ready.
+	FailDrain, FailReady *atomic.Bool
+	// FinishTurn makes the newest provider process finish its first turn.
+	FinishTurn func()
+	Chat       *chatsvc.Service
 }
 
 func NewStartHarness(t *testing.T) StartHarness {
@@ -45,9 +50,12 @@ func NewStartHarness(t *testing.T) StartHarness {
 		t.Fatal(err)
 	}
 	reject, refuseResume := &atomic.Bool{}, &atomic.Bool{}
+	failDrain, failReady := &atomic.Bool{}, &atomic.Bool{}
 	var threads, ids atomic.Int64
+	var latest atomic.Pointer[integrationChatConversation]
 	conversation := func() ports.ChatConversation {
 		c := newIntegrationChatConversation(fmt.Sprintf("thread-%d", threads.Add(1)))
+		latest.Store(c)
 		if reject.Load() {
 			return &rejectingQueuedConversation{c}
 		}
@@ -66,7 +74,8 @@ func NewStartHarness(t *testing.T) StartHarness {
 	t.Cleanup(func() { chat.StopAll(context.Background()) })
 	m := New(Deps{
 		Runtime: &fakeRuntime{}, Agents: fakeAgents{}, Workspace: &fakeWorkspace{path: t.TempDir()},
-		Store: st, Messenger: &fakeMessenger{}, Chat: realQueueDrainLauncher{integrationChatLauncher{service: chat}},
+		Store: failingReadyStore{st, failReady}, Messenger: &fakeMessenger{},
+		Chat:      failingDrainLauncher{realQueueDrainLauncher{integrationChatLauncher{service: chat}}, failDrain},
 		Lifecycle: lifecycle.New(st, nil), DataDir: dataDir,
 		LookPath: func(string) (string, error) { return "/bin/true", nil },
 		Logger:   slog.New(slog.DiscardHandler),
@@ -79,7 +88,10 @@ func NewStartHarness(t *testing.T) StartHarness {
 		return err
 	})
 	chat.SetColdSwitchLauncher(m.LaunchColdChatSwitch)
-	return StartHarness{RefuseResume: refuseResume, Chat: chat, Manager: m, Store: st, Project: chatTestProject, DataDir: dataDir, RejectTurns: reject}
+	finishTurn := func() {
+		latest.Load().events <- ports.ChatEvent{Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1", TurnState: domain.TurnStateCompleted}
+	}
+	return StartHarness{FinishTurn: finishTurn, FailDrain: failDrain, FailReady: failReady, RefuseResume: refuseResume, Chat: chat, Manager: m, Store: st, Project: chatTestProject, DataDir: dataDir, RejectTurns: reject}
 }
 
 type chatByDefault struct{}
@@ -103,4 +115,28 @@ func (d sameThreadDriver) Resume(_ context.Context, cfg ports.ChatResumeConfig) 
 		return &rejectingQueuedConversation{c}, nil
 	}
 	return c, nil
+}
+
+type failingDrainLauncher struct {
+	realQueueDrainLauncher
+	fail *atomic.Bool
+}
+
+func (l failingDrainLauncher) DrainChatQueue(ctx context.Context, id domain.SessionID) error {
+	if l.fail.Load() {
+		return errors.New("delivery failed")
+	}
+	return l.realQueueDrainLauncher.DrainChatQueue(ctx, id)
+}
+
+type failingReadyStore struct {
+	*sqlite.Store
+	fail *atomic.Bool
+}
+
+func (s failingReadyStore) SetSessionProvisionState(ctx context.Context, id domain.SessionID, state domain.SessionProvisionState, message string, now time.Time) (bool, error) {
+	if s.fail.Load() && state == domain.SessionProvisionReady {
+		return false, errors.New("database is busy")
+	}
+	return s.Store.SetSessionProvisionState(ctx, id, state, message, now)
 }

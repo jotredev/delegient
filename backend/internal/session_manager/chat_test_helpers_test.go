@@ -55,6 +55,10 @@ func (l integrationChatLauncher) AbortChatHandoff(id domain.SessionID) {
 	l.service.AbortChatHandoff(id)
 }
 
+func (l integrationChatLauncher) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error) {
+	return l.service.HasLiveWork(ctx, id)
+}
+
 func (l integrationChatLauncher) StopChat(ctx context.Context, id domain.SessionID) error {
 	return l.service.StopChat(ctx, id)
 }

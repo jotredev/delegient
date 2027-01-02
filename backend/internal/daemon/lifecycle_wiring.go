@@ -1061,6 +1061,12 @@ func (c chatLauncher) AbortChatHandoff(id domain.SessionID) {
 	c.svc.AbortChatHandoff(id)
 }
 
+var _ sessionmanager.ChatWorkProbe = chatLauncher{}
+
+func (c chatLauncher) HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error) {
+	return c.svc.HasLiveWork(ctx, id)
+}
+
 func (c chatLauncher) StopChat(ctx context.Context, id domain.SessionID) error {
 	return c.svc.StopChat(ctx, id)
 }
