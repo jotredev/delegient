@@ -70,7 +70,9 @@ func (a *attempt) provision(id domain.SessionID, state domain.SessionProvisionSt
 	}
 }
 
-// resume brings a session back as resuming or restoring it does.
+// resume brings a session back as resuming or restoring it does: running, and no
+// longer a failed start (see the session manager's
+// TestRestoringAFailedStartLeavesItReady).
 func (a *attempt) resume(id domain.SessionID) error {
 	a.f.t.Helper()
 	release, err := a.f.svc.HoldLaunch(context.Background(), id)

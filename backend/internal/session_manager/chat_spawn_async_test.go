@@ -1523,3 +1523,30 @@ func TestAsyncChatSpawnConfirmsItsRequestAfterTheCallerLeaves(t *testing.T) {
 	}
 	start()
 }
+
+// A start can fail with the agent's chat already there. Closing and restoring it
+// brings the agent back, so the failed start no longer describes the session.
+func TestRestoringAFailedStartLeavesItReady(t *testing.T) {
+	launcher := &recordingLauncher{drainErr: errors.New("controller stopped before dispatch")}
+	m, st, _ := newChatManager(launcher)
+	m.browserCapabilities = browsersvc.NewAuthority()
+	deferred := deferredBackground(m)
+	rec, _, _, err := m.Spawn(context.Background(), asyncChatSpawnConfig("do the thing"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	(*deferred)[0]()
+	if got := st.sessions[rec.ID].ProvisionState; got != domain.SessionProvisionFailed {
+		t.Fatalf("start = %q, want failed", got)
+	}
+	if _, err := m.Kill(context.Background(), rec.ID); err != nil {
+		t.Fatalf("kill: %v", err)
+	}
+	launcher.drainErr = nil
+	if _, err := m.RestoreWithMode(context.Background(), rec.ID); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if got := st.sessions[rec.ID]; got.IsTerminated || got.ProvisionState != domain.SessionProvisionReady {
+		t.Fatalf("restored = terminated %v, %q", got.IsTerminated, got.ProvisionState)
+	}
+}

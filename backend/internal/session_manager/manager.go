@@ -3970,6 +3970,9 @@ func (m *Manager) RestoreWithMode(ctx context.Context, id domain.SessionID) (res
 		if err := m.lcm.MarkSpawned(ctx, id, meta); err != nil {
 			return RestoreResult{}, fmt.Errorf("restore %s: %w", id, err)
 		}
+		if err := m.clearFailedStart(ctx, id); err != nil {
+			return RestoreResult{}, fmt.Errorf("restore %s: %w", id, err)
+		}
 		current, err := m.getRecord(ctx, id)
 		return RestoreResult{Session: current, Mode: RestoreModeNative}, err
 	}
@@ -4853,6 +4856,9 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	if err := m.lcm.MarkSpawned(ctx, rec.ID, metadata); err != nil {
 		m.destroySpawnRuntimeAfterFailure(ctx, handle)
 		m.cleanupSystemPromptDir(rec.ID)
+		return RestoreResult{}, relaunchFailed("record launch", fmt.Errorf("%s %s: completed: %w", operation, rec.ID, err))
+	}
+	if err := m.clearFailedStart(ctx, rec.ID); err != nil {
 		return RestoreResult{}, relaunchFailed("record launch", fmt.Errorf("%s %s: completed: %w", operation, rec.ID, err))
 	}
 	if initialization != nil {
