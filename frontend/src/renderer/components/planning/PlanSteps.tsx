@@ -31,7 +31,7 @@ export function PlanSteps({ status }: { status: IdeaStatus }) {
 	return (
 		<span className="inline-flex h-3.5 w-4 shrink-0 items-end justify-center gap-0.5" data-plan-status={status}>
 			{status === "needs_you" ? (
-				<QuestionMark aria-hidden="true" className="size-3.5 self-center text-status-in-review" />
+				<QuestionMark aria-hidden="true" className="self-center text-status-in-review" />
 			) : (
 				HEIGHTS.map((height, index) => {
 					const { on, tone, hollow } = STEPS[status];

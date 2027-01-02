@@ -20,14 +20,15 @@ import { useDeletePlanningIdea, useUpdatePlanningIdea, type PlanningIdea } from 
 
 /**
  * A row's options show on hover, keyboard focus or while their menu is open; unseen,
- * they take no clicks. Only opacity changes, so nothing shifts.
+ * they take no clicks. Only opacity changes, so nothing shifts. The row says which
+ * through data attributes: group-has-* would restyle the app on every DOM change.
  */
 export const ROW_MENU_CLASS =
-	"shrink-0 pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100";
+	"shrink-0 pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-[focus-visible-within]/row:pointer-events-auto group-data-[focus-visible-within]/row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100";
 
-/** What the options lie over fades out exactly when they show. */
+/** What the options lie over fades out, and lets the clicks through to them, exactly when they show. */
 export const ROW_FADE_CLASS =
-	"group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 group-has-[[aria-haspopup=menu][aria-expanded=true]]/row:opacity-0";
+	"group-hover/row:pointer-events-none group-hover/row:opacity-0 group-data-[focus-visible-within]/row:pointer-events-none group-data-[focus-visible-within]/row:opacity-0 group-data-[menu-open]/row:pointer-events-none group-data-[menu-open]/row:opacity-0";
 
 async function downloadPlan(plan: PlanningIdea) {
 	const { data, error } = await apiClient.GET("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: plan.id } } });
@@ -42,6 +43,7 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 	const remove = useDeletePlanningIdea();
 	const [draft, setDraft] = useState<string>();
 	const [confirming, setConfirming] = useState(false);
+	const [menuOpen, setMenuOpen] = useState(false);
 	// Rename hands focus to the field, so the closing menu must not take it back.
 	const renaming = useRef(false);
 	const failed = () => useUiStore.getState().showGlobalToast(t("planning.panel.actionFailed"));
@@ -57,21 +59,21 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 		if (title && title !== plan.title) update.mutate({ version: plan.version, title }, { onError: failed });
 	};
 	return (
-		<li data-plan-row="" className="group/row relative flex min-h-9 items-center">
+		<li data-plan-row="" data-menu-open={menuOpen || undefined} className="group/row relative flex min-h-9 items-center">
 			{draft === undefined ? (
 				<>
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Pressable
 								className={cn(
-									"flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg pr-2 pl-2.5 text-caption text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+									"flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-(--radius-row) pr-2 pl-2.5 text-caption text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
 									active && "font-medium text-foreground",
 								)}
 								aria-current={active ? "page" : undefined}
 								onClick={open}
 							>
 								<span className="relative flex shrink-0 bg-(--plan-group) py-1">
-									<ListTodo aria-hidden="true" className="size-3.5" />
+									<ListTodo aria-hidden="true" />
 								</span>
 								<span className="min-w-0 flex-1 truncate">{plan.title}</span>
 								<span data-row-fade="" className={cn("flex shrink-0", ROW_FADE_CLASS)}>
@@ -81,18 +83,23 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 						</TooltipTrigger>
 						<TooltipContent side="right">{`${plan.title} · ${t(PLAN_STATUS_LABEL[plan.status])}`}</TooltipContent>
 					</Tooltip>
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button
-								type="button"
-								variant="quiet"
-								size="icon-xs"
-								aria-label={t("planning.panel.ideaOptions", { title: plan.title })}
-								className={cn(ROW_MENU_CLASS, "absolute inset-y-0 right-0.5 my-auto")}
-							>
-								<MoreVertical aria-hidden="true" />
-							</Button>
-						</DropdownMenuTrigger>
+					<DropdownMenu onOpenChange={setMenuOpen}>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<DropdownMenuTrigger asChild>
+									<Button
+										type="button"
+										variant="quiet"
+										size="icon-xs"
+										aria-label={t("planning.panel.ideaOptions", { title: plan.title })}
+										className={cn(ROW_MENU_CLASS, "absolute inset-y-0 right-0.5 z-10 my-auto")}
+									>
+										<MoreVertical aria-hidden="true" />
+									</Button>
+								</DropdownMenuTrigger>
+							</TooltipTrigger>
+							<TooltipContent>{t("planning.panel.options")}</TooltipContent>
+						</Tooltip>
 						<DropdownMenuContent
 							align="start"
 							onCloseAutoFocus={(event) => {

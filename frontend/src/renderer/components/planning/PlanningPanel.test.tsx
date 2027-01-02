@@ -360,7 +360,7 @@ describe("planning column", () => {
 			// Over the row, not in it; and out of the pointer's way while unseen.
 			expect(options).toHaveClass("absolute", "opacity-0", "pointer-events-none");
 			expect(options).toHaveClass("group-hover/row:opacity-100", "group-hover/row:pointer-events-auto");
-			expect(options).toHaveClass("group-has-focus-visible/row:opacity-100", "aria-expanded:opacity-100");
+			expect(options).toHaveClass("group-data-[focus-visible-within]/row:opacity-100", "aria-expanded:opacity-100", "z-10");
 		}
 		// The count and the steps fade under them; the arrow stays.
 		const toggle = screen.getByRole("button", { name: /^Plans of First/ });
@@ -368,7 +368,8 @@ describe("planning column", () => {
 			toggle.querySelector("[data-row-fade]"),
 			screen.getByRole("button", { name: /^Only/ }).querySelector("[data-row-fade]"),
 		]) {
-			expect(fade).toHaveClass("group-hover/row:opacity-0", "group-has-focus-visible/row:opacity-0");
+			expect(fade).toHaveClass("group-hover/row:opacity-0", "group-data-[focus-visible-within]/row:opacity-0");
+			expect(fade).toHaveClass("group-hover/row:pointer-events-none", "group-data-[menu-open]/row:opacity-0");
 		}
 		expect(toggle.querySelectorAll("[data-row-fade] svg")).toHaveLength(1);
 		expect(toggle.querySelectorAll("svg")).toHaveLength(2);
@@ -388,6 +389,24 @@ describe("planning column", () => {
 		// No press scaling and no fill that stays on while unfolded.
 		expect(toggle.className).not.toMatch(/active:scale|aria-expanded:|group\/button/);
 		expect(toggle).toHaveClass("focus-visible:outline-2");
+	});
+
+	it("marks the row while its menu is open, without group-has selectors", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		const user = userEvent.setup();
+		show(<PlanningChatList projectId="app" />);
+		for (const name of ["Options for First", "Options for Only"]) {
+			const options = await screen.findByRole("button", { name });
+			const row = options.closest("[class*='group/row']")!;
+			expect(row).not.toHaveAttribute("data-menu-open");
+			expect(row.innerHTML + row.className).not.toContain("group-has-");
+			await user.click(options);
+			expect(row).toHaveAttribute("data-menu-open", "true");
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(row).not.toHaveAttribute("data-menu-open"));
+		}
 	});
 
 	it("reaches the unseen options by keyboard", async () => {

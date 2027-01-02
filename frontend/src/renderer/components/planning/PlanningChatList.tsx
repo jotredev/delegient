@@ -38,6 +38,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 	const { close, resume, remove, rename } = usePlanningChatActions();
 	const [draft, setDraft] = useState<string>();
 	const [confirming, setConfirming] = useState(false);
+	const [menuOpen, setMenuOpen] = useState(false);
 	// Rename hands focus to the field, so the closing menu must not take it back.
 	const renaming = useRef(false);
 	const title = chat.title || t("planning.panel.untitledChat");
@@ -57,7 +58,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 	const open = unfolded && plans.length > 0;
 	return (
 		<li className={cn("rounded-xl", open && "bg-(--plan-group)")}>
-			<div className={cn("group/row flex items-center rounded-xl pr-1", active ? "bg-(--list-row-active)" : "hover:bg-(--list-row-hover)")}>
+			<div data-menu-open={menuOpen || undefined} className={cn("group/row flex items-center rounded-xl pr-1", active ? "bg-(--list-row-active)" : "hover:bg-(--list-row-hover)")}>
 				{draft === undefined ? (
 					<Pressable className={rowClass} data-active={active} aria-current={active ? "page" : undefined} onClick={onOpen}>
 						<Tooltip>
@@ -87,13 +88,13 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 				)}
 				{chat.status === "working" ? (
 					<span role="img" aria-label={t("planning.panel.working")} className="flex shrink-0 px-1">
-						<LoaderCircle aria-hidden="true" className="size-3 animate-spin text-status-working motion-reduce:animate-none" />
+						<LoaderCircle aria-hidden="true" className="animate-spin text-status-working motion-reduce:animate-none" />
 					</span>
 				) : null}
 				{/* The options lie over the plans' icon and count, which fade under them. */}
 				<div className="relative flex shrink-0">
 					{draft === undefined ? (
-						<DropdownMenu>
+						<DropdownMenu onOpenChange={setMenuOpen}>
 							<Tooltip>
 								<TooltipTrigger asChild>
 									<DropdownMenuTrigger asChild>
@@ -102,7 +103,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 											variant="quiet"
 											size="icon-xs"
 											aria-label={t("planning.panel.chatOptions", { title })}
-											className={cn(ROW_MENU_CLASS, count > 0 && "absolute inset-y-0 left-0.5 my-auto")}
+											className={cn(ROW_MENU_CLASS, count > 0 && "absolute inset-y-0 left-0.5 z-10 my-auto")}
 										>
 											<MoreVertical aria-hidden="true" />
 										</Button>
@@ -151,7 +152,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 							type="button"
 							aria-expanded={unfolded}
 							aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count })}
-							className="flex h-8 shrink-0 items-center gap-1 rounded-(--radius-control) px-1.5 text-xs text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
+							className="flex h-8 shrink-0 items-center gap-1 rounded-(--radius-control) px-1.5 text-xs text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0"
 							disabled={plansUnknown}
 							onClick={onToggle}
 						>
