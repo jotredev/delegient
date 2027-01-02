@@ -3,6 +3,7 @@
 package process_test
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,4 +90,58 @@ func TestTerminateGroupKillsWhatIgnoresSIGTERM(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("group still alive after SIGKILL")
+}
+
+// A cancelled command cleans up on SIGTERM, and is killed when it ignores it.
+func TestTerminateTreeOnCancel(t *testing.T) {
+	const grace = 500 * time.Millisecond
+	tests := map[string]struct {
+		trap    string
+		cleaned bool
+	}{
+		"cleans up":    {trap: `trap 'echo > "$2"; exit 0' TERM`, cleaned: true},
+		"ignores TERM": {trap: `trap '' TERM`},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			ready, cleaned := filepath.Join(dir, "ready"), filepath.Join(dir, "cleaned")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			// The trap is set before the command says it is ready.
+			cmd := aoprocess.CommandContext(ctx, "/bin/sh", "-c", tt.trap+`; echo > "$1"; while :; do sleep 0.05; done`, "sh", ready, cleaned)
+			aoprocess.TerminateTreeOnCancel(cmd, grace)
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+			deadline := time.Now().Add(10 * time.Second)
+			for {
+				if _, err := os.Stat(ready); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("the command never got ready")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+
+			start := time.Now()
+			cancel()
+			done := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the command outlived its cancellation")
+			}
+			_, err := os.Stat(cleaned)
+			if got := err == nil; got != tt.cleaned {
+				t.Fatalf("cleaned up = %v", got)
+			}
+			if !tt.cleaned && time.Since(start) < grace {
+				t.Fatal("killed before the grace ran out")
+			}
+		})
+	}
 }

@@ -326,6 +326,12 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 	}
 	repo := project.Path
 	complete := isDir(path) && c.complete(ctx, rec, path)
+	// Before anything reads the copy, whether it then moves, is retired or stays.
+	if complete {
+		if err := c.settle(ctx, repo, rec.ID, path); err != nil {
+			return false, true, err
+		}
+	}
 	source, ok, err := c.source(ctx, rec)
 	if err != nil || !ok {
 		if !complete {
@@ -807,7 +813,7 @@ func (c *Copies) create(ctx context.Context, repo string, id domain.SessionID, p
 	if _, err := git(ctx, repo, "-c", "core.hooksPath="+os.DevNull, "worktree", "add", "--force", "--detach", path, sha); err != nil {
 		return err
 	}
-	if _, err := git(ctx, repo, "update-ref", c.ref(id, "head"), sha); err != nil {
+	if err := c.place(ctx, repo, id, sha); err != nil {
 		return err
 	}
 	_, err := git(ctx, repo, "update-ref", "-d", creating)
@@ -831,20 +837,11 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	}
 	// Already there, also when a stop fell between the checkout and its ref.
 	if current == sha {
-		if !dirty {
-			err = c.place(ctx, repo, id, sha)
+		// A branch the person put there is theirs, not a move left unrecorded.
+		if dirty || (placed != current && !detached(ctx, path)) {
+			return false, true, nil
 		}
-		return false, dirty, err
-	}
-	// next names where a move was headed. A clean copy sitting there is placed
-	// there, whatever stopped the move from being recorded. Moves check out no
-	// branch, so one on a branch is the person's.
-	next := c.ref(id, "next")
-	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current && detached(ctx, path) {
-		if err := c.place(ctx, repo, id, current); err != nil {
-			return false, true, err
-		}
-		placed = current
+		return false, false, c.place(ctx, repo, id, sha)
 	}
 	// A commit or checkout the person made there is theirs to keep, too.
 	if dirty || placed != current {
@@ -860,6 +857,7 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	if c.stopping.Err() != nil {
 		return false, false, errStopped
 	}
+	next := c.ref(id, "next")
 	if _, err := git(ctx, repo, "update-ref", next, sha); err != nil {
 		return false, true, err
 	}
@@ -872,6 +870,30 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 		return false, true, err
 	}
 	return true, false, c.place(ctx, repo, id, sha)
+}
+
+// settle deals with next, which names where a move was headed and is left when
+// something stopped it. A clean copy never keeps it: sitting there on no branch,
+// as a move leaves it, the copy is placed there; anywhere else the move did not
+// happen. A changed copy keeps it, since the changes may be the move itself.
+func (c *Copies) settle(ctx context.Context, repo string, id domain.SessionID, path string) error {
+	next := c.ref(id, "next")
+	meant, ok := commit(ctx, repo, next)
+	if !ok {
+		return nil
+	}
+	current, ok := commit(ctx, path, "HEAD")
+	if !ok {
+		return nil
+	}
+	if dirty, err := dirtyTree(ctx, path); err != nil || dirty {
+		return err
+	}
+	if meant == current && detached(ctx, path) {
+		return c.place(ctx, repo, id, current)
+	}
+	_, err := git(ctx, repo, "update-ref", "-d", next)
+	return err
 }
 
 // detached reports a checkout that is on no branch.
