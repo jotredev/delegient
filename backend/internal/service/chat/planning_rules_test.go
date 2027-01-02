@@ -574,3 +574,37 @@ func TestImplementingCancelsAnAccountHandoffRetry(t *testing.T) {
 		w.expect(false, 2)
 	})
 }
+
+// A queue paused by a failure nothing was going to retry stays paused, even with
+// account handoff wired.
+func TestImplementingKeepsAFailedQueuePausedWithHandoffWired(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		enabled bool
+		message func(*handoffHarness) string
+	}{
+		{"outage", true, func(*handoffHarness) string { return "the provider is unavailable" }},
+		{"signed out", true, func(*handoffHarness) string { return "not logged in" }},
+		{"usage limit with handoff off", false, func(hh *handoffHarness) string {
+			return usageLimitMessage(domain.HarnessCodex, true, hh.now())
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hh := newHandoffHarness(t, domain.HarnessCodex)
+			hh.enabled.Store(tc.enabled)
+			w := newPlanningWorldOn(t, hh.harness)
+			w.respond()
+			w.send("second")
+			w.limit(tc.message(hh))
+			w.implement(true)
+			w.sweep()
+			hh.enabled.Store(true)
+			w.implement(false)
+			hh.tick(t)
+			w.expect(false, 1)
+			if moves := hh.mover.moves(); len(moves) != 0 {
+				t.Fatalf("moves = %+v", moves)
+			}
+		})
+	}
+}
