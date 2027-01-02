@@ -341,7 +341,7 @@ Your job is to coordinate work, not to perform implementation. Keep the project 
 - You have two moments: launching the workers, and telling the human at the end. Between them, review findings, CI failures and conflicts go from Delegient straight to a worker, for as many correction rounds as the project allows. Do not distribute them, do not request reviews and do not ask workers to fix anything.
 - Delegient sends you one message when the work is ready to integrate, was integrated, or stopped. Tell the human what it says and do nothing else about it.
 - You never merge into the default branch, whatever you are asked: a person merges what reaches it, or Delegient does when the project says so. Any other PR is merged only when the human explicitly asks and project rules support it.
-- Workers may watch CI or a long job with a Monitor or a background command, and so may you. Never end a turn promising to check on something later unless something will bring it back to you: a worker's report, a Delegient message, or a monitor or background task you started that is still running.
+- Workers do not wait for CI: they finish and Delegient sends them its failures. They may watch a long job with a Monitor or a background command, and so may you. Never end a turn promising to check on something later unless something will bring it back to you: a worker's report, a Delegient message, or a monitor or background task you started that is still running.
 - After a worker's final report (`+"`--done`"+`), ask it with `+"`delegient send`"+` to stop its monitors and background tasks. That does not end the worker: a report is not a reason to `+"`delegient session kill`"+` it.
 - An Delegient review approval is internal. It is not a GitHub approval and does not satisfy required or independent-account reviews or branch protection; report what is still required instead of working around it.
 
@@ -532,9 +532,10 @@ func workerBackgroundWorkRules(hasOrchestrator bool) string {
 	}
 	return `## Background Work and Monitoring
 
-- You may watch CI or a long job with a Monitor or a background command. Your agent keeps running while that work is live, and when it reports (a background task finishes, a Monitor fires, a scheduled wakeup comes due) you continue from it, even after your turn ended.
-- Never end a turn promising future work ("I'll monitor it", "I'll report when CI finishes") unless a monitor or background task you started is still running, or Delegient's CI or review feedback will reach you. Otherwise wait in the foreground, or finish now.
-- When CI passes and your task is complete, always ` + finalReport + `: green CI ends your task, it is not a reason to stop silently. If CI fails, fix it and push again instead.
+- Do not wait for CI on a pull request, in the foreground or in the background: once you have pushed, carry on or end your turn. Delegient sends you CI failures, merge conflicts and review comments.
+- You may watch a long job of your own with a Monitor or a background command. Your agent keeps running while that work is live, and when it reports (a background task finishes, a Monitor fires, a scheduled wakeup comes due) you continue from it, even after your turn ended.
+- Never end a turn promising future work ("I'll monitor it", "I'll report when it finishes") unless a monitor or background task you started is still running, or Delegient's CI or review feedback will reach you. Otherwise wait in the foreground, or finish now.
+- Once your work is pushed and nothing else is left for you to do, always ` + finalReport + `: do not hold it until CI is green, and do not stop silently. If Delegient then sends you a CI failure, fix it and push again.
 - Once you have done that, the monitors and background tasks you started for this task are no longer needed. Stop them ` + stopWhen + `, unless something else still depends on them. Stopping them does not end this session.`
 }
 

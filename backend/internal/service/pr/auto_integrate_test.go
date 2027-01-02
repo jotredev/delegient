@@ -97,9 +97,22 @@ func TestAutoIntegrate_NeverMergesWithAConditionMissing(t *testing.T) {
 func TestAutoIntegrate_MinorFindingsAndTheirThreadsDoNotBlock(t *testing.T) {
 	c := newIntegrateCase()
 	c.verdicts.approved, c.verdicts.blocked = false, true
-	c.scm.review.Threads = []ports.SCMReviewThreadObservation{{ID: "t1", Comments: []ports.SCMReviewCommentObservation{{}}}}
-	c.request.MinorFindingsOnly, c.request.SettledThreadIDs = true, []string{"t1"}
+	c.scm.review.Threads = []ports.SCMReviewThreadObservation{{ID: "t1", Comments: []ports.SCMReviewCommentObservation{{ReviewID: "91"}}}}
+	c.request.MinorFindingsOnly, c.request.OwnReviewIDs = true, []string{"91"}
 	if err := c.run(); err != nil || c.scm.mergeCalls != 1 {
+		t.Fatalf("err %v, calls %d", err, c.scm.mergeCalls)
+	}
+}
+
+// A person answered Delegient's thread after the last poll: the same thread now
+// holds feedback nobody has looked at.
+func TestAutoIntegrateStopsAtAFreshReplyInItsOwnThread(t *testing.T) {
+	c := newIntegrateCase()
+	c.verdicts.approved, c.verdicts.blocked = false, true
+	c.scm.review.Threads = []ports.SCMReviewThreadObservation{{ID: "t1", Comments: []ports.SCMReviewCommentObservation{{ReviewID: "91"}, {ReviewID: "92"}}}}
+	c.request.MinorFindingsOnly, c.request.OwnReviewIDs = true, []string{"91"}
+	var refusal *IntegrationRefused
+	if err := c.run(); !errors.As(err, &refusal) || c.scm.mergeCalls != 0 {
 		t.Fatalf("err %v, calls %d", err, c.scm.mergeCalls)
 	}
 }

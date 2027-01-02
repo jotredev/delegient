@@ -166,7 +166,7 @@ These configuration fields choose a reviewer and enable automatic review for new
 }
 ```
 
-`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review waits for an eligible PR head and an idle worker. It does not merge the pull request.
+`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review starts about 30 seconds after the latest push to an open, ready pull request, without waiting for CI or the worker. It does not merge the pull request.
 
 ```bash
 delegient review trigger <worker-session-id>

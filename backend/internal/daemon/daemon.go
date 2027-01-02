@@ -1334,7 +1334,7 @@ func Run(buildVersion string) (retErr error) {
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, chatSvc, telemetrySink, log)
 	lcStack.automationDone = automationDone
 	lcStack.backgroundWaitDone = backgroundwait.New(store, chatSvc, backgroundwait.Config{Logger: log}).Start(ctx)
-	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, DefaultBranch: newPRGuard(store, nil).DefaultBranch, Plans: store})
+	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, HeadSettle: autoreview.DefaultHeadSettle, DefaultBranch: newPRGuard(store, nil).DefaultBranch, Plans: store})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
 	lcStack.flowDone = flow.New(flow.Deps{
 		Store:         store,

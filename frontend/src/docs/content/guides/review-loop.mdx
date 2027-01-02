@@ -47,9 +47,9 @@ In the inspector, choose the reviewer harness (and offered model/mode), start th
 
 Every review run always ends on its own. A run is `queued`, then `launching` while the reviewer starts, then `running` once it has the task, and `cancelling` while a stop is confirmed. It ends `completed` (a verdict was submitted), `failed`, `cancelled`, or `superseded` (a newer commit replaced it). The daemon fails a run whose reviewer never starts working, exits, goes idle without submitting, or runs past its time limit, and force-stops a reviewer that ignores a cancel. `delegient review ls` shows the reason for a failed run, for example `failed (turn_ended_without_submit)`; the inspector shows "Last review failed." with **Retry review**.
 
-Enable automatic review per session, or use the project `autoReview` default for future workers. It starts only for an eligible PR head while the worker is idle. In **Files**, inspect workspace or PR changes and available commits; local inspection does not automatically publish a review. The mobile review and reviewer views expose the corresponding session results.
+Enable automatic review per session, or use the project `autoReview` default for future workers. It starts about 30 seconds after the latest push to an open, ready PR, without waiting for CI or for the worker to stop. A push during a review interrupts it: the new commit is reviewed, and the interrupted pass spends no correction round. In **Files**, inspect workspace or PR changes and available commits; local inspection does not automatically publish a review. The mobile review and reviewer views expose the corresponding session results.
 
-Automatic review pauses while a PR is a draft. After Delegient observes that it is ready, its head becomes eligible on a later sweep once the worker meets the idle gate. Explicit review triggers can still review drafts.
+Automatic review pauses while a PR is a draft. After Delegient observes that it is ready, its head becomes eligible on a later sweep. Explicit review triggers can still review drafts.
 
 ## Best practices
 
@@ -60,7 +60,7 @@ Automatic review pauses while a PR is a draft. After Delegient observes that it 
 
 ## Approval and merge
 
-An Delegient reviewer result is not the same as a human or repository-host approval. Inspect remaining GitHub/GitLab threads and branch protection before requesting merge. Automatic review starts only on an eligible PR head while the worker is idle; it does not approve or merge by itself.
+An Delegient reviewer result is not the same as a human or repository-host approval. Inspect remaining GitHub/GitLab threads and branch protection before requesting merge. Automatic review does not approve or merge by itself.
 
 Approval plus passing checks contributes to merge readiness. Delegient creates a durable merge-ready notification. It merges on its own only when the project turns on **Automatic integration** (`autoMerge`), and then only Delegient’s own work with an approval on the exact head, CI that ran and passed, and no conflict; agents never merge into the default branch. Otherwise merge explicitly in the desktop or with:
 

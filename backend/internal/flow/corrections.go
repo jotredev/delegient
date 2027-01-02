@@ -16,6 +16,8 @@ type correction struct {
 	errors    []string
 	ci        []string
 	conflicts bool
+	// feedback identifies the comments and reviews among the errors.
+	feedback []string
 }
 
 // ciOnly is a correction no review asked for, which no review round counts.
@@ -23,7 +25,7 @@ func (f correction) ciOnly() bool { return len(f.errors) == 0 }
 
 // correctionFor gathers the reviewer's errors, a person's unresolved comments,
 // failing checks and conflicts into one correction, or nil when none is owed.
-func (c *Coordinator) correctionFor(ctx context.Context, w *work, standing domain.ReviewStanding, findings []domain.ReviewFinding, conflicting bool) (*correction, error) {
+func (c *Coordinator) correctionFor(ctx context.Context, w *work, standing domain.ReviewStanding, findings []domain.ReviewFinding, conflicting, cut bool) (*correction, error) {
 	fix := &correction{conflicts: conflicting}
 	if standing.ChangesRequested && !w.loop.Exhausted() {
 		for _, f := range findings {
@@ -33,6 +35,12 @@ func (c *Coordinator) correctionFor(ctx context.Context, w *work, standing domai
 			}
 			fix.errors = append(fix.errors, "["+grade+"] "+f.Text)
 		}
+	}
+	// A person's feedback goes to one correction: a changes-requested review
+	// stays active until they look again. A cut relaunch carries it still.
+	fresh := func(id string) bool {
+		number, sent := w.flow.SentFeedback[id]
+		return !sent || cut && number == w.flow.FixNumber
 	}
 	if w.session.AutoInjectReview {
 		comments, err := c.d.Store.ListPRComments(ctx, w.pr.URL)
@@ -47,9 +55,10 @@ func (c *Coordinator) correctionFor(ctx context.Context, w *work, standing domai
 			}
 		}
 		for _, comment := range comments {
-			if comment.Resolved || comment.IsBot || !comment.AutoInjectReview || own[comment.ReviewID] || comment.Author == w.pr.Author {
+			if comment.Resolved || comment.IsBot || !comment.AutoInjectReview || own[comment.ReviewID] || comment.Author == w.pr.Author || !fresh("comment:"+comment.ID) {
 				continue
 			}
+			fix.feedback = append(fix.feedback, "comment:"+comment.ID)
 			fix.errors = append(fix.errors, fmt.Sprintf("%s:%d %s (comment %s, thread %s)", comment.File, comment.Line, comment.Body, comment.URL, comment.ThreadID))
 		}
 		reviews, err := c.d.Store.ListPRReviews(ctx, w.pr.URL)
@@ -57,7 +66,8 @@ func (c *Coordinator) correctionFor(ctx context.Context, w *work, standing domai
 			return nil, err
 		}
 		for _, review := range reviews {
-			if w.pr.Review == domain.ReviewChangesRequest && review.State == domain.ReviewChangesRequest && review.AutoInjectReview && review.Body != "" {
+			if w.pr.Review == domain.ReviewChangesRequest && review.State == domain.ReviewChangesRequest && review.AutoInjectReview && review.Body != "" && fresh("review:"+review.ID) {
+				fix.feedback = append(fix.feedback, "review:"+review.ID)
 				fix.errors = append(fix.errors, review.Body+" ("+review.URL+")")
 			}
 		}
@@ -170,6 +180,12 @@ func (c *Coordinator) correct(ctx context.Context, w *work, fix correction, cut 
 		}
 		number++
 		w.flow.FixNumber, w.flow.FixIssue = number, 0
+	}
+	if len(fix.feedback) > 0 && w.flow.SentFeedback == nil {
+		w.flow.SentFeedback = map[string]int{}
+	}
+	for _, id := range fix.feedback {
+		w.flow.SentFeedback[id] = number
 	}
 	w.flow.FixHeadSHA = w.pr.HeadSHA
 	w.flow.FixRequestedAt = c.d.Clock()

@@ -29,9 +29,9 @@ type AutoIntegrateRequest struct {
 	// MinorFindingsOnly says the review still lists only minor errors past the
 	// last correction round, which do not block.
 	MinorFindingsOnly bool
-	// SettledThreadIDs are threads of Delegient's own reviews that the verdict
+	// OwnReviewIDs are Delegient's own reviews, whose comments the verdict
 	// above already accounts for.
-	SettledThreadIDs []string
+	OwnReviewIDs []string
 }
 
 // AutoIntegrate squash-merges finished work into the default branch when the
@@ -130,7 +130,7 @@ func (s *ActionService) AutoIntegrate(ctx context.Context, request AutoIntegrate
 		return refused("not every review comment could be read.")
 	}
 	open := slices.DeleteFunc(slices.Clone(review.Threads), func(t ports.SCMReviewThreadObservation) bool {
-		return slices.Contains(request.SettledThreadIDs, t.ID)
+		return onlyFromReviews(t, request.OwnReviewIDs)
 	})
 	if hasUnresolvedHumanComments(open) {
 		return refused("it has unresolved review comments.")
@@ -145,4 +145,12 @@ func (s *ActionService) AutoIntegrate(ctx context.Context, request AutoIntegrate
 	}
 	s.recordMerge(ctx, tracked, fresh, out.MergeCommitSHA, s.clock().UTC())
 	return nil
+}
+
+// onlyFromReviews reports a thread every comment of which belongs to those
+// reviews. It is read from the fresh thread: a person may have replied since.
+func onlyFromReviews(thread ports.SCMReviewThreadObservation, reviewIDs []string) bool {
+	return len(thread.Comments) > 0 && !slices.ContainsFunc(thread.Comments, func(c ports.SCMReviewCommentObservation) bool {
+		return !slices.Contains(reviewIDs, c.ReviewID)
+	})
 }

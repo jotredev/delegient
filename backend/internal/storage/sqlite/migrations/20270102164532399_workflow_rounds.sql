@@ -10,7 +10,7 @@ CREATE TABLE work_flows (
     pr_url            TEXT PRIMARY KEY,
     project_id        TEXT NOT NULL,
     session_id        TEXT NOT NULL,
-    fix_key           TEXT NOT NULL DEFAULT '',
+    sent_feedback     TEXT NOT NULL DEFAULT '{}',
     fix_head_sha      TEXT NOT NULL DEFAULT '',
     fix_number        INTEGER NOT NULL DEFAULT 0,
     fix_issue         INTEGER NOT NULL DEFAULT 0,

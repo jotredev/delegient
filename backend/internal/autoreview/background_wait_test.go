@@ -1,34 +1,41 @@
 package autoreview
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-func TestSessionGateWaitsForBackgroundTasks(t *testing.T) {
+// The review does not wait for CI, nor for a worker that is still at something:
+// it starts once the head has stood for the pause.
+func TestReviewStartsWhileCIRunsAndTheWorkerWaitsForIt(t *testing.T) {
 	now := time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC)
-	at := func(d time.Duration) *time.Time { v := now.Add(-d); return &v }
-	base := domain.SessionRecord{Kind: domain.KindWorker,
-		Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: now.Add(-3 * time.Hour)}}
-	cases := []struct {
-		name         string
-		since, ended *time.Time
-		want         string
-	}{
-		{"task running", at(time.Hour), nil, "background_task"},
-		{"task just past the limit, not yet closed", at(domain.BackgroundTaskLimit + 59*time.Second), nil, "idle_threshold_not_met"},
-		{"task past the limit", at(domain.BackgroundTaskLimit + time.Minute), nil, ""},
-		{"task just ended", nil, at(59 * time.Second), "idle_threshold_not_met"},
-		{"task ended a while ago", nil, at(time.Minute), ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s := base
-			s.BackgroundTaskSince, s.BackgroundTaskEndedAt = tc.since, tc.ended
-			if got := sessionGate(s, now, time.Minute); got != tc.want {
-				t.Fatalf("gate = %q, want %q", got, tc.want)
+	waiting := now.Add(-time.Hour)
+	for _, activity := range []domain.ActivityState{domain.ActivityIdle, domain.ActivityActive, domain.ActivityWaitingInput} {
+		t.Run(string(activity), func(t *testing.T) {
+			clock := now
+			store := &fakeStore{
+				session: domain.SessionRecord{ID: "s1", ProjectID: "p1", Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, AutoReviewEnabled: true,
+					BackgroundTaskSince: &waiting, Activity: domain.Activity{State: activity, LastActivityAt: now}},
+				project: domain.ProjectRecord{ID: "p1"},
+				prs:     []domain.PullRequest{{URL: "pr1", Number: 1, HeadSHA: "sha1", CI: domain.CIPending}},
+			}
+			trigger := &fakeTrigger{}
+			coordinator := New(store, trigger, Config{Clock: func() time.Time { return clock }, HeadSettle: DefaultHeadSettle})
+			// The first round and the next one wait only for the pause.
+			for round, sha := range []string{"sha1", "sha2"} {
+				store.prs[0].HeadSHA = sha
+				result, err := coordinator.EvaluateSession(context.Background(), "s1")
+				if err != nil || result.Triggered || result.Reason != "head_settling" {
+					t.Fatalf("%s just pushed: result=%+v err=%v", sha, result, err)
+				}
+				clock = clock.Add(DefaultHeadSettle)
+				result, err = coordinator.EvaluateSession(context.Background(), "s1")
+				if err != nil || !result.Triggered || trigger.calls != round+1 {
+					t.Fatalf("%s settled: result=%+v calls=%d err=%v", sha, result, trigger.calls, err)
+				}
 			}
 		})
 	}

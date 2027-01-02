@@ -47,3 +47,29 @@ func TestReviewCommentsStopAtTheRoundLimitButManualOnesDoNot(t *testing.T) {
 		t.Fatalf("past the limit only a manual pass and people are delivered, got %v", got)
 	}
 }
+
+type plansStore struct {
+	*fakeStore
+	plans []domain.WorkflowPlan
+}
+
+func (s plansStore) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	return s.plans, nil
+}
+
+// A part Delegient does not join is the person's to merge, so they are told,
+// even when the worker carries automatic review.
+func TestAPartJoinedByHandKeepsItsReadyNotice(t *testing.T) {
+	for _, join := range []bool{true, false} {
+		st := newFakeStore()
+		st.projects["p"] = domain.ProjectRecord{ID: "p", Config: domain.ProjectConfig{AutoReview: true, AutoMergeSubPRs: &join}}
+		m := New(plansStore{st, []domain.WorkflowPlan{{ProjectID: "p", IssueBranch: "feat/19"}}}, &fakeMessenger{})
+		rec := domain.SessionRecord{ID: "s", ProjectID: "p", Kind: domain.KindWorker, AutoReviewEnabled: true}
+		if got := m.flowSendsReadyNotice(rec, "feat/19"); got != join {
+			t.Fatalf("joining %v: the work flow sends the notice = %v", join, got)
+		}
+		if !m.flowSendsReadyNotice(rec, "main") {
+			t.Fatalf("joining %v: a reviewed PR into main is still the work flow's to announce", join)
+		}
+	}
+}

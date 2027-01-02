@@ -9,9 +9,10 @@ type WorkFlow struct {
 	PRURL     string
 	ProjectID ProjectID
 	SessionID SessionID
-	// FixKey names the last correction asked for: what was wrong, at which head.
-	FixKey     string
-	FixHeadSHA string
+	// SentFeedback maps each comment and review a person left to the correction
+	// that carried it, so it is not sent again after that correction merges.
+	SentFeedback map[string]int
+	FixHeadSHA   string
 	// FixNumber counts the correction workers launched for the issue, and
 	// FixIssue is the sub-issue of the last one.
 	FixNumber      int

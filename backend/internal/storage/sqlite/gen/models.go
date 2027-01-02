@@ -1348,7 +1348,7 @@ type WorkFlow struct {
 	PRURL           string
 	ProjectID       string
 	SessionID       string
-	FixKey          string
+	SentFeedback    string
 	FixHeadSha      string
 	FixNumber       int64
 	FixIssue        int64

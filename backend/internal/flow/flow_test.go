@@ -44,6 +44,7 @@ type world struct {
 	mergeErr error
 	noChecks bool
 	comments []domain.PullRequestComment
+	feedback []domain.PullRequestReview
 	// integrations records each automatic merge asked for.
 	integrations []prsvc.AutoIntegrateRequest
 	integrateErr error
@@ -90,7 +91,7 @@ func (w *world) ListPRComments(context.Context, string) ([]domain.PullRequestCom
 }
 
 func (w *world) ListPRReviews(context.Context, string) ([]domain.PullRequestReview, error) {
-	return nil, nil
+	return w.feedback, nil
 }
 
 func (w *world) ListReviewRunsBySession(context.Context, domain.SessionID) ([]domain.ReviewRun, error) {
@@ -354,6 +355,39 @@ func TestACutCorrectionLaunchIsResumedNotDoubled(t *testing.T) {
 	}
 }
 
+// A changes-requested review stays active until the person looks again.
+func TestAPersonsFeedbackGoesToOneCorrection(t *testing.T) {
+	w := newSplit(3)
+	w.sessions[0].AutoInjectReview = true
+	w.prs["orch"][0].Review = domain.ReviewChangesRequest
+	w.comments = []domain.PullRequestComment{{ID: "c1", Body: "rename it", AutoInjectReview: true, Author: "reviewer"}}
+	w.feedback = []domain.PullRequestReview{{ID: "r1", State: domain.ReviewChangesRequest, Body: "handle the empty case", AutoInjectReview: true}}
+	w.reject("- [severe] loses data")
+	// A cut launch is repeated with the same feedback.
+	w.launchErr = context.Canceled
+	w.pass(t)
+	w.launchErr = nil
+	w.pass(t)
+	w.wantCounts(t, 1, 0)
+	for _, want := range []string{"rename it", "handle the empty case"} {
+		if !strings.Contains(w.launched[0].Prompt, want) {
+			t.Fatalf("prompt lacks %q:\n%s", want, w.launched[0].Prompt)
+		}
+	}
+	w.deliver("h2")
+	w.review(domain.ReviewTriggerAgent, domain.VerdictApproved, "")
+	w.pass(t)
+	w.pass(t)
+	if len(w.launched) != 1 {
+		t.Fatalf("launched %d workers for feedback already carried", len(w.launched))
+	}
+	w.feedback = append(w.feedback, domain.PullRequestReview{ID: "r2", State: domain.ReviewChangesRequest, Body: "still broken", AutoInjectReview: true})
+	w.pass(t)
+	if len(w.launched) != 2 || !strings.Contains(w.launched[1].Prompt, "still broken") || strings.Contains(w.launched[1].Prompt, "rename it") {
+		t.Fatalf("launched = %+v", w.launched)
+	}
+}
+
 func TestAQueuedCorrectionIsNotLaunchedAgain(t *testing.T) {
 	w := newSplit(3)
 	w.reject("- [severe] loses data")
@@ -560,15 +594,52 @@ func TestAutoIntegrationCutAfterTheMergeStillReports(t *testing.T) {
 	}
 }
 
-func TestOnlyDelegientsOwnThreadsAreSettled(t *testing.T) {
+func TestIntegrationNamesDelegientsOwnReviews(t *testing.T) {
 	w := approved(true)
 	w.runs[0].GithubReviewID = "ours"
-	w.comments = []domain.PullRequestComment{
-		{ThreadID: "mine", ReviewID: "ours"},
-		{ThreadID: "answered", ReviewID: "ours"}, {ThreadID: "answered", ReviewID: "person"},
-	}
 	w.pass(t)
-	if len(w.integrations) != 1 || !slices.Equal(w.integrations[0].SettledThreadIDs, []string{"mine"}) {
+	if len(w.integrations) != 1 || !slices.Equal(w.integrations[0].OwnReviewIDs, []string{"ours"}) {
 		t.Fatalf("integrations = %+v", w.integrations)
+	}
+}
+
+// With automatic integration off, the notice waits for the provider's blockers
+// and for anyone's open comment.
+func TestReadyIsNotAnnouncedWhileTheMergeIsBlocked(t *testing.T) {
+	for name, block := range map[string]func(w *world){
+		"required approval": func(w *world) { w.prs["orch"][0].Mergeability = domain.MergeBlocked },
+		"a person's comment": func(w *world) {
+			w.comments = []domain.PullRequestComment{{ID: "c1", ReviewID: "theirs", File: "a.go", Line: 3}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := approved(false)
+			block(w)
+			w.pass(t)
+			w.wantCounts(t, 0, 0)
+			w.prs["orch"][0].Mergeability, w.comments = domain.MergeMergeable, nil
+			w.pass(t)
+			w.pass(t)
+			w.wantCounts(t, 0, 1)
+		})
+	}
+}
+
+// A tests-only worker reports done and opens no PR: nothing of it is missing.
+func TestAPartFinishedWithoutAPRIsComplete(t *testing.T) {
+	for name, end := range map[string]func(s *domain.SessionRecord){
+		"idle":   func(s *domain.SessionRecord) { s.Activity.State = domain.ActivityIdle },
+		"closed": func(s *domain.SessionRecord) { s.IsTerminated = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newSplit(3)
+			w.prs["b"] = nil
+			end(&w.sessions[2])
+			w.reports = map[domain.SessionID]domain.ReportRecord{"b": {State: domain.ReportDone}}
+			w.pass(t)
+			if !slices.Equal(w.reviews, []string{finalURL}) || len(w.told) != 0 {
+				t.Fatalf("reviews %v, told %q", w.reviews, w.told)
+			}
+		})
 	}
 }

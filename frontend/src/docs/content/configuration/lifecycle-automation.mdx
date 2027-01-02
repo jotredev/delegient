@@ -104,7 +104,7 @@ Repository observation and Delegient reviewer agents are related but separate:
 - The GitHub/GitLab observer watches a claimed pull request or merge request and records CI, review, and merge data.
 - An Delegient review run starts a configured reviewer against a worker's pull request. Use **Reviews** in the desktop app or `delegient review trigger`, `delegient review ls`, and `delegient review cancel`.
 
-`autoReview` is a project default copied to new worker sessions. Each session also has its own toggle. Automatic review waits for an eligible pull-request revision and an idle worker. It does not merge the pull request or publish every workspace inspection as a review. See the [agent catalog](/plugins/agents) for reviewer support.
+`autoReview` is a project default copied to new worker sessions. Each session also has its own toggle. Automatic review starts as soon as a pull request is open and ready, about 30 seconds after its latest push. It does not wait for CI or for the worker to stop; a new push interrupts the running review and reviews the new commit. It does not merge the pull request or publish every workspace inspection as a review. See the [agent catalog](/plugins/agents) for reviewer support.
 
 <Cards>
 	<Card title="CI recovery" href="/guides/ci-recovery" description="Follow the built-in CI feedback loop." />

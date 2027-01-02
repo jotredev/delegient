@@ -50,11 +50,12 @@ func (m *Manager) flowSendsReadyNotice(rec domain.SessionRecord, targetBranch st
 	if err != nil || !ok {
 		return false
 	}
-	// A part Delegient joins by itself is not the person's to integrate.
-	if store, ok := m.store.(planReader); ok && config.AutoMergeSubPRsEnabled() {
+	// A part Delegient joins by itself is not the person's to integrate. With
+	// joining off it is, and the work flow says nothing about a part.
+	if store, ok := m.store.(planReader); ok {
 		plans, err := store.ListActiveWorkflowPlans(ctx)
 		if err == nil && domain.IsIssueBranch(plans, rec.ProjectID, targetBranch) {
-			return true
+			return config.AutoMergeSubPRsEnabled()
 		}
 	}
 	return domain.FlowNotifiesReady(rec, config)

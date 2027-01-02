@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -23,9 +24,12 @@ func (s *Store) GetWorkFlow(ctx context.Context, prURL string) (domain.WorkFlow,
 	}
 	out := domain.WorkFlow{
 		PRURL: row.PRURL, ProjectID: domain.ProjectID(row.ProjectID), SessionID: domain.SessionID(row.SessionID),
-		FixKey: row.FixKey, FixHeadSHA: row.FixHeadSha, FixNumber: int(row.FixNumber), FixIssue: int(row.FixIssue),
+		FixHeadSHA: row.FixHeadSha, FixNumber: int(row.FixNumber), FixIssue: int(row.FixIssue),
 		CIFixes: int(row.CIFixes), ReadyNotified: row.ReadyNotified != 0, StopKey: row.StopKey,
 		MergeAttemptSHA: row.MergeAttemptSha, UpdatedAt: row.UpdatedAt,
+	}
+	if err := json.Unmarshal([]byte(row.SentFeedback), &out.SentFeedback); err != nil {
+		return domain.WorkFlow{}, false, fmt.Errorf("get work flow %s: sent feedback: %w", prURL, err)
 	}
 	if row.FixRequestedAt.Valid {
 		out.FixRequestedAt = row.FixRequestedAt.Time
@@ -35,6 +39,10 @@ func (s *Store) GetWorkFlow(ctx context.Context, prURL string) (domain.WorkFlow,
 
 // SaveWorkFlow records what Delegient did for a pull request.
 func (s *Store) SaveWorkFlow(ctx context.Context, f domain.WorkFlow) error {
+	sent, err := json.Marshal(f.SentFeedback)
+	if err != nil {
+		return fmt.Errorf("save work flow %s: sent feedback: %w", f.PRURL, err)
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	ready := int64(0)
@@ -43,7 +51,7 @@ func (s *Store) SaveWorkFlow(ctx context.Context, f domain.WorkFlow) error {
 	}
 	if err := s.qw.UpsertWorkFlow(ctx, gen.UpsertWorkFlowParams{
 		PRURL: f.PRURL, ProjectID: string(f.ProjectID), SessionID: string(f.SessionID),
-		FixKey: f.FixKey, FixHeadSha: f.FixHeadSHA, FixNumber: int64(f.FixNumber), FixIssue: int64(f.FixIssue),
+		SentFeedback: string(sent), FixHeadSha: f.FixHeadSHA, FixNumber: int64(f.FixNumber), FixIssue: int64(f.FixIssue),
 		FixRequestedAt: sql.NullTime{Time: f.FixRequestedAt.UTC(), Valid: !f.FixRequestedAt.IsZero()},
 		CIFixes:        int64(f.CIFixes), ReadyNotified: ready, StopKey: f.StopKey,
 		MergeAttemptSha: f.MergeAttemptSHA, UpdatedAt: f.UpdatedAt.UTC(),

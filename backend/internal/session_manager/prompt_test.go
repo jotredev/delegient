@@ -458,10 +458,11 @@ func TestBuildSystemPrompt_BackgroundWorkEndsWithTheReport(t *testing.T) {
 	})
 	for _, want := range []string{
 		"## Background Work and Monitoring",
-		"You may watch CI or a long job with a Monitor",
+		"Do not wait for CI on a pull request",
+		"You may watch a long job of your own with a Monitor",
 		"Never end a turn promising future work",
-		"When CI passes and your task is complete, always send your final report (`delegient report --done`)",
-		"If CI fails, fix it and push again instead.",
+		"Once your work is pushed and nothing else is left for you to do, always send your final report (`delegient report --done`)",
+		"If Delegient then sends you a CI failure, fix it and push again.",
 		"when the orchestrator asks, and on your own after your final report",
 	} {
 		if !strings.Contains(worker, want) {

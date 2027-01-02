@@ -79,8 +79,9 @@ func (c *Coordinator) stepFinal(ctx context.Context, w *work) error {
 			return fmt.Errorf("sync the issue branch: %w", err)
 		}
 	}
+	// A review still reading an older head is replaced, not waited for.
 	standing := domain.StandingReview(w.runs, w.pr.URL, w.pr.HeadSHA)
-	if standing.Running {
+	if standing.RunningOnHead || standing.Running && !w.project.Config.AutoReview {
 		return nil
 	}
 	reviewed := standing.Approved || standing.ChangesRequested
@@ -91,7 +92,7 @@ func (c *Coordinator) stepFinal(ctx context.Context, w *work) error {
 	if standing.ChangesRequested && w.loop.Exhausted() && domain.HasSevereFinding(findings) {
 		return c.stopAtLimit(ctx, w, findings)
 	}
-	fix, err := c.correctionFor(ctx, w, standing, findings, conflicting)
+	fix, err := c.correctionFor(ctx, w, standing, findings, conflicting, correction == correctionCut)
 	if err != nil {
 		return err
 	}
@@ -186,11 +187,20 @@ func (c *Coordinator) pendingParts(ctx context.Context, w *work) (bool, error) {
 		if slices.ContainsFunc(prs, func(pr domain.PullRequest) bool { return pr.Merged && pr.TargetBranch == w.plan.IssueBranch }) {
 			continue
 		}
-		pending = true
 		worker, found, err := c.d.Store.GetSession(ctx, node.WorkerSessionID)
 		if err != nil {
 			return false, err
 		}
+		if found && len(prs) == 0 {
+			done, err := c.finishedWithoutPR(ctx, worker)
+			if err != nil {
+				return false, err
+			}
+			if done {
+				continue
+			}
+		}
+		pending = true
 		stuck, why, err := c.workerStuck(ctx, worker, found)
 		if err != nil {
 			return false, err
@@ -202,6 +212,23 @@ func (c *Coordinator) pendingParts(ctx context.Context, w *work) (bool, error) {
 		}
 	}
 	return pending, nil
+}
+
+// finishedWithoutPR is the map's "done without a PR" rule for a part: its
+// worker reported done and is no longer at anything, so nothing is to be joined.
+func (c *Coordinator) finishedWithoutPR(ctx context.Context, worker domain.SessionRecord) (bool, error) {
+	reports, err := c.d.Store.LatestReportsForSessions(ctx, []domain.SessionID{worker.ID})
+	if err != nil {
+		return false, err
+	}
+	if report, ok := reports[worker.ID]; !ok || report.State != domain.ReportDone {
+		return false, nil
+	}
+	if worker.IsTerminated || worker.Activity.State == domain.ActivityExited {
+		return true, nil
+	}
+	return worker.Activity.State != domain.ActivityActive && !worker.Activity.State.NeedsInput() &&
+		!worker.WaitingOnBackgroundTask(c.d.Clock()), nil
 }
 
 // workerStuck says whether a worker will not deliver on its own.
@@ -302,10 +329,46 @@ func (c *Coordinator) finish(ctx context.Context, w *work, standing domain.Revie
 	if w.project.Config.AutoMerge && c.d.PRs != nil {
 		return c.integrate(ctx, w, standing, findings)
 	}
-	if pr.Mergeability != domain.MergeMergeable && pr.Mergeability != domain.MergeBlocked && pr.Mergeability != domain.MergeUnstable {
-		return nil
+	free, err := c.nothingBlocks(ctx, w, standing, noCI)
+	if err != nil || !free {
+		return err
 	}
 	return c.ready(ctx, w, readyMessage(pr, findings, noCI))
+}
+
+// nothingBlocks applies the shared readiness rule before the person is told to
+// integrate: the one notice must not go out while the provider still blocks the
+// merge or someone's comment is open. Delegient's own minor errors past the last
+// round and a head with no CI at all are the only exceptions.
+func (c *Coordinator) nothingBlocks(ctx context.Context, w *work, standing domain.ReviewStanding, noCI bool) (bool, error) {
+	comments, err := c.d.Store.ListPRComments(ctx, w.pr.URL)
+	if err != nil {
+		return false, err
+	}
+	own := ownReviewIDs(w)
+	unresolved := slices.ContainsFunc(comments, func(comment domain.PullRequestComment) bool {
+		return !slices.Contains(own, comment.ReviewID) &&
+			domain.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line)
+	})
+	readiness := domain.MergeReadinessOf(w.pr, unresolved)
+	if noCI {
+		readiness.CI = domain.CIPassing
+	}
+	if standing.ChangesRequested && readiness.Review == domain.ReviewChangesRequest {
+		reviews, err := c.d.Store.ListPRReviews(ctx, w.pr.URL)
+		if err != nil {
+			return false, err
+		}
+		if !slices.ContainsFunc(reviews, func(r domain.PullRequestReview) bool {
+			return r.State == domain.ReviewChangesRequest && !slices.Contains(own, r.ID)
+		}) {
+			readiness.Review = domain.ReviewNone
+			if readiness.Mergeability == domain.MergeBlocked {
+				readiness.Mergeability = domain.MergeMergeable
+			}
+		}
+	}
+	return readiness.ReadyToMerge(), nil
 }
 
 func readyMessage(pr domain.PullRequest, findings []domain.ReviewFinding, noCI bool) string {

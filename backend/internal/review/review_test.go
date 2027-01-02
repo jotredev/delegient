@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -3167,8 +3168,7 @@ func TestAutoTriggerRevalidatesSessionPolicyUnderLock(t *testing.T) {
 		wantReason string
 	}{
 		{name: "disabled", mutate: func(worker *domain.SessionRecord) { worker.AutoReviewEnabled = false }, wantReason: "disabled"},
-		{name: "active", mutate: func(worker *domain.SessionRecord) { worker.Activity.State = domain.ActivityActive }, wantReason: "not_idle"},
-		{name: "idle threshold reset", mutate: func(worker *domain.SessionRecord) { worker.Activity.LastActivityAt = time.Unix(-59, 0).UTC() }, wantReason: "idle_threshold_not_met"},
+		{name: "terminated", mutate: func(worker *domain.SessionRecord) { worker.IsTerminated = true }, wantReason: "terminated"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -3756,5 +3756,20 @@ func TestFailedReviewLaunchKeepsArchivedReviewerHidden(t *testing.T) {
 				t.Fatalf("failed trigger reopened archive: %+v, %v", saved, err)
 			}
 		})
+	}
+}
+
+func TestTheRecheckCarriesEveryReviewersOpenErrors(t *testing.T) {
+	at := func(s int) time.Time { return time.Unix(int64(s), 0).UTC() }
+	done := func(harness domain.ReviewerHarness, verdict domain.ReviewVerdict, body string, s int) domain.ReviewRun {
+		return domain.ReviewRun{PRURL: "pr1", TargetSHA: "sha1", Harness: harness, Status: domain.ReviewRunCompleted, Verdict: verdict, Body: body, CreatedAt: at(s)}
+	}
+	queue := reviewQueue(
+		[]domain.ReviewRun{{ID: "next", PRURL: "pr1", TargetSHA: "sha2", TriggerSource: domain.ReviewTriggerAuto}},
+		done(domain.ReviewerCodex, domain.VerdictChangesRequested, "- [severe] loses data", 1),
+		done(domain.ReviewerClaudeCode, domain.VerdictApproved, "", 2),
+	)
+	if len(queue) != 1 || queue[0].SinceSHA != "sha1" || !slices.Equal(queue[0].PreviousErrors, []string{"loses data"}) {
+		t.Fatalf("queue = %+v", queue)
 	}
 }

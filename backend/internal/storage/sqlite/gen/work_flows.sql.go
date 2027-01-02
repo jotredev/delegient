@@ -12,7 +12,7 @@ import (
 )
 
 const getWorkFlow = `-- name: GetWorkFlow :one
-SELECT pr_url, project_id, session_id, fix_key, fix_head_sha, fix_number, fix_issue, fix_requested_at, ci_fixes, ready_notified, stop_key, merge_attempt_sha, updated_at FROM work_flows WHERE pr_url = ?
+SELECT pr_url, project_id, session_id, sent_feedback, fix_head_sha, fix_number, fix_issue, fix_requested_at, ci_fixes, ready_notified, stop_key, merge_attempt_sha, updated_at FROM work_flows WHERE pr_url = ?
 `
 
 func (q *Queries) GetWorkFlow(ctx context.Context, prUrl string) (WorkFlow, error) {
@@ -22,7 +22,7 @@ func (q *Queries) GetWorkFlow(ctx context.Context, prUrl string) (WorkFlow, erro
 		&i.PRURL,
 		&i.ProjectID,
 		&i.SessionID,
-		&i.FixKey,
+		&i.SentFeedback,
 		&i.FixHeadSha,
 		&i.FixNumber,
 		&i.FixIssue,
@@ -78,12 +78,12 @@ func (q *Queries) MarkWorkflowNodeAddedByDelegient(ctx context.Context, arg Mark
 }
 
 const upsertWorkFlow = `-- name: UpsertWorkFlow :exec
-INSERT INTO work_flows (pr_url, project_id, session_id, fix_key, fix_head_sha, fix_number, fix_issue, fix_requested_at, ci_fixes, ready_notified, stop_key, merge_attempt_sha, updated_at)
+INSERT INTO work_flows (pr_url, project_id, session_id, sent_feedback, fix_head_sha, fix_number, fix_issue, fix_requested_at, ci_fixes, ready_notified, stop_key, merge_attempt_sha, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (pr_url) DO UPDATE SET
     project_id = excluded.project_id,
     session_id = excluded.session_id,
-    fix_key = excluded.fix_key,
+    sent_feedback = excluded.sent_feedback,
     fix_head_sha = excluded.fix_head_sha,
     fix_number = excluded.fix_number,
     fix_issue = excluded.fix_issue,
@@ -99,7 +99,7 @@ type UpsertWorkFlowParams struct {
 	PRURL           string
 	ProjectID       string
 	SessionID       string
-	FixKey          string
+	SentFeedback    string
 	FixHeadSha      string
 	FixNumber       int64
 	FixIssue        int64
@@ -116,7 +116,7 @@ func (q *Queries) UpsertWorkFlow(ctx context.Context, arg UpsertWorkFlowParams) 
 		arg.PRURL,
 		arg.ProjectID,
 		arg.SessionID,
-		arg.FixKey,
+		arg.SentFeedback,
 		arg.FixHeadSha,
 		arg.FixNumber,
 		arg.FixIssue,

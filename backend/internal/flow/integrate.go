@@ -3,7 +3,6 @@ package flow
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -14,17 +13,13 @@ import (
 // integrate merges finished work into the default branch, or tells the person
 // why it did not.
 func (c *Coordinator) integrate(ctx context.Context, w *work, standing domain.ReviewStanding, findings []domain.ReviewFinding) error {
-	settled, err := c.settledThreads(ctx, w)
-	if err != nil {
-		return err
-	}
 	// The intent is stored first: a cut after the merge still reports it.
 	w.flow.MergeAttemptSHA, w.flow.ReadyNotified = w.pr.HeadSHA, false
 	if err := c.save(ctx, w); err != nil {
 		return err
 	}
-	err = c.d.PRs.AutoIntegrate(ctx, prsvc.AutoIntegrateRequest{
-		PRURL: w.pr.URL, ExpectedHeadSHA: w.pr.HeadSHA, MinorFindingsOnly: standing.ChangesRequested, SettledThreadIDs: settled,
+	err := c.d.PRs.AutoIntegrate(ctx, prsvc.AutoIntegrateRequest{
+		PRURL: w.pr.URL, ExpectedHeadSHA: w.pr.HeadSHA, MinorFindingsOnly: standing.ChangesRequested, OwnReviewIDs: ownReviewIDs(w),
 	})
 	if err == nil {
 		return c.integrated(ctx, w, findings)
@@ -43,33 +38,15 @@ func (c *Coordinator) integrate(ctx context.Context, w *work, standing domain.Re
 	return err
 }
 
-// settledThreads are the threads holding only comments of Delegient's own
-// reviews, which the standing verdict already answers for. A thread a person
-// wrote in is not one of them.
-func (c *Coordinator) settledThreads(ctx context.Context, w *work) ([]string, error) {
-	comments, err := c.d.Store.ListPRComments(ctx, w.pr.URL)
-	if err != nil {
-		return nil, err
-	}
-	own := map[string]bool{}
+// ownReviewIDs are the reviews Delegient submitted on the pull request.
+func ownReviewIDs(w *work) []string {
+	var out []string
 	for _, run := range w.runs {
 		if run.PRURL == w.pr.URL && run.GithubReviewID != "" {
-			own[run.GithubReviewID] = true
+			out = append(out, run.GithubReviewID)
 		}
 	}
-	settled := map[string]bool{}
-	for _, comment := range comments {
-		mine, seen := settled[comment.ThreadID]
-		settled[comment.ThreadID] = own[comment.ReviewID] && (mine || !seen)
-	}
-	var out []string
-	for id, mine := range settled {
-		if mine && id != "" {
-			out = append(out, id)
-		}
-	}
-	slices.Sort(out)
-	return out, nil
+	return out
 }
 
 // reportIntegration finishes the notice of a merge Delegient made, when a cut
