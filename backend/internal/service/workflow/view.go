@@ -31,6 +31,10 @@ type PlanView struct {
 	// question or permission request for the person.
 	OrchestratorWaiting bool       `json:"orchestratorWaiting"`
 	Totals              TotalsView `json:"totals"`
+	// AutoReview and AutoMerge are the project's workflow settings: whether the
+	// review starts on its own and whether Delegient integrates the final PR.
+	AutoReview bool `json:"autoReview"`
+	AutoMerge  bool `json:"autoMerge"`
 }
 
 // IssueView names the parent issue.
@@ -209,6 +213,11 @@ type ReviewerView struct {
 	FailedAttempts int `json:"failedAttempts"`
 	// LastFailure is the newest of those failed passes. Absent when there are none.
 	LastFailure *ReviewerFailureView `json:"lastFailure,omitempty"`
+	// CorrectionRound is the correction round the PR is on: how many commits a
+	// reviewer asked changes for, capped at CorrectionLimit. 0 before the first.
+	CorrectionRound int `json:"correctionRound"`
+	// CorrectionLimit is the project's maximum number of rounds; 0 is unlimited.
+	CorrectionLimit int `json:"correctionLimit"`
 }
 
 // TimingView is the counted time of one node.

@@ -262,12 +262,21 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 	view.OrchestratorWaiting = s.orchestratorWaiting(ctx, plan)
 
 	cfg, hasCfg := s.projectConfig(ctx, plan.ProjectID)
+	if hasCfg {
+		view.AutoReview, view.AutoMerge = cfg.AutoReview, cfg.AutoMerge
+		if finalPR != nil {
+			setCorrectionRound(view.FinalReview, finalPR.URL, cfg.ReviewRoundLimit())
+		}
+	}
 	var nodesEstimate int64
 	anyEstimate := false
 	for _, n := range plan.Nodes {
 		nv := s.buildNode(n, snaps[n.ID], states, byNode[n.ID], usage, now)
 		nv.Git = s.nodeGit(ctx, snaps[n.ID])
 		if hasCfg && nv.Reviewer != nil {
+			if nv.PR != nil {
+				setCorrectionRound(nv.Reviewer, nv.PR.URL, cfg.ReviewRoundLimit())
+			}
 			nv.Reviewer.PlannedAgent = plannedReviewer(cfg, plan, snaps[n.ID])
 		}
 		if n.EstimateSeconds != nil {
@@ -396,6 +405,26 @@ func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domai
 		return domain.ProjectConfig{}, false
 	}
 	return cfg, true
+}
+
+// setCorrectionRound reads the correction round of prURL from the passes the
+// card lists, as the flow counts them.
+func setCorrectionRound(rv *ReviewerView, prURL string, limit int) {
+	if rv == nil {
+		return
+	}
+	runs := make([]domain.ReviewRun, 0, len(rv.Rounds))
+	for _, round := range rv.Rounds {
+		runs = append(runs, domain.ReviewRun{
+			PRURL: prURL, TargetSHA: round.Commit,
+			Verdict: domain.ReviewVerdict(round.Verdict), TriggerSource: domain.ReviewTriggerSource(round.TriggerSource),
+		})
+	}
+	loop := domain.LoopFor(runs, prURL, limit)
+	rv.CorrectionRound, rv.CorrectionLimit = loop.Round, loop.Limit
+	if limit > 0 {
+		rv.CorrectionRound = min(loop.Round, limit)
+	}
 }
 
 // plannedReviewer is the reviewer agent the project resolves for a node that

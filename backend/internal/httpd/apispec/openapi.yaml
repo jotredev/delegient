@@ -34616,6 +34616,10 @@ components:
       type: object
     WorkflowPlan:
       properties:
+        autoMerge:
+          type: boolean
+        autoReview:
+          type: boolean
         defaultBranch:
           type: string
         estimateSeconds:
@@ -34690,6 +34694,8 @@ components:
       - nodes
       - orchestratorWaiting
       - totals
+      - autoReview
+      - autoMerge
       type: object
     WorkflowPlanResponse:
       properties:
@@ -34730,6 +34736,10 @@ components:
       properties:
         agent:
           type: string
+        correctionLimit:
+          type: integer
+        correctionRound:
+          type: integer
         failedAttempts:
           type: integer
         lastFailure:
@@ -34772,6 +34782,8 @@ components:
       - rounds
       - ruleChecksAvailable
       - failedAttempts
+      - correctionRound
+      - correctionLimit
       type: object
     WorkflowRoundResponse:
       properties:

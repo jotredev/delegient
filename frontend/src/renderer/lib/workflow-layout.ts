@@ -28,7 +28,20 @@ export type LayoutResult = {
 	positions: Record<string, Point>;
 	bounds: Size;
 	railX: number;
+	/** Keyed by worker map id: the row gap its lines cross when they pass other worker columns. */
+	lanes?: Record<string, { in?: Lane; out?: Lane }>;
 };
+
+/** A level stretch of a line, between two worker columns' edges. */
+export type Lane = { y: number; fromX: number; toX: number };
+
+/** The settings preview: a fixed frame for `parts` workers, in columns of at most `PREVIEW_COLUMN_ROWS`. */
+export type PreviewLayout = { parts: number };
+
+export const PREVIEW_COLUMN_ROWS = 5;
+/** Row height the preview reserves, so its bounds do not change as a card gains or loses a line. */
+export const PREVIEW_WORKER_SLOT = 176;
+const PREVIEW_SINGLE_SLOT = 190;
 
 function sizeOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): Size {
 	return sizes[id] ?? { width: NODE_WIDTH[kind], height: FALLBACK_HEIGHT };
@@ -39,7 +52,9 @@ export function layoutWorkflow(
 	graph: WorkflowGraph,
 	sizes: Record<string, Size>,
 	orientation: MapOrientation,
+	preview?: PreviewLayout,
 ): LayoutResult {
+	if (preview) return layoutPreview(graph, sizes, preview);
 	return orientation === "vertical" ? layoutVertical(graph, sizes) : layoutHorizontal(graph, sizes);
 }
 
@@ -93,6 +108,51 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}
 	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET };
+}
+
+function layoutPreview(graph: WorkflowGraph, sizes: Record<string, Size>, { parts }: PreviewLayout): LayoutResult {
+	const positions: Record<string, Point> = {};
+	const lanes: Record<string, { in?: Lane; out?: Lane }> = {};
+	const workers = graph.nodes.filter((n) => n.type === "worker");
+	const columns = Math.max(1, Math.ceil(parts / PREVIEW_COLUMN_ROWS));
+	const rows = Math.max(1, Math.ceil(parts / columns));
+	const gap = columns > 1 ? 24 : ROW_GAP;
+	// The card that fixes the review's errors gets a row of its own under the last column.
+	const reserved = rows + (parts > 1 ? 1 : 0);
+	const stack = reserved * PREVIEW_WORKER_SLOT + (reserved - 1) * gap;
+	const height = Math.max(stack, PREVIEW_SINGLE_SLOT);
+	const middle = PAD + height / 2;
+	const stackTop = middle - (rows * PREVIEW_WORKER_SLOT + (rows - 1) * gap) / 2;
+	const top = parts > 1 ? stackTop - (PREVIEW_WORKER_SLOT + gap) / 2 : stackTop;
+
+	const workerX = (column: number) => PAD + NODE_WIDTH.issue + COLUMN_GAP + column * (NODE_WIDTH.worker + COLUMN_GAP);
+	const finalX = workerX(columns);
+	workers.forEach((node, index) => {
+		const column = Math.min(columns - 1, Math.floor(index / rows));
+		const row = index - column * rows;
+		const rowTop = top + row * (PREVIEW_WORKER_SLOT + gap);
+		positions[node.id] = { x: workerX(column), y: rowTop };
+		const y = rowTop - gap / 2;
+		lanes[node.id] = {
+			in: column > 0 ? { y, fromX: workerX(0) - COLUMN_GAP / 2, toX: workerX(column) - COLUMN_GAP / 2 } : undefined,
+			out: column < columns - 1 ? { y, fromX: workerX(column + 1) - COLUMN_GAP / 2, toX: finalX - COLUMN_GAP / 2 } : undefined,
+		};
+	});
+
+	// The single cards share one top around the middle of the frame.
+	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "end");
+	const tallest = Math.max(0, ...singles.map((n) => sizeOf(sizes, n.id, n.type).height));
+	const singleTop = middle - tallest / 2;
+	let x = finalX;
+	for (const kind of ["issue", "final", "reviewer", "sync", "end"] as const) {
+		const node = graph.nodes.find((n) => n.type === kind);
+		if (!node) continue;
+		const y = kind === "end" ? singleTop + LINK_Y - NODE_WIDTH.end / 2 : singleTop;
+		positions[node.id] = { x: kind === "issue" ? PAD : x, y };
+		if (kind !== "issue") x += NODE_WIDTH[kind] + COLUMN_GAP;
+	}
+	const right = x - COLUMN_GAP;
+	return { positions, lanes, bounds: { width: right + PAD, height: height + 2 * PAD }, railX: right + RAIL_OFFSET };
 }
 
 function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {

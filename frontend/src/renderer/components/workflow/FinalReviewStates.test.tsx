@@ -37,7 +37,7 @@ function planWith(status: Status, prState: PrState, verdicts: Verdict[]): Workfl
 
 beforeEach(() => installReactFlowDomMocks());
 
-const asks = "The orchestrator asks for it when the final PR is ready";
+const asks = "Delegient asks for it when the work is ready";
 const later = "once the final PR is open and ready";
 const merged = "already merged";
 const closed = "closed without merging";

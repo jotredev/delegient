@@ -58,6 +58,8 @@ const NO_REVIEW: WorkflowReviewer = {
 	failedAttempts: 0,
 	state: "waiting_pr",
 	status: "no_pr",
+	correctionRound: 0,
+	correctionLimit: 0,
 };
 
 /** The plan's one reviewer lane; a plan without one reads as never requested. */

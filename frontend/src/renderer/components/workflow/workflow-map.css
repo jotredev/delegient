@@ -111,6 +111,15 @@
 	opacity: 0;
 }
 
+/* Settings preview: its cards open nothing, so they take no pointer and no Tab stop. */
+.workflow-preview .wf-card,
+.workflow-preview .wf-card * {
+	pointer-events: none;
+}
+.workflow-preview [data-workflow-node] button {
+	display: none;
+}
+
 /* Edges never take the pointer; they only dim. */
 .workflow-map .react-flow__edge {
 	pointer-events: none;

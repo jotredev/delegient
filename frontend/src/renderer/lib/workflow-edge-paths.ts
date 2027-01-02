@@ -9,6 +9,13 @@ export function curvePath(a: Point, b: Point): string {
 	return `M${a.x} ${a.y} C${mid} ${a.y} ${mid} ${b.y} ${b.x} ${b.y}`;
 }
 
+/** A horizontal edge that reaches past other cards along a free row gap. */
+export function lanePath(a: Point, b: Point, lane: { y: number; fromX: number; toX: number }): string {
+	const start = { x: lane.fromX, y: lane.y };
+	const end = { x: lane.toX, y: lane.y };
+	return `${curvePath(a, start)} L${end.x} ${end.y} ${curvePath(end, b).replace(/^M[^C]*/, "")}`;
+}
+
 /** Vertical plan/review/tail edge: down the card's left spine, then right into the target. */
 export function spinePath(a: Point, b: Point): string {
 	if (b.x >= a.x + CORNER) {

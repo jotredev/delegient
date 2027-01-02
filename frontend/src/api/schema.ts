@@ -12189,6 +12189,8 @@ export interface components {
             workSeconds: number;
         };
         WorkflowPlan: {
+            autoMerge: boolean;
+            autoReview: boolean;
             defaultBranch: string;
             estimateSeconds: null | number;
             finalPr: null | components["schemas"]["WorkflowFinalPR"];
@@ -12224,6 +12226,8 @@ export interface components {
         };
         WorkflowReviewerResponse: {
             agent: string;
+            correctionLimit: number;
+            correctionRound: number;
             failedAttempts: number;
             lastFailure?: components["schemas"]["WorkflowReviewerFailureResponse"];
             plannedAgent?: string;

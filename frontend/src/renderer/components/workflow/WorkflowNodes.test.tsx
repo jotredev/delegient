@@ -240,7 +240,7 @@ describe("worker and reviewer cards", () => {
 	const review = (plan: WorkflowPlan, context: Partial<WorkflowMapContextValue> = {}) => renderNode(ReviewerNode, plan, mapId.review, context);
 
 	it.each([
-		["no_pr", [], "Not requested", "The orchestrator asks for it when the final PR is ready"],
+		["no_pr", [], "Not requested", "Delegient asks for it when the work is ready"],
 		["scheduled", [], "Scheduled", "Starts shortly"],
 		["reviewing", [], "Reviewing", "Reviewing round 1"],
 		["reviewing", ["changes_requested"], "Reviewing", "Reviewing round 2"],

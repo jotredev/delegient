@@ -16,7 +16,8 @@ import { buildWorkflowGraph, activeNodeIds, mapId, relatedNodeIds, type MapOrien
 import { nextNodeInDirection, type NavDirection } from "../../lib/workflow-keynav";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import { computeFitViewport } from "../../lib/workflow-fit";
-import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type LayoutResult, type Size } from "../../lib/workflow-layout";
+import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type LayoutResult, type PreviewLayout, type Size } from "../../lib/workflow-layout";
+import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import "../sessions-board.css";
 import { EndNode } from "./EndNode";
@@ -44,6 +45,11 @@ export type WorkflowMapProps = {
 	/** The project's tasks waiting in the worker queue. */
 	queue?: QueuedSpawn[];
 	orchestratorAgent?: string;
+	/**
+	 * Draws `plan` as the project settings' preview: the whole flow left to right with the workers
+	 * in columns, nothing to open, and a camera that only refits when the frame changes.
+	 */
+	preview?: PreviewLayout;
 };
 
 const NO_DEFAULTS: WorkflowAgentDefaults = {};
@@ -51,6 +57,8 @@ const NO_DEFAULTS: WorkflowAgentDefaults = {};
 /** Below this pane width the map is drawn top to bottom. The pane is narrower than the window. */
 const VERTICAL_BELOW_PX = 700;
 const MIN_ZOOM = 0.4;
+/** The preview always shows the whole flow, however small twenty workers make it. */
+const PREVIEW_MIN_ZOOM = 0.05;
 const MAX_ZOOM = 1.5;
 const FIT_MAX_ZOOM = 1;
 const CLOCK_MS = 30_000;
@@ -108,13 +116,15 @@ function useClock(): number {
 	return now;
 }
 
-function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "", queue = NO_QUEUE }: WorkflowMapProps) {
+function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "", queue = NO_QUEUE, preview }: WorkflowMapProps) {
 	const { t } = useTranslation();
 	const paneRef = useRef<HTMLDivElement>(null);
 	const paneSize = usePaneSize(paneRef);
 	const paneSizeRef = useRef(paneSize);
 	paneSizeRef.current = paneSize;
-	const orientation: MapOrientation = paneSize !== null && paneSize.width < VERTICAL_BELOW_PX ? "vertical" : "horizontal";
+	const orientation: MapOrientation = !preview && paneSize !== null && paneSize.width < VERTICAL_BELOW_PX ? "vertical" : "horizontal";
+	const parts = preview?.parts;
+	const minZoom = preview ? PREVIEW_MIN_ZOOM : MIN_ZOOM;
 	const resolvedTheme = useUiStore((state) => state.resolvedTheme);
 	const now = useClock();
 
@@ -163,13 +173,13 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	);
 
 	// Layout runs only when the orientation, the node set or a measured size changed, never on data-only refetches.
-	const layoutKey = `${orientation}#${sizeSignature(graph, dims)}`;
+	const layoutKey = `${orientation}#${parts ?? ""}#${sizeSignature(graph, dims)}`;
 	const allMeasured = graph.nodes.every((node) => dims[node.id]);
 	useLayoutEffect(() => {
 		if (!nodesInitialized || !allMeasured || laidOutKey === layoutKey) return;
-		setLayout(layoutWorkflow(graph, dims, orientation));
+		setLayout(layoutWorkflow(graph, dims, orientation, parts === undefined ? undefined : { parts }));
 		setLaidOutKey(layoutKey);
-	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, dims, orientation]);
+	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, dims, orientation, parts]);
 
 	// Show the whole map when it fits (never below the readable minimum); when it does not, anchor it
 	// to the top-left so the first card is fully visible. Used on the first layout, when the orientation
@@ -179,19 +189,25 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 		(duration: number) => {
 			const size = paneSizeRef.current;
 			if (!size || layoutBounds.width === 0) return;
-			const viewport = computeFitViewport(layoutBounds, size, { minZoom: FIT_MIN_ZOOM[orientation], maxZoom: FIT_MAX_ZOOM });
+			const viewport = computeFitViewport(layoutBounds, size, {
+				minZoom: parts === undefined ? FIT_MIN_ZOOM[orientation] : PREVIEW_MIN_ZOOM,
+				maxZoom: FIT_MAX_ZOOM,
+			});
 			void setViewport(viewport, { duration });
 		},
-		[layoutBounds, orientation, setViewport],
+		[layoutBounds, orientation, parts, setViewport],
 	);
 	const hasPaneSize = paneSize !== null;
-	const fittedOrientation = useRef<MapOrientation | null>(null);
+	// The preview's frame also changes with its worker count and the size it is shown at.
+	const fitKey =
+		parts === undefined ? orientation : `${parts}:${layoutBounds.width}x${layoutBounds.height}:${paneSize?.width}x${paneSize?.height}`;
+	const fittedKey = useRef<string | null>(null);
 	useEffect(() => {
-		// Right after the orientation flips the layout is still the old one: wait for its own.
-		if (!laidOutKey?.startsWith(`${orientation}#`) || !hasPaneSize || fittedOrientation.current === orientation) return;
-		fittedOrientation.current = orientation;
+		// Right after the orientation or the worker count changes the layout is still the old one.
+		if (!laidOutKey?.startsWith(`${orientation}#${parts ?? ""}#`) || !hasPaneSize || fittedKey.current === fitKey) return;
+		fittedKey.current = fitKey;
 		fit(0);
-	}, [laidOutKey, orientation, fit, hasPaneSize]);
+	}, [laidOutKey, orientation, parts, fit, fitKey, hasPaneSize]);
 
 	// One roving Tab stop: the card last focused, else the selected one, else the issue.
 	const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -247,8 +263,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const focus = useMemo(() => activeNodeIds(graph), [graph]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
-		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue, lanes: layout.lanes }),
+		[layout.lanes, selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;
@@ -257,7 +273,9 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 			<div
 				ref={paneRef}
 				role="region"
-				aria-label={t("workflow.map.aria")}
+				aria-label={t(preview ? "settings.workflow.preview.aria" : "workflow.map.aria")}
+				// The preview's cards open nothing, so the map itself takes the keyboard.
+				tabIndex={preview ? 0 : undefined}
 				data-workflow-map-pane=""
 				data-ready={ready ? "true" : "false"}
 				data-orientation={orientation}
@@ -266,7 +284,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 					if (id) setFocusedId(id);
 				}}
 				onKeyDown={onKeyDown}
-				className="workflow-map size-full overflow-hidden rounded-[18px]"
+				className={cn("workflow-map size-full overflow-hidden rounded-[18px]", preview && "workflow-preview")}
 				style={{ visibility: ready ? "visible" : "hidden" }}
 			>
 				<ReactFlow<FlowNode, FlowEdge>
@@ -283,17 +301,19 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 					nodesFocusable={false}
 					edgesFocusable={false}
 					panOnDrag
-					panOnScroll
+					// A preview inside a scrolling page leaves the wheel to the page.
+					panOnScroll={!preview}
+					preventScrolling={!preview}
 					zoomOnPinch
 					zoomOnScroll={false}
 					zoomOnDoubleClick={false}
 					zoomActivationKeyCode={["Control", "Meta"]}
-					minZoom={MIN_ZOOM}
+					minZoom={minZoom}
 					maxZoom={MAX_ZOOM}
 					proOptions={{ hideAttribution: true }}
 				>
 					<Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-					<WorkflowControls onFit={fit} />
+					<WorkflowControls minZoom={minZoom} onFit={fit} />
 				</ReactFlow>
 			</div>
 		</WorkflowMapContext.Provider>

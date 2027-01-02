@@ -203,6 +203,8 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 					reviewId: `review-${spec.number}`,
 					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
+					correctionLimit: 3,
+					correctionRound: 0,
 					failedAttempts: spec.reviewer.failure?.attempts ?? 0,
 					...(spec.reviewer.failure ? { lastFailure: { reason: spec.reviewer.failure.reason, at: new Date(now - spec.reviewer.failure.minutesAgo * 60_000).toISOString(), ...(spec.reviewer.failure.denied ? { deniedCommandCount: spec.reviewer.failure.denied.count, deniedCommands: spec.reviewer.failure.denied.commands } : {}) } } : {}),
 					state: spec.reviewer.state,
@@ -260,6 +262,8 @@ function finalReview(finalPr: FinalPr | null, now: number): Reviewer {
 	const approved = finalPr?.state === "merged";
 	return {
 		agent: approved ? "codex" : "",
+		correctionLimit: 3,
+		correctionRound: 0,
 		failedAttempts: 0,
 		reviewId: approved ? "review-final" : "",
 		rounds: approved ? [round(0, "changes_requested", now), round(1, "approved", now)] : [],
@@ -293,6 +297,8 @@ function plan(
 		},
 		nodes,
 		orchestratorSessionId: sessionId,
+		autoReview: true,
+		autoMerge: false,
 		orchestratorWaiting: false,
 		projectId: "demo-project",
 		serverNow: new Date(now).toISOString(),

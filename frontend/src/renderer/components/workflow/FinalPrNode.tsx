@@ -40,8 +40,8 @@ export function FinalPrNode({ id, data }: NodeProps<FlowNode>) {
 			}
 			footer={
 				<>
-					<LetterAvatar letter={t("workflow.role.you").charAt(0).toUpperCase()} />
-					<span>{t("workflow.final.youIntegrate")}</span>
+					<LetterAvatar letter={plan.autoMerge ? "D" : t("workflow.role.you").charAt(0).toUpperCase()} />
+					<span>{t(plan.autoMerge ? "workflow.final.delegientIntegrates" : "workflow.final.youIntegrate")}</span>
 				</>
 			}
 			handles={handlesFor("final", orientation)}

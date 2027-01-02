@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAutoMergeSubPRsToggle, ProjectAutoReviewToggle, ProjectWorkerLimitField, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAutoReviewToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { ProjectWorkflowSection } from "./settings/ProjectWorkflowSection";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -30,12 +31,16 @@ export type ProjectSettingsDraft = {
 	orchestratorPermissions: string;
 	reviewerPermissions: string;
 	autoReview: boolean;
-	/** Local-only: workers may ask AO to review their own PRs. */
+	/** Cloud-only: workers may ask AO to review their own PRs. */
 	workersRequestReview?: boolean;
 	/** Local-only: the orchestrator merges worker sub-PRs into the issue branch itself. On unless false. */
 	autoMergeSubPRs?: boolean;
 	/** Local-only: workers at once, "1" to "20", or "0" for unlimited; "5" when the project sets none. */
 	maxParallelWorkers?: string;
+	/** Local-only: correction rounds, "1", "3", "5" or "0" for unlimited; "3" when the project sets none. */
+	reviewRounds?: string;
+	/** Local-only: Delegient integrates an approved, green final PR itself. Off unless true. */
+	autoMerge?: boolean;
 	intakeEnabled: boolean;
 	intakeRepo: string;
 	intakeAssignee: string;
@@ -60,8 +65,8 @@ type Capabilities = {
 	reviewer: boolean;
 	requiredAgents: boolean;
 	workersRequestReview?: boolean;
-	autoMergeSubPRs?: boolean;
-	workerLimit?: boolean;
+	/** The project has its own «Workflow» page, which holds the settings about the flow. */
+	workflowPage?: boolean;
 	nameLimit?: number;
 	requiredBranch?: boolean;
 	/** Cloud defaults and tuning belong to its runtime, rather than the local catalog. */
@@ -238,7 +243,11 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 	const warning = reviewerWarning?.(draft.reviewerHarness);
 	return <ProjectSettingsFormView id="project-settings-form" className={`project-settings-form${capabilities.runtimeDefaults ? " cloud-project-settings-form" : ""}`} onSubmit={submit}>
 		<fieldset disabled={disabled || mutation.isPending} className="flex min-w-0 flex-col gap-(--size-settings-section-gap)">
-			{section === "general" ? <>
+			{section === "workflow" ? capabilities.workflowPage && <ProjectWorkflowSection draft={draft} onChange={patch} settingRow={settingRow} agentDefaults={{
+				worker: { agent: draft.workerAgent, model: draft.workerModel, effort: draft.workerEffort },
+				reviewer: { agent: draft.reviewerHarness || defaultReviewer(draft), model: draft.reviewerModel, effort: draft.reviewerEffort },
+				orchestrator: { agent: draft.orchestratorAgent, model: draft.orchestratorModel, effort: draft.orchestratorEffort },
+			}} /> : section === "general" ? <>
 				<ProjectSettingsSection title={t("settings.project.details")} grouped>
 					{settingRow("displayName", ["displayName"], <ProjectSettingsInputRow id="projectName" label={t("settings.project.name")} editLabel={t("settings.field.edit", { label: t("settings.project.name") })} editIcon={<Pencil className="settings-inline-edit-icon" aria-hidden="true" />} value={draft.displayName} describedBy={inlineError && draft.displayName !== savedValues.displayName ? "setting-displayName-feedback" : undefined} invalid={nameInvalid} onChange={(displayName) => patch({ displayName })} />)}
 					{details.map((detail) => <ProjectSettingsValueRow key={detail.label} {...detail} externalLink={ProductExternalLink} />)}
@@ -252,10 +261,10 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 						{capabilities.sessionPrefix && settingRow("sessionPrefix", ["sessionPrefix"], <ProjectSettingsInputRow id="sessionPrefix" label={t("settings.project.sessionPrefix")} editLabel={t("settings.field.edit", { label: t("settings.project.sessionPrefix") })} editIcon={<Pencil className="settings-inline-edit-icon" aria-hidden="true" />} value={draft.sessionPrefix} placeholder={capabilities.sessionPrefixPlaceholder ?? "ao"} describedBy={inlineError && draft.sessionPrefix !== savedValues.sessionPrefix ? "setting-sessionPrefix-feedback" : undefined} onChange={(sessionPrefix) => patch({ sessionPrefix })} />)}
 					</ProjectSettingsSection>
 					{capabilities.intake && <ProjectSettingsSection title={t("settings.project.issues")} grouped>{settingRow("intake", ["intakeEnabled", "intakeRepo", "intakeAssignee"], <IntakeFields variant="settings" description={intakeDescription} form={intake} onChange={(values) => patch({ intakeEnabled: values.enabled ?? draft.intakeEnabled, intakeRepo: values.repo ?? draft.intakeRepo, intakeAssignee: values.assignee ?? draft.intakeAssignee })} repoPreview={{ value: draft.intakeRepo.trim() || deriveRepoPath(repository ?? ""), host: deriveRepoHost(repository ?? "") }} />)}</ProjectSettingsSection>}
-					<ProjectSettingsSection title={t("settings.project.pullRequests")} grouped>
+					{!capabilities.workflowPage && <ProjectSettingsSection title={t("settings.project.pullRequests")} grouped>
 						{settingRow("autoReview", ["autoReview"], <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
 						{capabilities.workersRequestReview && settingRow("workersRequestReview", ["workersRequestReview"], <ProjectWorkersRequestReviewToggle checked={draft.workersRequestReview ?? false} onCheckedChange={(workersRequestReview) => patch({ workersRequestReview })} />)}
-					</ProjectSettingsSection>
+					</ProjectSettingsSection>}
 				</>}
 				{generalExtra}
 			</> : <>
@@ -303,8 +312,6 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 							{/* The Claude Code reviewer forces its own permission mode; the pick is still saved. */}
 							{role === "reviewer" && agent === "claude-code" ? <p className="flex basis-full items-center gap-1.5 text-xs text-foreground" role="status"><TriangleAlert className="shrink-0 text-warning" aria-hidden="true" />{t("settings.project.reviewerPermissionsIgnored")}</p> : null}
 						</ProjectSettingsRow>)}
-						{role === "worker" && capabilities.workerLimit && settingRow("workerLimit", ["maxParallelWorkers"], <ProjectWorkerLimitField value={draft.maxParallelWorkers ?? "5"} onChange={(maxParallelWorkers) => patch({ maxParallelWorkers })} />)}
-						{role === "orchestrator" && capabilities.autoMergeSubPRs && settingRow("autoMergeSubPRs", ["autoMergeSubPRs"], <ProjectAutoMergeSubPRsToggle checked={draft.autoMergeSubPRs ?? true} onCheckedChange={(autoMergeSubPRs) => patch({ autoMergeSubPRs })} />)}
 					</ProjectSettingsSection>;
 				})}
 				{capabilities.requiredAgents && (!draft.workerAgent || !draft.orchestratorAgent) && <p className="px-(--settings-row-inset) text-xs text-error" role="alert">{t("settings.project.agentsRequired")}</p>}
