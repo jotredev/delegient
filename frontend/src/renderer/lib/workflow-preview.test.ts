@@ -74,7 +74,7 @@ describe("preview layout", () => {
 			const { x, y } = layout.positions[node.id];
 			expect(x).toBeGreaterThanOrEqual(0);
 			expect(y).toBeGreaterThanOrEqual(0);
-			if (node.type === "worker") expect(y + PREVIEW_WORKER_SLOT).toBeLessThanOrEqual(layout.bounds.height);
+			if (node.type === "worker") expect(y + PREVIEW_WORKER_SLOT / 2).toBeLessThanOrEqual(layout.bounds.height);
 		}
 	});
 

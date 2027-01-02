@@ -12,8 +12,6 @@ export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	end: 52,
 };
 export const COLUMN_GAP = 34;
-/** How far below a card's top its side lines meet it, level with the status pill. */
-export const LINK_Y = 24;
 export const ROW_GAP = 16;
 export const VERTICAL_GAP = 18;
 export const PAD = 20;
@@ -45,6 +43,11 @@ const PREVIEW_SINGLE_SLOT = 190;
 
 function sizeOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): Size {
 	return sizes[id] ?? { width: NODE_WIDTH[kind], height: FALLBACK_HEIGHT };
+}
+
+/** How far below a node's top its side lines meet it: a card's middle, the end circle's centre. */
+function middleOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): number {
+	return kind === "end" ? NODE_WIDTH.end / 2 : sizeOf(sizes, id, kind).height / 2;
 }
 
 /** Pure placement of the pipeline from measured card sizes. React Flow only draws what this returns. */
@@ -88,22 +91,20 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		top += height + ROW_GAP;
 	}
 
-	// The single cards share one top, centred on the worker stack, so the lines between them stay
-	// straight. The end circle has its line at its middle; it sits level with their lines.
-	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "end");
-	const tallest = Math.max(0, ...singles.map((n) => sizeOf(sizes, n.id, n.type).height));
-	let singleTop = (PAD + bottom) / 2 - tallest / 2;
+	// The single cards share one middle line, that of the worker stack, so the lines between them
+	// stay straight whatever their heights. The end circle sits on that line too.
+	const singles = graph.nodes.filter((n) => n.type !== "worker");
+	const above = Math.max(0, ...singles.map((n) => middleOf(sizes, n.id, n.type)));
+	let middle = (PAD + bottom) / 2;
 	// A single card taller than the stack would start above the padding: move everything down.
-	const endTop = (y: number) => y + LINK_Y - NODE_WIDTH.end / 2;
-	const shift = Math.max(0, PAD - Math.min(singleTop, endTop(singleTop)));
+	const shift = Math.max(0, PAD + above - middle);
 	if (shift > 0) {
 		for (const id of Object.keys(positions)) positions[id].y += shift;
 		bottom += shift;
-		singleTop += shift;
+		middle += shift;
 	}
-	for (const node of graph.nodes) {
-		if (node.type === "worker") continue;
-		const y = node.type === "end" ? endTop(singleTop) : singleTop;
+	for (const node of singles) {
+		const y = middle - middleOf(sizes, node.id, node.type);
 		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
 		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}
@@ -131,7 +132,8 @@ function layoutPreview(graph: WorkflowGraph, sizes: Record<string, Size>, { part
 		const column = Math.min(columns - 1, Math.floor(index / rows));
 		const row = index - column * rows;
 		const rowTop = top + row * (PREVIEW_WORKER_SLOT + gap);
-		positions[node.id] = { x: workerX(column), y: rowTop };
+		// Centred in its row, so its lines hold still while the card gains or loses a line.
+		positions[node.id] = { x: workerX(column), y: rowTop + PREVIEW_WORKER_SLOT / 2 - middleOf(sizes, node.id, "worker") };
 		const y = rowTop - gap / 2;
 		lanes[node.id] = {
 			in: column > 0 ? { y, fromX: workerX(0) - COLUMN_GAP / 2, toX: workerX(column) - COLUMN_GAP / 2 } : undefined,
@@ -139,16 +141,12 @@ function layoutPreview(graph: WorkflowGraph, sizes: Record<string, Size>, { part
 		};
 	});
 
-	// The single cards share one top around the middle of the frame.
-	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "end");
-	const tallest = Math.max(0, ...singles.map((n) => sizeOf(sizes, n.id, n.type).height));
-	const singleTop = middle - tallest / 2;
+	// The single cards share one middle line, that of the frame.
 	let x = finalX;
 	for (const kind of ["issue", "final", "reviewer", "sync", "end"] as const) {
 		const node = graph.nodes.find((n) => n.type === kind);
 		if (!node) continue;
-		const y = kind === "end" ? singleTop + LINK_Y - NODE_WIDTH.end / 2 : singleTop;
-		positions[node.id] = { x: kind === "issue" ? PAD : x, y };
+		positions[node.id] = { x: kind === "issue" ? PAD : x, y: middle - middleOf(sizes, node.id, kind) };
 		if (kind !== "issue") x += NODE_WIDTH[kind] + COLUMN_GAP;
 	}
 	const right = x - COLUMN_GAP;
