@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -63,3 +64,7 @@ type PRCommentObservation struct {
 	// the provider did not report it.
 	CreatedAt time.Time
 }
+
+// ErrReviewDeliveryDeferred says some review comments wait for a running review
+// to end. Everything else was applied: observe the same comments again.
+var ErrReviewDeliveryDeferred = errors.New("review comments wait for the running review")

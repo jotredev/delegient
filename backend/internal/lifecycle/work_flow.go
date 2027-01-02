@@ -64,29 +64,31 @@ func (m *Manager) flowSendsReadyNotice(rec domain.SessionRecord, targetBranch st
 // withoutHeldReviewComments drops Delegient's reviewer comments that must not
 // reach the worker because the work has no correction round left. While the
 // pass that could exhaust it is still running, everything waits. A pass a person
-// asked for is always delivered.
-func (m *Manager) withoutHeldReviewComments(ctx context.Context, rec domain.SessionRecord, prURL string, comments []domain.PullRequestComment) ([]domain.PullRequestComment, error) {
+// asked for is always delivered. deferred says a comment was left out only
+// because that pass is still running: it may be a person's, whose review is
+// told apart from the pass's own only once the pass records it.
+func (m *Manager) withoutHeldReviewComments(ctx context.Context, rec domain.SessionRecord, prURL string, comments []domain.PullRequestComment) (kept []domain.PullRequestComment, deferred bool, err error) {
 	store, ok := m.store.(reviewRoundStore)
 	if !ok || len(comments) == 0 {
-		return comments, nil
+		return comments, false, nil
 	}
 	config, ok, err := m.projectConfig(ctx, rec.ProjectID)
 	if err != nil || !ok {
-		return comments, err
+		return comments, false, err
 	}
 	runs, err := store.ListReviewRunsBySession(ctx, rec.ID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	loop := domain.LoopFor(runs, prURL, config.ReviewRoundLimit())
 	if loop.Limit == 0 || loop.Round < loop.Limit {
-		return comments, nil
+		return comments, false, nil
 	}
 	pending := slices.ContainsFunc(runs, func(r domain.ReviewRun) bool {
 		return r.PRURL == prURL && r.TriggerSource != domain.ReviewTriggerManual && r.Status.IsActive()
 	})
 	if !pending && !loop.Exhausted() {
-		return comments, nil
+		return comments, false, nil
 	}
 	held := map[string]bool{}
 	manual := map[string]bool{}
@@ -100,8 +102,11 @@ func (m *Manager) withoutHeldReviewComments(ctx context.Context, rec domain.Sess
 			held[run.GithubReviewID] = true
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(comments), func(c domain.PullRequestComment) bool {
+	kept = slices.DeleteFunc(slices.Clone(comments), func(c domain.PullRequestComment) bool {
 		// A comment of a pass not recorded yet belongs to the one running.
-		return c.ReviewID != "" && !manual[c.ReviewID] && (held[c.ReviewID] || pending)
-	}), nil
+		drop := c.ReviewID != "" && !manual[c.ReviewID] && (held[c.ReviewID] || pending)
+		deferred = deferred || drop && pending && !c.Resolved && !c.IsBot
+		return drop
+	})
+	return kept, deferred, nil
 }

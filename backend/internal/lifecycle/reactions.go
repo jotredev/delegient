@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -100,7 +101,10 @@ type pendingNudge struct {
 // and sends actionable agent nudges such as rebase, fix-CI, and
 // address-review-feedback prompts.
 func (m *Manager) ApplyPRObservation(ctx context.Context, id domain.SessionID, o ports.PRObservation) error {
-	return m.applyPRObservation(ctx, id, o, nil)
+	if err := m.applyPRObservation(ctx, id, o, nil); !errors.Is(err, ports.ErrReviewDeliveryDeferred) {
+		return err
+	}
+	return nil
 }
 
 // applyPRObservation is ApplyPRObservation given the SCM observation o was
@@ -195,6 +199,7 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	// (the urgentNudgeWaitingInputSafe gate) — so only a provably-idle needs-input
 	// prompt is pasted into unsolicited.
 	needsInput := rec.Activity.State.NeedsInput()
+	var deferred bool
 	// An orchestrator only launches and reports: nothing about its final PR is
 	// sent to it. Delegient launches a worker for the corrections.
 	if rec.Kind == domain.KindOrchestrator {
@@ -227,7 +232,7 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		if pr, ok, err := m.store.GetPR(ctx, o.URL); err == nil && ok {
 			prAuthor = pr.Author
 		}
-		comments, err = m.withoutHeldReviewComments(ctx, rec, o.URL, comments)
+		comments, deferred, err = m.withoutHeldReviewComments(ctx, rec, o.URL, comments)
 		if err != nil {
 			return err
 		}
@@ -366,6 +371,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	}
 	if blockedCheckErr != nil {
 		return blockedCheckErr
+	}
+	if rearmErr == nil && deferred {
+		return ports.ErrReviewDeliveryDeferred
 	}
 	return rearmErr
 }
@@ -591,8 +599,9 @@ func (m *Manager) ApplySCMObservation(ctx context.Context, id domain.SessionID, 
 	if !o.Fetched {
 		return nil
 	}
-	if err := m.applyPRObservation(ctx, id, scmToPRObservation(o), &o); err != nil {
-		return err
+	applied := m.applyPRObservation(ctx, id, scmToPRObservation(o), &o)
+	if applied != nil && !errors.Is(applied, ports.ErrReviewDeliveryDeferred) {
+		return applied
 	}
 	ready, err := m.scmObservationReadyToMerge(ctx, o)
 	if err != nil {
@@ -604,7 +613,7 @@ func (m *Manager) ApplySCMObservation(ctx context.Context, id domain.SessionID, 
 	}
 	m.emitNotification(ctx, intent)
 	m.resolveNotifications(ctx, readyToMergeResolutions(id, o, ready, m.clock())...)
-	return nil
+	return applied
 }
 
 // readyToMergeResolutions reports the ready-to-merge notification this

@@ -4516,3 +4516,26 @@ func TestPrepareForPersistenceCountsQueueOnlyChange(t *testing.T) {
 		t.Fatal("a moved queue position was not counted as a change")
 	}
 }
+
+// A delivery lifecycle put off leaves no review hash, so the threads are read
+// and handed over again.
+func TestPoll_DeferredReviewDeliveryKeepsNoReviewHash(t *testing.T) {
+	store := testStoreWithSession()
+	pr := knownPR(1)
+	pr.SessionID, pr.MetadataHash = "p-1", "" // force a candidate
+	store.prs["p-1"] = []domain.PullRequest{pr}
+	provider := &fakeProvider{
+		repoGuards:   map[string]ports.SCMGuardResult{prKey(testRepo, 0): {ETag: "v1"}},
+		observations: map[string]ports.SCMObservation{prKey(testRepo, 1): testObs(1)},
+	}
+	lc := &fakeLifecycle{err: ports.ErrReviewDeliveryDeferred}
+	if err := newTestObserver(store, provider, lc, time.Unix(1, 0).UTC()).Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.writes) < 2 {
+		t.Fatalf("writes = %d, want the facts and then the acknowledgement", len(store.writes))
+	}
+	if last := store.writes[len(store.writes)-1].pr; last.ReviewHash != "" || last.CIHash == "" {
+		t.Fatalf("review hash %q, ci hash %q", last.ReviewHash, last.CIHash)
+	}
+}

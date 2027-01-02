@@ -774,7 +774,12 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 			if !prepared.PR.Merged && !prepared.PR.Closed {
 				reactionCtx = lifecycleCtx
 			}
-			if err := o.lifecycle.ApplySCMObservation(reactionCtx, subj.session.ID, prepared); err != nil {
+			switch err := o.lifecycle.ApplySCMObservation(reactionCtx, subj.session.ID, prepared); {
+			case errors.Is(err, ports.ErrReviewDeliveryDeferred):
+				// An empty review hash has the threads read and delivered
+				// again on every poll, also after a restart.
+				finalPR.ReviewHash = ""
+			case err != nil:
 				o.logger.Error("scm observer: lifecycle notification failed", "session", subj.session.ID, "pr", firstNonEmpty(prepared.PR.URL, prepared.PR.HTMLURL, local.URL), "err", err)
 				sentryobs.CaptureBackground(ctx, err, "scm", "scm_persist", map[string]string{"reason": "notify"})
 				return dispatchFailed

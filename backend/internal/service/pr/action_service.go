@@ -832,7 +832,8 @@ func (s *ActionService) notifyStateChange(ctx context.Context, tracked domain.Pu
 	fresh.PR.Merged = false
 	fresh.PR.State = string(target)
 	fresh.ObservedAt = changedAt
-	if err := s.lifecycle.ApplySCMObservation(ctx, tracked.SessionID, fresh); err != nil {
+	// Deferred comments are the observer's to deliver on its next poll.
+	if err := s.lifecycle.ApplySCMObservation(ctx, tracked.SessionID, fresh); err != nil && !errors.Is(err, ports.ErrReviewDeliveryDeferred) {
 		s.logger.Error("pr state change succeeded but lifecycle notification failed", "session", tracked.SessionID, "pr", tracked.URL, "err", err)
 	}
 }

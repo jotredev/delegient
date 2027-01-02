@@ -28,7 +28,7 @@ func TestReviewCommentsStopAtTheRoundLimitButManualOnesDoNot(t *testing.T) {
 
 	deliver := func(runs ...domain.ReviewRun) []string {
 		m := New(roundsStore{st, runs}, &fakeMessenger{})
-		got, err := m.withoutHeldReviewComments(context.Background(), rec, "pr", comments)
+		got, _, err := m.withoutHeldReviewComments(context.Background(), rec, "pr", comments)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,5 +71,33 @@ func TestAPartJoinedByHandKeepsItsReadyNotice(t *testing.T) {
 		if !m.flowSendsReadyNotice(rec, "main") {
 			t.Fatalf("joining %v: a reviewed PR into main is still the work flow's to announce", join)
 		}
+	}
+}
+
+// A person's comment arriving during the last re-check cannot be told apart
+// from the pass's own yet, so it is asked for again instead of being lost.
+func TestACommentHeldByARunningPassIsDeliveredOnceItEnds(t *testing.T) {
+	one := 1
+	st := newFakeStore()
+	st.projects["p"] = domain.ProjectRecord{ID: "p", Config: domain.ProjectConfig{ReviewRounds: &one}}
+	rec := domain.SessionRecord{ID: "s", ProjectID: "p"}
+	first := domain.ReviewRun{PRURL: "pr", TargetSHA: "a", GithubReviewID: "r1", TriggerSource: domain.ReviewTriggerAgent, Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested}
+	recheck := domain.ReviewRun{PRURL: "pr", TargetSHA: "b", TriggerSource: domain.ReviewTriggerAgent, Status: domain.ReviewRunRunning}
+	comments := []domain.PullRequestComment{{ID: "person", ReviewID: "theirs"}}
+
+	held := func(runs ...domain.ReviewRun) ([]domain.PullRequestComment, bool) {
+		m := New(roundsStore{st, runs}, &fakeMessenger{})
+		got, deferred, err := m.withoutHeldReviewComments(context.Background(), rec, "pr", comments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, deferred
+	}
+	if got, deferred := held(first, recheck); len(got) != 0 || !deferred {
+		t.Fatalf("while the pass runs: %v deferred %v", got, deferred)
+	}
+	recheck.Status, recheck.Verdict, recheck.GithubReviewID = domain.ReviewRunCompleted, domain.VerdictApproved, "r2"
+	if got, deferred := held(first, recheck); len(got) != 1 || deferred {
+		t.Fatalf("after it ends: %v deferred %v", got, deferred)
 	}
 }
