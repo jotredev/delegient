@@ -89,7 +89,7 @@ export function IdeaCard({ idea }: { idea: PlanningIdea }) {
 					<p className="text-xs tabular-nums text-muted-foreground">{t("planning.panel.progress", { done: idea.progress.done, total: idea.progress.total })}</p>
 				</div>
 			) : null}
-			{idea.status === "ready" || idea.status === "running" ? <IdeaLaunchActions ideas={[idea]} layout="card" /> : null}
+			{idea.status === "ready" || idea.status === "running" ? <IdeaLaunchActions idea={idea} layout="card" /> : null}
 			<footer className="flex items-center gap-1">
 				{chatId ? (
 					<Button type="button" variant="quiet" size="xs" className="-ml-2 min-w-0 shrink" aria-label={t("planning.panel.goToChatNamed", { title: idea.chatTitle })} onClick={openChat}>

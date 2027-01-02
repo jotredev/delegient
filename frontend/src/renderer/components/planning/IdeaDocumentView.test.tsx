@@ -29,8 +29,8 @@ vi.mock("../MarkdownEditor", () => ({
 }));
 const launched = vi.fn();
 vi.mock("./IdeaLaunchActions", () => ({
-	IdeaLaunchActions: (props: { ideas: { id: string }[]; layout: string }) => {
-		launched(props.ideas.map((idea) => idea.id), props.layout);
+	IdeaLaunchActions: (props: { idea: { id: string }; layout: string }) => {
+		launched(props.idea.id, props.layout);
 		return null;
 	},
 }));
@@ -97,7 +97,7 @@ describe("IdeaDocumentView", () => {
 		const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 		expect(headings).toEqual(["Decidido", "Falta decidir", "Cómo se sabrá que está bien"]);
 		expect(screen.getByText("¿Qué hacemos con el audio?")).toBeInTheDocument();
-		expect(launched).toHaveBeenLastCalledWith(["idea-1"], "panel");
+		expect(launched).toHaveBeenLastCalledWith("idea-1", "panel");
 	});
 
 	it("says so when the idea belongs to another project", async () => {

@@ -91,6 +91,7 @@ vi.mock("../settings/MobileDevicesSection", () => ({
 	mobileDevicesQueryKey: ["mobile-devices"],
 }));
 
+import { useUiStore } from "../../stores/ui-store";
 import { IdeasWall } from "./IdeasWall";
 import { PlanningChatList } from "./PlanningChatList";
 import { PlanningNewChat } from "./PlanningNewChat";
@@ -116,6 +117,8 @@ const idea = (id: string, extra: Record<string, unknown> = {}) => ({
 	status: "idea",
 	questions: [],
 	chatTitle: "",
+	issue: null,
+	launches: [],
 	updatedAt: "2026-12-30T15:00:00Z",
 	...extra,
 });
@@ -246,7 +249,7 @@ describe("planning column", () => {
 			await user.keyboard("{Escape}");
 			return names;
 		};
-		expect(await items("Open")).toEqual(["View document", "Download .md"]);
+		expect(await items("Open")).toEqual(["View document", "Download .md", "Create issue"]);
 		expect(await items("Built")).toEqual(["Rename", "Delete"]);
 
 		await user.click(screen.getByRole("button", { name: "Options for Built" }));
@@ -257,6 +260,77 @@ describe("planning column", () => {
 		await waitFor(() =>
 			expect(h.patch).toHaveBeenCalledWith("/api/v1/planning/ideas/{ideaId}", { params: { path: { ideaId: "Built" } }, body: { version: 3, title: "Shipped" } }),
 		);
+	});
+
+	const issue = { provider: "github", repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7", closedAt: null };
+	const launched = (target: "orchestrator" | "worker") => ({
+		launches: [{ id: "l", target, sessionId: "app-9", integratedAt: null, createdAt: "2026-12-30T15:00:00Z" }],
+	});
+	const preview = { data: { provider: "github", repo: "o/r", results: [{ ideaId: "Open", title: "Open", fingerprint: "f1" }] } };
+	const showPlan = async (status: string, extra: Record<string, unknown> = {}) => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [{ ...plan("Open", "s1", status), ...extra }];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const user = userEvent.setup();
+		return { user, options: await screen.findByRole("button", { name: "Options for Open" }) };
+	};
+	const always = ["View document", "Download .md"];
+
+	it.each([
+		["idea", {}, ["Create issue"]],
+		["needs_you", {}, ["Create issue"]],
+		["idea", { issue }, []],
+		["ready", {}, ["Create issue", "Launch with orchestrator", "Launch with a worker"]],
+		["ready", { issue }, ["Launch with orchestrator", "Launch with a worker"]],
+		["queued", { issue }, []],
+		["running", launched("orchestrator"), ["View orchestrator"]],
+		["running", launched("worker"), ["View worker"]],
+		["paused", {}, []],
+	])("offers what a %s plan allows: %j", async (status, extra, actions) => {
+		h.post.mockResolvedValue(preview);
+		const { user, options } = await showPlan(status, extra);
+		await user.click(options);
+		const menu = await screen.findByRole("menu");
+		expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([...always, ...actions]);
+		expect(within(menu).queryByText("Queued") !== null).toBe(status === "queued");
+	});
+
+	it("launches from the menu with the keyboard, confirming outside it", async () => {
+		h.post.mockImplementation(async (path: string, options: { body: { preview?: boolean } }) => {
+			if (path.endsWith("/planning/launch")) return { data: { target: "worker", sessionId: "app-9" } };
+			return options.body.preview ? preview : { data: { ...preview.data, results: [{ ideaId: "Open", title: "Open", issue }] } };
+		});
+		const { user, options } = await showPlan("ready");
+		options.focus();
+		await user.keyboard("{Enter}");
+		const item = await screen.findByRole("menuitem", { name: "Launch with a worker" });
+		item.focus();
+		await user.keyboard("{Enter}");
+		const dialog = await screen.findByRole("dialog", { name: "Create the issue and launch?" });
+		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+		await user.click(within(dialog).getByRole("button", { name: "Create and launch" }));
+		await waitFor(() =>
+			expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/sessions/$sessionId", params: { projectId: "app", sessionId: "app-9" } }),
+		);
+	});
+
+	it("disables the worker with its reason where no issue can be opened", async () => {
+		h.post.mockResolvedValue({ error: { code: "PLANNING_NO_TRACKER", message: "raw" } });
+		const { user, options } = await showPlan("ready");
+		await user.click(options);
+		const worker = await screen.findByRole("menuitem", { name: /^Launch with a worker/ });
+		expect(worker).toHaveAttribute("aria-disabled", "true");
+		expect(worker).toHaveTextContent("This project has no issue tracker.");
+		expect(screen.getByRole("menuitem", { name: "Launch with orchestrator" })).not.toHaveAttribute("aria-disabled");
+	});
+
+	it("shows a failure of a menu action outside the closed menu", async () => {
+		h.post.mockResolvedValue({ error: { code: "PLANNING_NO_TRACKER", message: "raw" } });
+		const { user, options } = await showPlan("idea");
+		await user.click(options);
+		await user.click(await screen.findByRole("menuitem", { name: "Create issue" }));
+		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({ title: "This project has no issue tracker." }));
 	});
 
 	it("offers only rename and delete once every plan of a chat is implemented", async () => {

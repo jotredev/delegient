@@ -94,7 +94,7 @@ function sessions(state: "none" | "launched") {
 		prs: [],
 	};
 	return [
-		{ ...base, id: PLANNING_ORCHESTRATOR, kind: "orchestrator", title: "Dark mode +1", branch: "orchestrator/2" },
+		{ ...base, id: PLANNING_ORCHESTRATOR, kind: "orchestrator", title: "Dark mode", branch: "orchestrator/2" },
 		...PLANNING_WORKERS.map((id, index) => ({
 			...base,
 			id,
@@ -177,26 +177,25 @@ export async function installFakePlanning(page: Page): Promise<FakePlanning> {
 		if (path === "ideas") return json(route, { ideas: planning.ideas });
 		if (path === "issues") {
 			const { ideaIds, preview } = route.request().postDataJSON() as { ideaIds: string[]; preview?: boolean };
-			const results = ideaIds.map((ideaId, index) => {
+			const results = ideaIds.map((ideaId) => {
 				const item = find(ideaId)!;
 				if (!preview) {
-					item.issue = { provider: "github", repo: PLANNING_REPO, number: 41 + index, closedAt: null, url: "" };
+					const number = 41 + planning.ideas.filter((other) => other.issue).length;
+					item.issue = { provider: "github", repo: PLANNING_REPO, number, closedAt: null, url: "" };
 				}
 				return { ideaId, title: item.title, ...(item.issue ? {} : { fingerprint: `fp-${ideaId}` }), ...(item.issue ? { issue: item.issue } : {}) };
 			});
 			return json(route, { provider: "github", repo: PLANNING_REPO, results });
 		}
 		if (path === "launch") {
-			const { ideaIds } = route.request().postDataJSON() as { ideaIds: string[] };
-			for (const ideaId of ideaIds) {
-				const item = find(ideaId)!;
-				item.status = "running";
-				item.launches = [
-					{ id: `launch-${ideaId}`, orchestratorSessionId: PLANNING_ORCHESTRATOR, createdAt: now, integratedAt: null },
-				];
-			}
+			const { ideaIds, target } = route.request().postDataJSON() as { ideaIds: string[]; target: "orchestrator" };
+			const item = find(ideaIds[0])!;
+			item.status = "running";
+			item.launches = [
+				{ id: `launch-${item.id}`, target, sessionId: PLANNING_ORCHESTRATOR, createdAt: now, integratedAt: null },
+			];
 			await setSessions("launched");
-			return json(route, { sessionId: PLANNING_ORCHESTRATOR });
+			return json(route, { target, sessionId: PLANNING_ORCHESTRATOR });
 		}
 		return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: path } } });
 	});
