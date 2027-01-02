@@ -515,12 +515,8 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 	if notDue {
 		err = nil
 	} else if permanentUsageLimitResumeError(err) {
-		refusal := err
-		err = stopAutoResume(ctx, store, candidate, refusal)
-		if err == nil && apierr.IsCode(refusal, domain.PlanningChatImplementedCode) {
-			// Has Planning hold what waited behind the retry.
-			_, err = s.admitQueue(ctx, candidate.HandledBySessionID)
-		}
+		err = store.SetTurnAutoResume(ctx, candidate.ConversationID, candidate.ID, nil, false,
+			"Auto-resume stopped: "+err.Error())
 	}
 	s.autoResumeMu.Lock()
 	defer s.autoResumeMu.Unlock()
@@ -542,10 +538,6 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 	return err
 }
 
-func stopAutoResume(ctx context.Context, store usageLimitStore, turn domain.ConversationTurn, cause error) error {
-	return store.SetTurnAutoResume(ctx, turn.ConversationID, turn.ID, nil, false, "Auto-resume stopped: "+cause.Error())
-}
-
 // CancelScheduledRetries withdraws the automatic retries of a chat Planning has
 // closed. The failed turn stays, for the person to retry once it reopens.
 func (s *Service) CancelScheduledRetries(ctx context.Context, id domain.SessionID) error {
@@ -553,29 +545,25 @@ func (s *Service) CancelScheduledRetries(ctx context.Context, id domain.SessionI
 	if !apierr.IsCode(refusal, domain.PlanningChatImplementedCode) {
 		return refusal
 	}
-	cancelled, err := s.cancelAccountHandoffRetries(ctx, id)
+	if err := s.cancelAccountHandoffRetries(ctx, id); err != nil {
+		return err
+	}
+	store, ok := s.store.(usageLimitStore)
+	if !ok {
+		return nil
+	}
+	turns, err := store.AutoResumeTurns(ctx)
 	if err != nil {
 		return err
 	}
-	if store, ok := s.store.(usageLimitStore); ok {
-		turns, err := store.AutoResumeTurns(ctx)
-		if err != nil {
+	for _, turn := range turns {
+		if turn.HandledBySessionID != id {
+			continue
+		}
+		if err := store.SetTurnAutoResume(ctx, turn.ConversationID, turn.ID, nil, false,
+			"Auto-resume stopped: "+refusal.Error()); err != nil {
 			return err
 		}
-		for _, turn := range turns {
-			if turn.HandledBySessionID != id {
-				continue
-			}
-			if err := stopAutoResume(ctx, store, turn, refusal); err != nil {
-				return err
-			}
-			cancelled = true
-		}
 	}
-	if !cancelled {
-		return nil
-	}
-	// Has Planning hold what waited behind the retry.
-	_, err = s.admitQueue(ctx, id)
-	return err
+	return nil
 }

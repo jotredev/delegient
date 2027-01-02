@@ -247,80 +247,38 @@ func (s *Service) claimAccountHandoffs(ctx context.Context, store accountHandoff
 }
 
 // cancelAccountHandoffRetries withdraws the retry of a session's handoffs,
-// including failed turns not claimed yet. It reports whether any retry was
-// really on its way: other failures leave their queue paused.
-func (s *Service) cancelAccountHandoffRetries(ctx context.Context, id domain.SessionID) (bool, error) {
+// including failed turns not claimed yet.
+func (s *Service) cancelAccountHandoffRetries(ctx context.Context, id domain.SessionID) error {
 	store, ok := s.store.(accountHandoffStore)
 	s.handoffMu.Lock()
-	deps, since := s.handoff, s.handoffSince
+	wired, since := s.handoff.mover != nil, s.handoffSince
 	s.handoffMu.Unlock()
-	if !ok || deps.mover == nil || deps.accounts == nil || deps.enabled == nil {
-		return false, nil
+	if !ok || !wired {
+		return nil
 	}
 	if recent := s.now().Add(-accountHandoffWindow); recent.After(since) {
 		since = recent
 	}
 	turns, err := store.AccountHandoffCandidateTurns(ctx, since)
 	if err != nil {
-		return false, err
+		return err
 	}
-	enabled := deps.enabled(ctx)
-	scheduled := map[string]bool{}
-	for _, turn := range turns {
-		if enabled && turn.HandledBySessionID == id {
-			if scheduled[turn.ID], err = s.handoffWouldRetry(ctx, deps, turn); err != nil {
-				return false, err
-			}
-		}
-	}
-	cancelled := false
 	s.handoffMu.Lock()
 	defer s.handoffMu.Unlock()
 	if s.handoffs == nil {
 		s.handoffs = map[string]*accountHandoff{}
 	}
 	for _, turn := range turns {
-		if _, seen := s.handoffs[turn.ID]; !seen && turn.HandledBySessionID == id && turn.UsageLimit != nil {
-			h := &accountHandoff{turnID: turn.ID, conversationID: turn.ConversationID, sessionID: id, done: true, stepAt: s.now()}
-			h.noRetry.Store(true)
-			s.handoffs[turn.ID] = h
-			cancelled = cancelled || scheduled[turn.ID]
+		if _, seen := s.handoffs[turn.ID]; !seen && turn.HandledBySessionID == id {
+			s.handoffs[turn.ID] = &accountHandoff{turnID: turn.ID, conversationID: turn.ConversationID, sessionID: id, done: true, stepAt: s.now()}
 		}
 	}
 	for _, h := range s.handoffs {
-		if h.sessionID == id && !h.done && h.noRetry.CompareAndSwap(false, true) {
-			cancelled = true
+		if h.sessionID == id {
+			h.noRetry.Store(true)
 		}
 	}
-	return cancelled, nil
-}
-
-// handoffWouldRetry reports a failed turn the next scan would claim and could retry.
-func (s *Service) handoffWouldRetry(ctx context.Context, deps accountHandoffDeps, turn domain.ConversationTurn) (bool, error) {
-	if turn.UsageLimit == nil {
-		return false, nil
-	}
-	record, found, err := s.sessions.GetSession(ctx, turn.HandledBySessionID)
-	if err != nil || !found {
-		return false, err
-	}
-	if _, accounts := domain.AgentAccountProviderFor(record.Harness); !accounts {
-		return false, nil
-	}
-	account, err := deps.accounts.SessionAccountID(ctx, record.ID, record.Harness)
-	if err != nil {
-		return false, fmt.Errorf("read session account: %w", err)
-	}
-	if account == "" {
-		return false, nil
-	}
-	if err := actionableUsageLimitTurn(ctx, s.store, turn); err != nil {
-		if permanentUsageLimitResumeError(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	return true, nil
+	return nil
 }
 
 func (s *Service) stepAccountHandoff(ctx context.Context, store accountHandoffStore, deps accountHandoffDeps, h *accountHandoff) (bool, error) {
@@ -378,7 +336,7 @@ func (s *Service) selectAccountHandoff(ctx context.Context, store accountHandoff
 	if target == "" {
 		return s.stayOnAccount(ctx, h, source, "No other signed-in account has room for this request.")
 	}
-	if !deps.enabled(ctx) {
+	if h.noRetry.Load() || !deps.enabled(ctx) {
 		return true, nil
 	}
 	transition, err := deps.mover.StartAccountTransition(ctx, h.sessionID, target, domain.SessionInterfaceTransitionDrain)
@@ -547,6 +505,9 @@ func (c *Controller) retryAccountHandoffTurn(ctx context.Context, turnID string)
 }
 
 func (s *Service) stayOnAccount(ctx context.Context, h *accountHandoff, source domain.ConversationTurn, detail string) (bool, error) {
+	if h.noRetry.Load() {
+		return true, nil
+	}
 	if err := s.armUsageLimitFallback(ctx, source); err != nil {
 		return s.giveUpAfter(h, err)
 	}

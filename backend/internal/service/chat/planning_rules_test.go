@@ -7,6 +7,7 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -462,6 +463,16 @@ func (w *planningWorld) runRetries() {
 	}
 }
 
+// resume releases a paused queue the way a person does: by sending again.
+func (w *planningWorld) resume() {
+	w.t.Helper()
+	w.send("third")
+	w.eventually("the paused queue to be sent", func() bool { return len(w.h.conv.sentMessages()) == 2 })
+	if got := w.h.conv.sentTexts()[1]; !strings.Contains(got, "second") {
+		w.t.Fatalf("resumed with %q, want the queued message first", got)
+	}
+}
+
 // cancelled checks the retry is gone and the failed turn still shows why.
 func (w *planningWorld) cancelled() {
 	w.t.Helper()
@@ -497,10 +508,10 @@ func TestImplementingCancelsAScheduledUsageLimitRetry(t *testing.T) {
 		w.runRetries()
 		w.expect(false, 1)
 		w.implement(false)
-		w.expect(false, 2)
 		w.runRetries()
-		w.expect(false, 2)
+		w.expect(false, 1)
 		w.cancelled()
+		w.resume()
 	})
 	t.Run("scheduled after implementing", func(t *testing.T) {
 		w := newPlanningWorld(t)
@@ -512,7 +523,8 @@ func TestImplementingCancelsAScheduledUsageLimitRetry(t *testing.T) {
 		w.expect(false, 1)
 		w.cancelled()
 		w.implement(false)
-		w.expect(false, 2)
+		w.expect(false, 1)
+		w.resume()
 	})
 }
 
@@ -571,8 +583,29 @@ func TestImplementingCancelsAnAccountHandoffRetry(t *testing.T) {
 		}
 		w.implement(false)
 		ticks(t, hh)
-		w.expect(false, 2)
+		w.expect(false, 1)
+		w.resume()
 	})
+	for name, target := range map[string]string{"closed while picking an account": handoffTarget, "closed while finding no account": ""} {
+		t.Run(name, func(t *testing.T) {
+			hh, w := world(t)
+			w.send("second")
+			w.limit(limited(hh))
+			hh.accounts.target = target
+			hh.accounts.onTarget = func() { w.implement(true) }
+			hh.tick(t)
+			if hh.accounts.calls != 1 {
+				t.Fatalf("account lookups = %d, want 1", hh.accounts.calls)
+			}
+			if moves := hh.mover.moves(); len(moves) != 0 {
+				t.Fatalf("moved a closed chat: %+v", moves)
+			}
+			w.cancelled()
+			w.implement(false)
+			w.runRetries()
+			w.expect(false, 1)
+		})
+	}
 }
 
 // A queue paused by a failure nothing was going to retry stays paused, even with
@@ -585,6 +618,9 @@ func TestImplementingKeepsAFailedQueuePausedWithHandoffWired(t *testing.T) {
 	}{
 		{"outage", true, func(*handoffHarness) string { return "the provider is unavailable" }},
 		{"signed out", true, func(*handoffHarness) string { return "not logged in" }},
+		{"usage limit with handoff on", true, func(hh *handoffHarness) string {
+			return usageLimitMessage(domain.HarnessCodex, true, hh.now())
+		}},
 		{"usage limit with handoff off", false, func(hh *handoffHarness) string {
 			return usageLimitMessage(domain.HarnessCodex, true, hh.now())
 		}},
@@ -605,6 +641,7 @@ func TestImplementingKeepsAFailedQueuePausedWithHandoffWired(t *testing.T) {
 			if moves := hh.mover.moves(); len(moves) != 0 {
 				t.Fatalf("moves = %+v", moves)
 			}
+			w.resume()
 		})
 	}
 }
