@@ -378,6 +378,18 @@ describe("planning column", () => {
 		expect(alone).not.toHaveClass("absolute");
 	});
 
+	it("unfolds the plans with a disclosure, not an action button", async () => {
+		h.chats = [chat("s1", "First")];
+		h.ideas = [plan("Only", "s1")];
+		h.pathname = "/projects/app/planning/chats/s1";
+		show(<PlanningChatList projectId="app" />);
+		const toggle = await screen.findByRole("button", { name: /^Plans of First/ });
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+		// No press scaling and no fill that stays on while unfolded.
+		expect(toggle.className).not.toMatch(/active:scale|aria-expanded:|group\/button/);
+		expect(toggle).toHaveClass("focus-visible:outline-2");
+	});
+
 	it("reaches the unseen options by keyboard", async () => {
 		h.chats = [chat("s1", "First")];
 		h.ideas = [plan("Only", "s1")];

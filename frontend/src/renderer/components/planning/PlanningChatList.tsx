@@ -147,13 +147,11 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 						</DropdownMenu>
 					) : null}
 					{count > 0 ? (
-						<Button
+						<Pressable
 							type="button"
-							variant="quiet"
-							size="sm"
 							aria-expanded={unfolded}
 							aria-label={t(needsYou ? "planning.panel.plansOfNeedsYou" : "planning.panel.plansOf", { title, count })}
-							className="shrink-0 gap-1 px-1.5 text-xs text-muted-foreground tabular-nums"
+							className="flex h-8 shrink-0 items-center gap-1 rounded-(--radius-control) px-1.5 text-xs text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
 							disabled={plansUnknown}
 							onClick={onToggle}
 						>
@@ -166,7 +164,7 @@ function ChatRow({ projectId, chat, plans, plansUnknown, active, unfolded, activ
 								{count}
 							</span>
 							{unfolded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-						</Button>
+						</Pressable>
 					) : null}
 				</div>
 			</div>
