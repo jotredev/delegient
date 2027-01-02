@@ -66,6 +66,10 @@ type Copies struct {
 
 	mu      sync.Mutex
 	entries map[domain.SessionID]*entry
+	// stopped and running are what Stop closes and waits for. running only
+	// grows under mu while stopped is false.
+	stopped bool
+	running sync.WaitGroup
 }
 
 type entry struct {
@@ -200,16 +204,36 @@ func (c *Copies) syncInBackground(id domain.SessionID) {
 	e := c.entry(id)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if e.syncing {
+	if e.syncing || c.stopped {
 		return
 	}
 	e.syncing = true
+	c.running.Add(1)
 	go func() {
+		defer c.running.Done()
 		c.Sync(context.Background(), id)
 		c.mu.Lock()
 		e.syncing = false
 		c.mu.Unlock()
 	}()
+}
+
+// Stop lets no other update start and waits for the running ones until ctx ends.
+func (c *Copies) Stop(ctx context.Context) error {
+	c.mu.Lock()
+	c.stopped = true
+	c.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		c.running.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Sync creates or updates one orchestrator's copy. A copy with unsaved changes
@@ -225,11 +249,15 @@ func (c *Copies) sync(ctx context.Context, id domain.SessionID, asked time.Time)
 	e.work.Lock()
 	defer e.work.Unlock()
 	c.mu.Lock()
-	answered := !asked.IsZero() && !e.syncedAt.Before(asked)
+	skip := c.stopped || (!asked.IsZero() && !e.syncedAt.Before(asked))
+	if !skip {
+		c.running.Add(1)
+	}
 	c.mu.Unlock()
-	if answered {
+	if skip {
 		return
 	}
+	defer c.running.Done()
 	// A caller giving up must not leave a half written checkout behind.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), syncTimeout)
 	defer cancel()

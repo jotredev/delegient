@@ -32,9 +32,17 @@ type fakeStore struct {
 	prs      map[domain.SessionID][]domain.PullRequest
 	replaced map[domain.SessionID][]domain.SessionID
 	prsErr   error
+	// hold, when set, runs before a session is read: it keeps an update open.
+	hold func()
 }
 
 func (f *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
+	f.mu.Lock()
+	hold := f.hold
+	f.mu.Unlock()
+	if hold != nil {
+		hold()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	rec, ok := f.sessions[id]
@@ -153,6 +161,15 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) newCopies() *Copies {
 	c := New(f.store, f.data, nil)
 	c.now = func() time.Time { return f.clock }
+	// Runs before the temporary folder goes: an update still writing there would
+	// make its removal fail.
+	f.t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := c.Stop(ctx); err != nil {
+			f.t.Errorf("updates still running: %v", err)
+		}
+	})
 	return c
 }
 
@@ -1342,4 +1359,52 @@ func TestIssueMergedIntoMain(t *testing.T) {
 	if got, ok := f.dir(orchB); ok {
 		t.Fatalf("shows %s", got)
 	}
+}
+
+// Stop is what a fixture and the daemon wait on: it outlasts the update started
+// behind a request, gives up with its context and lets no other one start.
+func TestStopWaitsForTheBackgroundUpdate(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+	rec := f.rec(orchA)
+	entered, release := make(chan struct{}), make(chan struct{})
+	finish := sync.OnceFunc(func() { close(release) })
+	defer finish()
+	f.store.set(func() {
+		f.store.hold = func() {
+			entered <- struct{}{}
+			<-release
+		}
+	})
+	f.clock = f.clock.Add(time.Minute)
+	f.copies.Dir(context.Background(), rec)
+	<-entered
+	f.store.set(func() { f.store.hold = nil })
+
+	expired, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := f.copies.Stop(expired); !errors.Is(err, context.Canceled) {
+		t.Fatalf("stop with an update running = %v", err)
+	}
+	wantNoFile(t, path, "second.txt")
+
+	finish()
+	if err := f.copies.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, path, "second.txt", "two\n")
+
+	f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
+	f.sync(orchA)
+	f.clock = f.clock.Add(time.Minute)
+	f.copies.Dir(context.Background(), rec)
+	if err := f.copies.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wantNoFile(t, path, "third.txt")
 }
