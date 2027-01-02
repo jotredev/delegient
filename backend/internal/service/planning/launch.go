@@ -310,7 +310,13 @@ func (l *Launcher) running(ctx context.Context, idea domain.PlanningIdea, latest
 		return true, nil
 	}
 	rec, ok, err := l.store.GetSession(ctx, latest.SessionID)
-	return ok && !rec.IsTerminated, err
+	return ok && atWork(rec), err
+}
+
+// atWork says whether a launch's session can still do the work. One whose
+// asynchronous start failed stays open but never will.
+func atWork(rec domain.SessionRecord) bool {
+	return !rec.IsTerminated && rec.ProvisionState != domain.SessionProvisionFailed
 }
 
 // resolveLaunches finds the session of each launch recorded without one, or its

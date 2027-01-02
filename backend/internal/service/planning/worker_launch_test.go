@@ -345,3 +345,35 @@ func TestAQueuedWorkerDeletedUnseenKeepsItsPullRequest(t *testing.T) {
 		t.Fatalf("status = %s", got)
 	}
 }
+
+// An asynchronous start answers with its session and may fail afterwards,
+// leaving a session that is open and will never work.
+func TestAPlanWhoseStartFailedAfterwardsCanBeLaunchedAgain(t *testing.T) {
+	ctx := context.Background()
+	for _, target := range []domain.PlanningLaunchTarget{domain.PlanningTargetWorker, domain.PlanningTargetOrchestrator} {
+		t.Run(string(target), func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a := w.readyForWorker()
+			launch := func(requestID string) planning.LaunchResult {
+				t.Helper()
+				out, err := w.l.Launch(ctx, "p", planning.LaunchInput{IdeaIDs: []string{a}, RequestID: requestID, Target: target})
+				if err != nil || out.SessionID == "" {
+					t.Fatalf("launch %s = %+v, %v", requestID, out, err)
+				}
+				return out
+			}
+			failed := launch("r1").SessionID
+			if _, err := w.f.store.SetSessionProvisionState(ctx, failed, domain.SessionProvisionFailed, "setup failed", w.f.now); err != nil {
+				t.Fatal(err)
+			}
+			// Back to what it was before any launch.
+			if v := w.view(a); v.Status != "idea" {
+				t.Fatalf("status after the start failed = %q", v.Status)
+			}
+			again := launch("r2").SessionID
+			if v := w.view(a); again == failed || v.Status != "running" {
+				t.Fatalf("relaunch = %s after %s, status %q", again, failed, v.Status)
+			}
+		})
+	}
+}

@@ -572,7 +572,7 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 		if err != nil {
 			return IdeaView{}, err
 		}
-		facts.SessionLive = ok && !rec.IsTerminated
+		facts.SessionLive = ok && atWork(rec)
 		// Only an orchestrator has a workflow plan.
 		if plan, ok := s.launchedPlan(ctx, *latest); ok {
 			facts.LaunchIntegrated = facts.LaunchIntegrated || plan.Status == string(domain.WorkflowPlanIntegrated)
