@@ -218,6 +218,9 @@ func (m *Manager) SwitchTUIProvider(ctx context.Context, id domain.SessionID, re
 	}
 	m.adoptTUISwitchSettings(ctx, id, adopt)
 	m.clearHandoffNote(ctx, id)
+	if _, err := m.markRevived(ctx, id); err != nil {
+		m.logger.Warn("provider switch: save the session as ready", "sessionID", id, "error", err)
+	}
 	return nil
 }
 

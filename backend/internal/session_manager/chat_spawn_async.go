@@ -596,6 +596,18 @@ func (m *Manager) setProvisionState(
 	return m.setProvisionStateCause(ctx, id, state, message, nil)
 }
 
+// markRevived saves as ready a session whose start had failed, once restoring it
+// or moving it to another interface, account or provider has put an agent on it
+// again. Any other state is left alone.
+func (m *Manager) markRevived(ctx context.Context, id domain.SessionID) (domain.SessionRecord, error) {
+	ctx = context.WithoutCancel(ctx)
+	rec, err := m.getRecord(ctx, id)
+	if err != nil || rec.ProvisionState != domain.SessionProvisionFailed {
+		return rec, err
+	}
+	return m.setProvisionState(ctx, id, domain.SessionProvisionReady, "")
+}
+
 // ProvisionObserver hears every durable provision-state write of an
 // asynchronous start: provisioning opens an attempt, ready or failed settles
 // it. cause is the failure when the writer had one. It runs on the writer's

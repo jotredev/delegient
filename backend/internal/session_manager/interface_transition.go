@@ -736,6 +736,9 @@ func (m *Manager) runInterfaceTransition(
 			"TRANSITION_STATE_FAILED", err.Error())
 		return
 	}
+	if _, err := m.markRevived(ctx, rec.ID); err != nil {
+		m.logger.Warn("interface transition: save the session as ready", "sessionID", rec.ID, "error", err)
+	}
 	if err := m.finishInterfaceTransition(transition.ID, domain.SessionInterfaceTransitionCompleted, "", ""); err != nil {
 		m.logger.Error("interface transition completed but durable completion failed",
 			"sessionID", rec.ID, "transitionID", transition.ID, "error", err)

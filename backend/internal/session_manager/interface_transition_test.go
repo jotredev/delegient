@@ -1184,6 +1184,26 @@ func TestInterfaceTransitionTUIToChatStopsBeforeStartingAndReusesNativeConversat
 	}
 }
 
+func TestInterfaceTransitionSavesAFailedStartAsReady(t *testing.T) {
+	manager, store, _, _, _ := newTransitionManager(t, domain.SessionModeTUI)
+	manager.browserCapabilities = &scriptedBrowserCapabilities{issues: []browserCapabilityIssue{{
+		token: "transition-chat-token", verifier: "transition-chat-verifier",
+	}}}
+	if _, err := store.SetSessionProvisionState(context.Background(), "session-1", domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	transition, err := manager.StartInterfaceTransition(context.Background(), "session-1", domain.SessionModeChat, domain.SessionInterfaceTransitionDrain, domain.SessionInterfaceTransitionHistoryStrict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settled := awaitTransition(t, store, transition.ID); settled.Phase != domain.SessionInterfaceTransitionCompleted {
+		t.Fatalf("phase = %s, error = %s", settled.Phase, settled.ErrorDetail)
+	}
+	if got := store.sessions["session-1"].ProvisionState; got != domain.SessionProvisionReady {
+		t.Fatalf("provision state = %q, want ready", got)
+	}
+}
+
 func TestInterfaceTransitionRollbackClearsStaleTUIRuntimeBeforeRestore(t *testing.T) {
 	manager, store, runtime, chat, log := newTransitionManager(t, domain.SessionModeTUI)
 	runtime.runtimeOccupied = true

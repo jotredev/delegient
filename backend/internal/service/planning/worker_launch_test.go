@@ -552,3 +552,51 @@ func TestAnUnconfirmedStartKeepsThePlanReserved(t *testing.T) {
 		})
 	}
 }
+
+func TestAQueuedWorkerOfAPlanImplementedMeanwhileDoesNotStart(t *testing.T) {
+	ctx := context.Background()
+	for name, implement := range map[string]func(w *launchWorld, id, firstPR string){
+		"the earlier attempt was merged": func(w *launchWorld, _, firstPR string) {
+			w.merged(firstPR)
+			w.sweep()
+		},
+		"marked done by hand": func(w *launchWorld, id, _ string) {
+			if _, err := w.f.svc.SetDone(ctx, id, true); err != nil {
+				w.f.t.Fatal(err)
+			}
+		},
+		"its issue was closed": func(w *launchWorld, id, _ string) {
+			now := w.f.now
+			if err := w.f.store.SetPlanningIdeaIssueClosed(ctx, id, &now); err != nil {
+				w.f.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a := w.readyForWorker()
+			first := w.started(a)
+			firstPR := w.pr(first, 1, false, false)
+			w.end(first)
+			busy := w.fill()
+			if out, err := w.launchWorker("r2", a); err != nil || !out.Queued {
+				t.Fatalf("retry = %+v, %v; want queued", out, err)
+			}
+
+			implement(w, a, firstPR)
+			if got := w.view(a).Status; got != "done" {
+				t.Fatalf("status = %s, want done", got)
+			}
+			w.end(busy)
+			w.dispatch()
+
+			if len(w.workers) != 1 {
+				t.Fatalf("workers started = %d, want only the first", len(w.workers))
+			}
+			view, err := w.queue.List(ctx, "p")
+			if err != nil || len(view.Entries) != 0 {
+				t.Fatalf("queue = %+v, %v; want empty", view.Entries, err)
+			}
+		})
+	}
+}

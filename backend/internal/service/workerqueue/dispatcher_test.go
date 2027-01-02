@@ -162,6 +162,34 @@ func TestPlanChangedDropsTheEntriesOfRemovedNodesSilently(t *testing.T) {
 	}
 }
 
+func TestDispatchKeepsAPlanningTaskWhosePlanCannotBeChecked(t *testing.T) {
+	h := newHarness(1, 1)
+	planned := fromOrchestrator(12)
+	planned.Request.ClientRequestID = "planning:p:r1"
+	admit(t, h, planned)
+	admit(t, h, fromOrchestrator(13))
+	var asked []string
+	checkErr := errors.New("database is busy")
+	h.svc.SetPlanCheck(func(_ context.Context, _ domain.ProjectID, id string) (bool, error) {
+		asked = append(asked, id)
+		return false, checkErr
+	})
+
+	h.sessions.setStatus("p-a1", domain.StatusMerged)
+	dispatch(t, h)
+	if h.sessions.spawnCount() != 0 || queueLen(t, h) != 2 {
+		t.Fatalf("spawned=%d queue=%d, want the task kept", h.sessions.spawnCount(), queueLen(t, h))
+	}
+	checkErr = nil
+	dispatch(t, h)
+	if h.sessions.spawnCount() != 1 || queueLen(t, h) != 1 || h.sessions.spawned[0].IssueID != "12" {
+		t.Fatalf("spawned=%+v queue=%d", h.sessions.spawned, queueLen(t, h))
+	}
+	if len(asked) != 2 {
+		t.Fatalf("asked = %v, want only about the planning task", asked)
+	}
+}
+
 type fakeBus struct {
 	mu       sync.Mutex
 	handlers []func(cdc.Event)

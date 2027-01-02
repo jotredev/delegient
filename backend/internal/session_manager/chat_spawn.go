@@ -894,10 +894,7 @@ func (m *Manager) markChatControllerSpawned(
 		return domain.ConversationRecord{}, errors.New("native Chat handoff requires atomic history publication")
 	}
 	if providerBoundary == nil {
-		if err := m.lcm.MarkSpawned(ctx, id, metadata); err != nil {
-			return conversation, err
-		}
-		return conversation, m.clearFailedStart(ctx, id)
+		return conversation, m.lcm.MarkSpawned(ctx, id, metadata)
 	}
 	var err error
 	if commitProviderHistory == nil {
@@ -922,9 +919,6 @@ func (m *Manager) markChatControllerSpawned(
 			ctx, id, metadata, *providerBoundary, handoff, commitProviderHistory,
 		)
 	}
-	if err == nil {
-		err = m.clearFailedStart(ctx, id)
-	}
 	if err != nil {
 		return domain.ConversationRecord{}, err
 	}
@@ -932,18 +926,6 @@ func (m *Manager) markChatControllerSpawned(
 	conversation.SessionID = id
 	conversation.UpdatedAt = providerBoundary.CreatedAt
 	return conversation, nil
-}
-
-// clearFailedStart records that an agent runs again on a session whose start had
-// failed, by restoring it or moving it to another interface or account. A start
-// still under way keeps its own state.
-func (m *Manager) clearFailedStart(ctx context.Context, id domain.SessionID) error {
-	rec, ok, err := m.store.GetSession(ctx, id)
-	if err != nil || !ok || rec.ProvisionState != domain.SessionProvisionFailed {
-		return err
-	}
-	_, err = m.store.SetSessionProvisionState(ctx, id, domain.SessionProvisionReady, "", m.clock())
-	return err
 }
 
 func workspaceProjectDirectories(root string, project *ports.WorkspaceProjectInfo) []string {

@@ -123,8 +123,15 @@ func TestSwitchTargetWithoutANativeSessionYetRestoresFromTheHandoff(t *testing.T
 		Workspace: &fakeWorkspace{}, Store: store, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
 		LookPath: func(string) (string, error) { return "/bin/true", nil }})
 	const handoff = "HANDOFF: original task done; the user wants a follow-up"
+	// The session still says its start failed; switching puts an agent on it.
+	if _, err := st.SetSessionProvisionState(ctx, rec.ID, domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.SwitchTUIProvider(ctx, rec.ID, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessMuse, HandoffNote: handoff}); err != nil {
 		t.Fatal(err)
+	}
+	if got := st.sessions[rec.ID].ProvisionState; got != domain.SessionProvisionReady {
+		t.Fatalf("provision state after the switch = %q, want ready", got)
 	}
 	// The target stays alive but reports no native session before it exits.
 	target := st.sessions[rec.ID]

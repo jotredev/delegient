@@ -78,6 +78,7 @@ func (w *launchWorld) build() {
 		Store: w.f.store, Sessions: w, Queue: w.queue, Tracker: w, PullRequests: w,
 		Run: func(fn func()) { fn() },
 	})
+	w.queue.SetPlanCheck(w.f.svc.QueuedPlanImplemented)
 }
 
 func (w *launchWorld) Kill(_ context.Context, id domain.SessionID) (bool, error) {

@@ -1542,7 +1542,15 @@ func TestRestoringAFailedStartLeavesItReady(t *testing.T) {
 	if _, err := m.Kill(context.Background(), rec.ID); err != nil {
 		t.Fatalf("kill: %v", err)
 	}
-	launcher.drainErr = nil
+	// A restore that fails keeps the mark.
+	launcher.startErr = errors.New("provider refused the session")
+	if _, err := m.RestoreWithMode(context.Background(), rec.ID); err == nil {
+		t.Fatal("restore succeeded with a provider that refuses")
+	}
+	if got := st.sessions[rec.ID].ProvisionState; got != domain.SessionProvisionFailed {
+		t.Fatalf("after a failed restore = %q, want failed", got)
+	}
+	launcher.startErr, launcher.drainErr = nil, nil
 	if _, err := m.RestoreWithMode(context.Background(), rec.ID); err != nil {
 		t.Fatalf("restore: %v", err)
 	}

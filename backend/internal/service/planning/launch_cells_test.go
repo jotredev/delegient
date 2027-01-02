@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 )
@@ -70,25 +71,26 @@ func (a *attempt) provision(id domain.SessionID, state domain.SessionProvisionSt
 	}
 }
 
-// resume brings a session back as resuming or restoring it does: running, and no
-// longer a failed start (see the session manager's
-// TestRestoringAFailedStartLeavesItReady).
+// resume brings a session back as resuming or restoring it does, with the same
+// two writes: the lifecycle marks it spawned and a failed start becomes ready.
 func (a *attempt) resume(id domain.SessionID) error {
 	a.f.t.Helper()
-	release, err := a.f.svc.HoldLaunch(context.Background(), id)
+	ctx := context.Background()
+	release, err := a.f.svc.HoldLaunch(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer release()
-	rec, _, err := a.f.store.GetSession(context.Background(), id)
+	rec, _, err := a.f.store.GetSession(ctx, id)
 	if err != nil {
 		a.f.t.Fatal(err)
 	}
-	rec.IsTerminated = false
-	if err := a.f.store.UpdateSession(context.Background(), rec); err != nil {
+	if err := lifecycle.New(a.f.store, nil).MarkSpawned(ctx, id, rec.Metadata); err != nil {
 		a.f.t.Fatal(err)
 	}
-	a.provision(id, domain.SessionProvisionReady)
+	if rec.ProvisionState == domain.SessionProvisionFailed {
+		a.provision(id, domain.SessionProvisionReady)
+	}
 	return nil
 }
 
@@ -388,14 +390,22 @@ func TestAnOrchestratorOfSeveralPlansIsResumedAsBefore(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			a := newAttempt(t, domain.PlanningTargetOrchestrator)
 			ideas := []string{a.idea, a.newIdea("Beta", "b")}
-			shared := a.f.session(domain.KindOrchestrator, "")
-			rec, _, err := a.f.store.GetSession(ctx, shared)
+			// The request id is only written when the session is created.
+			created, err := a.f.store.CreateSession(ctx, domain.SessionRecord{
+				ProjectID: "p", Kind: domain.KindOrchestrator, Mode: domain.SessionModeChat,
+				ClientRequestID: "planning:p:both", ClientRequestHash: "both", IsTerminated: true,
+				Activity: domain.Activity{State: domain.ActivityExited, LastActivityAt: a.f.now}, CreatedAt: a.f.now, UpdatedAt: a.f.now,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			rec.ClientRequestID, rec.IsTerminated = "planning:p:both", true
-			if err := a.f.store.UpdateSession(ctx, rec); err != nil {
+			shared := created.ID
+			if err := a.f.store.CommitClientRequestSession(ctx, shared); err != nil {
 				t.Fatal(err)
+			}
+			rec, _, err := a.f.store.GetSession(ctx, shared)
+			if err != nil || rec.ClientRequestID != "planning:p:both" || !rec.IsTerminated {
+				t.Fatalf("shared = %+v, %v", rec, err)
 			}
 			for _, i := range order {
 				if err := a.f.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{

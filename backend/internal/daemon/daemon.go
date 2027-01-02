@@ -1457,6 +1457,7 @@ func Run(buildVersion string) (retErr error) {
 	sessionSvc.SetLaunchKeeper(planningLauncher)
 	planningSweepDone := startPlanningSweep(ctx, planningLauncher, cdcPipe.Broadcaster, log)
 	defer func() { stop(); <-planningSweepDone }()
+	workerQueue.SetPlanCheck(planningSvc.QueuedPlanImplemented)
 	stopWorkerQueue := workerQueue.Start(ctx, cdcPipe.Broadcaster)
 	defer stopWorkerQueue()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
