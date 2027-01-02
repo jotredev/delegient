@@ -1424,6 +1424,15 @@ func pipes(t *testing.T) (entered, release string) {
 	if out, err := exec.Command("mkfifo", entered, release).CombinedOutput(); err != nil {
 		t.Fatalf("mkfifo: %v: %s", err, out)
 	}
+	// Lets go of whatever still waits on a pipe, after a failure or a kill that
+	// missed it, so that no process outlives the test.
+	t.Cleanup(func() {
+		for _, pipe := range []string{entered, release} {
+			if f, err := os.OpenFile(pipe, os.O_RDWR, 0); err == nil {
+				_ = f.Close()
+			}
+		}
+	})
 	return entered, release
 }
 
