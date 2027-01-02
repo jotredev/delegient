@@ -137,6 +137,7 @@ func (c *PlanningController) createIdea(w http.ResponseWriter, r *http.Request) 
 	idea, err := c.Svc.CreateIdea(r.Context(), planningProject(r), planning.IdeaInput{
 		Title: req.Title, Summary: req.Summary, Body: req.Body, Complete: req.Complete,
 		ChatSessionID: domain.SessionID(req.ChatSessionID), Locale: strings.TrimSpace(req.Locale),
+		ChatName: req.ChatName,
 	}, planningActor(r))
 	writePlanning(w, r, http.StatusCreated, PlanningIdeaResponse{Idea: idea}, err)
 }

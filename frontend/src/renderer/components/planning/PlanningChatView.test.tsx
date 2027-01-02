@@ -45,6 +45,7 @@ const idea = (id: string, title: string, chatSessionId: string, status = "idea")
 
 let ideas = [idea("a", "Dictado", "p1-1", "needs_you"), idea("b", "Buscar", "p1-1", "ready"), idea("c", "Otra", "p1-2")];
 let session: Record<string, unknown>;
+let chats: Array<Record<string, unknown>>;
 
 function renderView() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,9 +61,11 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	ideas = [idea("a", "Dictado", "p1-1", "needs_you"), idea("b", "Buscar", "p1-1", "ready"), idea("c", "Otra", "p1-2")];
 	session = { id: "p1-1", projectId: "p1", kind: "planner", mode: "chat", harness: "claude-code", status: "idle", isTerminated: false, createdAt: "2026-12-30T00:00:00Z", updatedAt: "2026-12-30T00:00:00Z", prs: [] };
+	chats = [{ sessionId: "p1-1", status: "idle", implemented: false }];
 	GET.mockImplementation(async (path: string) => {
 		if (path === "/api/v1/sessions/{sessionId}") return { data: { session } };
 		if (path === "/api/v1/projects/{projectId}/planning/ideas") return { data: { ideas } };
+		if (path === "/api/v1/projects/{projectId}/planning/chats") return { data: { chats } };
 		return { data: undefined };
 	});
 });
@@ -80,6 +83,21 @@ describe("PlanningChatView", () => {
 		expect(within(panel).getByText("Ready")).toBeInTheDocument();
 		expect(within(panel).queryByText("Otra")).not.toBeInTheDocument();
 		expect(within(panel).getAllByRole("link", { name: /View document/ })[0]).toHaveAttribute("href", "/projects/p1/planning/ideas/a");
+	});
+
+	it.each([
+		{ status: "idle", implemented: true, hidden: true },
+		{ status: "closed", implemented: true, hidden: true },
+		// The response in progress is seen to its end first.
+		{ status: "working", implemented: true, hidden: false },
+		{ status: "needs_you", implemented: true, hidden: false },
+		{ status: "closed", implemented: false, hidden: false },
+	])("drops the composer of an implemented chat: $status, implemented $implemented", async ({ status, implemented, hidden }) => {
+		chats = [{ sessionId: "p1-1", status, implemented }];
+		renderView();
+		await screen.findByText("chat p1-1");
+		await act(async () => {});
+		expect(surface).toHaveBeenLastCalledWith(expect.objectContaining({ hideComposer: hidden }));
 	});
 
 	it("sizes the document link icon with its text", async () => {

@@ -123,6 +123,9 @@ func (s *Service) Steer(
 	if strings.TrimSpace(msg.Text) == "" {
 		return SteerResult{}, ErrSteerTextRequired
 	}
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return SteerResult{}, err
+	}
 	msg = s.resolveSteerSender(ctx, msg)
 	if msg.SenderSessionID != "" {
 		msg.Origin = domain.MessageOriginAutomation
@@ -210,6 +213,9 @@ func (s *Service) SteerOrSend(
 		msg.Origin = domain.MessageOriginAutomation
 	}
 	if !recoverOnly {
+		if err := s.requireOpenChat(ctx, id); err != nil {
+			return SteerOrSendResult{}, err
+		}
 		record, err := s.requireChatSession(ctx, id)
 		if err != nil {
 			return SteerOrSendResult{}, err
@@ -241,6 +247,9 @@ func (s *Service) PromoteQueuedTurn(
 	turnID string,
 ) (PromoteQueuedTurnResult, error) {
 	if _, err := s.requireChatSession(ctx, id); err != nil {
+		return PromoteQueuedTurnResult{}, err
+	}
+	if err := s.requireOpenChat(ctx, id); err != nil {
 		return PromoteQueuedTurnResult{}, err
 	}
 	controller, err := s.Controller(id)

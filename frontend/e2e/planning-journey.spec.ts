@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installFakeAgent } from "./support/fake-bridge";
 import {
 	ideaDocument,
@@ -49,8 +49,52 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 		await expect(page.getByRole("button", { name: "Open Plan the release" })).toHaveCount(0);
 	});
 
+	await test.step("the row options take the clicks, and the arrow unfolds", async () => {
+		// Real pointer clicks: which element gets them is what component tests cannot see.
+		const toggle = chats.getByRole("button", { name: /^Plans of / });
+		const clickMiddle = async (target: Locator) => {
+			const box = (await target.boundingBox())!;
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+		};
+		const menu = page.getByRole("menu");
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		const chatOptions = chats.getByRole("button", { name: /^Options for / }).first();
+		// With the pointer away, the count's place belongs to the arrow's button.
+		await page.mouse.move(0, 0);
+		const place = (await chatOptions.boundingBox())!;
+		const owner = await page.evaluate(
+			([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.getAttribute("aria-label"),
+			[place.x + place.width / 2, place.y + place.height / 2] as const,
+		);
+		expect(owner).toMatch(/^Plans of /);
+
+		await clickMiddle(chatOptions);
+		await expect(menu.getByRole("menuitem", { name: "Delete chat" })).toBeVisible();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+
+		const url = page.url();
+		await clickMiddle(chats.getByRole("button", { name: "Options for Dark mode" }));
+		await expect(menu.getByRole("menuitem", { name: "Download" })).toBeVisible();
+		expect(page.url()).toBe(url);
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+
+		// The arrow is the right end of the disclosure.
+		const clickArrow = async () => {
+			const box = (await toggle.boundingBox())!;
+			await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
+		};
+		await clickArrow();
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await expect(menu).toHaveCount(0);
+		await clickArrow();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+	});
+
 	await test.step("answer a pending question from its card", async () => {
-		await chats.getByRole("button", { name: /All ideas/ }).click();
+		await chats.getByRole("button", { name: /All plans/ }).click();
 		const pending = card("Export to CSV");
 		await expect(pending.getByText("Needs you")).toBeVisible();
 		await pending.getByRole("button", { name: "Every row" }).click();
@@ -88,7 +132,7 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 	});
 
 	await test.step("create an issue at the simulated tracker", async () => {
-		await chats.getByRole("button", { name: /All ideas/ }).click();
+		await chats.getByRole("button", { name: /All plans/ }).click();
 		await card("Faster search").getByRole("button", { name: "Create issue" }).click();
 		const dialog = page.getByRole("dialog");
 		await expect(dialog).toContainText(PLANNING_REPO);

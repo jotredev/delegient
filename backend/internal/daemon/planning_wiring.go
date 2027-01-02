@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/cdc"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/observe/sentryobs"
@@ -49,10 +50,23 @@ func newPlanningLauncher(svc *planningsvc.Service, store *sqlite.Store, sessions
 	return planningsvc.NewLauncher(svc, deps)
 }
 
-// startPlanningSweep follows launched ideas until ctx ends.
-func startPlanningSweep(ctx context.Context, launcher *planningsvc.Launcher) <-chan struct{} {
+// startPlanningSweep follows launched ideas until ctx ends, and settles a chat
+// as soon as its session changes, so an implemented one closes when its agent
+// stops answering. The periodic sweep catches any change the queue drops.
+func startPlanningSweep(ctx context.Context, launcher *planningsvc.Launcher, events *cdc.Broadcaster, log *slog.Logger) <-chan struct{} {
 	done := make(chan struct{})
+	changed := make(chan domain.SessionID, 64)
+	unsubscribe := events.Subscribe(func(e cdc.Event) {
+		if e.Type != cdc.EventSessionUpdated {
+			return
+		}
+		select {
+		case changed <- domain.SessionID(e.SessionID):
+		default:
+		}
+	})
 	go func() {
+		defer unsubscribe()
 		defer close(done)
 		defer sentryobs.RecoverBackground()
 		ticker := time.NewTicker(planningsvc.SweepEvery)
@@ -63,6 +77,10 @@ func startPlanningSweep(ctx context.Context, launcher *planningsvc.Launcher) <-c
 				return
 			case <-ticker.C:
 				launcher.Sweep(ctx)
+			case id := <-changed:
+				if err := launcher.SettleChat(ctx, id); err != nil {
+					log.Warn("planning: settle chat", "sessionID", id, "error", err)
+				}
 			}
 		}
 	}()

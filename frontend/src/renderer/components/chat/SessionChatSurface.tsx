@@ -135,12 +135,15 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	onConversationWorkChange,
 	interfaceSwitch,
 	planning = false,
+	hideComposer,
 }: {
 	/**
 	 * A planning chat inside the Planning frame: no header or side chats, a fixed
 	 * read-only permission, only the agents that can run it, and no file restore.
 	 */
 	planning?: boolean;
+	/** The chat can only be read. */
+	hideComposer?: boolean;
 	/** The switch to the terminal view, for states without the tab strip and its menu, and its error. */
 	interfaceSwitch?: { control: ReactNode; errorNotice?: ReactNode };
 	sideChatContainer?: HTMLDivElement | null;
@@ -995,6 +998,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				// The daemon never restores a planning chat's files, so none are offered.
 				onPreviewRollback={planning ? undefined : commands.previewRollback}
 				hideHeader={planning}
+				hideComposer={hideComposer}
 				permissionNote={planning ? t("planning.chat.readOnly") : undefined}
 				rollbackPending={commands.rollbackPending}
 				rollbackError={commands.rollbackError}

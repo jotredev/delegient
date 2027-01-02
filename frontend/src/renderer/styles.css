@@ -8983,6 +8983,7 @@ html[data-window-inactive="true"] :is(
 	.animate-bounce,
 	.animate-ping,
 	.animate-status-pulse,
+	.plan-step-filling,
 	.session-title[data-overflow],
 	.session-title[data-overflow] .session-title-track
 ),
@@ -8993,4 +8994,22 @@ html[data-window-inactive="true"] .animate-attention-card-pulse::before {
 /* Its first animation is the one-shot entrance; only the shimmer pauses. */
 html[data-window-inactive="true"] .multi-step-loader__shimmer {
 	animation-play-state: running, paused !important;
+}
+
+/* Planning: the third step of a plan in progress fills and empties, never to the top. */
+.plan-step-filling {
+	scale: 1 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.plan-step-filling {
+		animation: plan-step-fill 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite alternate;
+	}
+}
+@keyframes plan-step-fill {
+	from {
+		scale: 1 0.1;
+	}
+	to {
+		scale: 1 0.6;
+	}
 }

@@ -104,6 +104,23 @@ func (q *Queries) GetPlanningChatLocale(ctx context.Context, sessionID string) (
 	return locale, err
 }
 
+const getPlanningChatState = `-- name: GetPlanningChatState :one
+SELECT name_fixed, closed_implemented, queue_held FROM planning_chats WHERE session_id = ?
+`
+
+type GetPlanningChatStateRow struct {
+	NameFixed         bool
+	ClosedImplemented bool
+	QueueHeld         bool
+}
+
+func (q *Queries) GetPlanningChatState(ctx context.Context, sessionID string) (GetPlanningChatStateRow, error) {
+	row := q.db.QueryRowContext(ctx, getPlanningChatState, sessionID)
+	var i GetPlanningChatStateRow
+	err := row.Scan(&i.NameFixed, &i.ClosedImplemented, &i.QueueHeld)
+	return i, err
+}
+
 const getPlanningIdea = `-- name: GetPlanningIdea :one
 SELECT id, project_id, chat_session_id, title, summary, body, locale, version, author, complete, done_at, issue_provider, issue_repo, issue_number, issue_url, issue_closed_at, issue_requested_at, created_at, updated_at, position FROM planning_ideas WHERE id = ?
 `
@@ -711,6 +728,69 @@ UPDATE planning_ideas SET issue_requested_at = NULL WHERE id = ?
 
 func (q *Queries) ReleasePlanningIdeaIssueRequest(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, releasePlanningIdeaIssueRequest, id)
+	return err
+}
+
+const setPlanningChatClosedImplemented = `-- name: SetPlanningChatClosedImplemented :exec
+INSERT INTO planning_chats (session_id, project_id, created_at, closed_implemented)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (session_id) DO UPDATE SET closed_implemented = excluded.closed_implemented
+`
+
+type SetPlanningChatClosedImplementedParams struct {
+	SessionID         string
+	ProjectID         string
+	CreatedAt         time.Time
+	ClosedImplemented bool
+}
+
+func (q *Queries) SetPlanningChatClosedImplemented(ctx context.Context, arg SetPlanningChatClosedImplementedParams) error {
+	_, err := q.db.ExecContext(ctx, setPlanningChatClosedImplemented,
+		arg.SessionID,
+		arg.ProjectID,
+		arg.CreatedAt,
+		arg.ClosedImplemented,
+	)
+	return err
+}
+
+const setPlanningChatNameFixed = `-- name: SetPlanningChatNameFixed :exec
+INSERT INTO planning_chats (session_id, project_id, created_at, name_fixed)
+VALUES (?, ?, ?, TRUE)
+ON CONFLICT (session_id) DO UPDATE SET name_fixed = TRUE
+`
+
+type SetPlanningChatNameFixedParams struct {
+	SessionID string
+	ProjectID string
+	CreatedAt time.Time
+}
+
+func (q *Queries) SetPlanningChatNameFixed(ctx context.Context, arg SetPlanningChatNameFixedParams) error {
+	_, err := q.db.ExecContext(ctx, setPlanningChatNameFixed, arg.SessionID, arg.ProjectID, arg.CreatedAt)
+	return err
+}
+
+const setPlanningChatQueueHeld = `-- name: SetPlanningChatQueueHeld :exec
+INSERT INTO planning_chats (session_id, project_id, created_at, queue_held)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (session_id) DO UPDATE SET queue_held = excluded.queue_held
+`
+
+type SetPlanningChatQueueHeldParams struct {
+	SessionID string
+	ProjectID string
+	CreatedAt time.Time
+	QueueHeld bool
+}
+
+func (q *Queries) SetPlanningChatQueueHeld(ctx context.Context, arg SetPlanningChatQueueHeldParams) error {
+	_, err := q.db.ExecContext(ctx, setPlanningChatQueueHeld,
+		arg.SessionID,
+		arg.ProjectID,
+		arg.CreatedAt,
+		arg.QueueHeld,
+	)
 	return err
 }
 

@@ -34,6 +34,9 @@ func (s *Service) AddQuestion(ctx context.Context, ideaID, text string, options 
 	if err := checkScope(caller, idea.ProjectID); err != nil {
 		return IdeaDetailView{}, err
 	}
+	if err := s.requireUnimplemented(ctx, ideaID); err != nil {
+		return IdeaDetailView{}, err
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return IdeaDetailView{}, apierr.Invalid("PLANNING_QUESTION_REQUIRED", "A question needs text", nil)
@@ -95,7 +98,13 @@ func (s *Service) AnswerQuestion(ctx context.Context, ideaID, questionID, answer
 	if before.Pending() {
 		waiting = s.closeCard(ctx, idea.ChatSessionID, questionRequestID(ideaID, questionID), answer) && s.isWaiting(questionID)
 	}
-	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID && !waiting
+	view, err := s.Idea(ctx, ideaID)
+	if err != nil {
+		return IdeaDetailView{}, err
+	}
+	// Answering an implemented plan is only a record: its chat is not woken.
+	needsDelivery := idea.ChatSessionID != "" && actor.Session != idea.ChatSessionID && !waiting &&
+		view.Status != string(domain.PlanningIdeaDone)
 	if _, err := s.store.AnswerPlanningQuestion(ctx, ideaID, questionID, answer, needsDelivery, s.now()); err != nil {
 		return IdeaDetailView{}, apiError(err)
 	}
@@ -169,6 +178,11 @@ func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bo
 		if idea.ChatSessionID != chatID {
 			continue
 		}
+		// An implemented chat keeps what it is owed until a plan is unmarked.
+		implemented, err := s.chatImplemented(ctx, chatID)
+		if err != nil || implemented {
+			return err
+		}
 		chat, ok, err := s.store.GetSession(ctx, chatID)
 		if err != nil || !ok {
 			return err
@@ -183,7 +197,12 @@ func (s *Service) deliver(ctx context.Context, chatID domain.SessionID, start bo
 		}
 		quoted := "> " + strings.ReplaceAll(question.Text, "\n", "\n> ")
 		// The message ID makes the chat keep one copy however often this runs.
-		if err := s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, ports.PlanningAnswerMessagePrefix+question.ID, start); err != nil {
+		err = s.sendToChat(ctx, chat.ID, quoted+"\n\n"+question.Answer, ports.PlanningAnswerMessagePrefix+question.ID, start)
+		// Implemented since the check above: the answer stays owed.
+		if apierr.IsCode(err, domain.PlanningChatImplementedCode) {
+			return nil
+		}
+		if err != nil {
 			return fmt.Errorf("send to chat %s: %w", chat.ID, err)
 		}
 		if err := s.store.MarkPlanningAnswerDelivered(ctx, question.ID, s.now()); err != nil {
@@ -204,6 +223,9 @@ func (s *Service) DeleteQuestion(ctx context.Context, ideaID, questionID string,
 		return IdeaDetailView{}, err
 	}
 	if err := checkScope(caller, idea.ProjectID); err != nil {
+		return IdeaDetailView{}, err
+	}
+	if err := s.requireUnimplemented(ctx, ideaID); err != nil {
 		return IdeaDetailView{}, err
 	}
 	if err := s.store.DeletePlanningQuestion(ctx, ideaID, questionID, s.now()); err != nil {

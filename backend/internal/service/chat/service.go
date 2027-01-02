@@ -58,6 +58,7 @@ type SessionReader interface {
 type Service struct {
 	// planningAnswers takes the answers of the question cards planning raises.
 	planningAnswers PlanningAnswers
+	chatGate        Gate
 
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
@@ -1253,6 +1254,8 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	controller := newController(
 		cfg.SessionID, owner, conversation, generation, cfg.Harness, cfg.WorkspacePath, conv, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	controller.orchestrator = cfg.Kind == domain.KindOrchestrator
+	controller.openChat = s.requireOpenChat
+	controller.admitQueue = s.admitQueue
 	controller.usesProjectFolder = cfg.Kind.UsesProjectFolder()
 	controller.reattached = liveReconnect
 	if owner.Kind != domain.ConversationOwnerReview {
@@ -1618,6 +1621,9 @@ func (s *Service) Send(
 ) (domain.ConversationTurn, error) {
 	record, err := s.requireChatSession(ctx, id)
 	if err != nil {
+		return domain.ConversationTurn{}, err
+	}
+	if err := s.requireOpenChat(ctx, id); err != nil {
 		return domain.ConversationTurn{}, err
 	}
 	if err := validateFileReferenceContent(msg, string(id)); err != nil {
@@ -3220,6 +3226,9 @@ func (s *Service) RetryTurn(
 }
 
 func (s *Service) retryTurn(ctx context.Context, id domain.SessionID, turnID string, autoResume bool) (domain.ConversationTurn, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return domain.ConversationTurn{}, err
+	}
 	controller, release, err := s.workingController(ctx, id)
 	if err != nil {
 		return domain.ConversationTurn{}, err
@@ -3362,6 +3371,9 @@ func (s *Service) relayChatTurn(
 	text, clientMessageID string,
 	options ports.MessageDeliveryOptions,
 ) (string, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return "", err
+	}
 	// Words the person wrote are still AO's delivery, except their answer to a
 	// planning question, which the chat shows as their message.
 	origin := domain.MessageOriginAutomation

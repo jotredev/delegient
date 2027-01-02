@@ -165,6 +165,7 @@ export async function installFakePlanning(page: Page): Promise<FakePlanning> {
 				status: "idle",
 				awaitingAnswer: false,
 				closed: false,
+				implemented: false,
 				ideaCount: 3,
 				createdAt: now,
 				updatedAt: now,

@@ -7953,6 +7953,14 @@ describe("ChatWorkspace shell tabs", () => {
 		expect(onSelectChat).toHaveBeenCalledOnce();
 	});
 
+	it("has no composer when the chat can only be read", () => {
+		const view = render(<ChatWorkspace snapshot={idleSnapshot()} />);
+		expect(screen.getByRole("combobox", { name: "Message the agent" })).toBeInTheDocument();
+		view.unmount();
+		render(<ChatWorkspace hideComposer snapshot={idleSnapshot()} />);
+		expect(screen.queryByRole("combobox", { name: "Message the agent" })).not.toBeInTheDocument();
+	});
+
 	it("leaves tab shortcuts to the owning strip when the chat header is hidden", () => {
 		const view = render(<ChatWorkspace hideHeader snapshot={idleSnapshot()} />);
 		expect(previousTabListeners.size).toBe(0);

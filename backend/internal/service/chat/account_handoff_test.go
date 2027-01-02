@@ -30,9 +30,15 @@ type fakeHandoffAccounts struct {
 	target   string
 	calls    int
 	onTarget func()
+	// onAccount runs inside the next account lookup.
+	onAccount func()
 }
 
 func (a *fakeHandoffAccounts) SessionAccountID(ctx context.Context, id domain.SessionID, _ domain.AgentHarness) (string, error) {
+	if hook := a.onAccount; hook != nil {
+		a.onAccount = nil
+		hook()
+	}
 	account, _, err := a.st.GetSessionAgentAccount(ctx, id, a.provider)
 	return account, err
 }

@@ -121,6 +121,19 @@ type PlanningLaunchWork struct {
 	PRs            []PlanningLaunchPR
 }
 
+// PlanningChatState is what a planning chat remembers about itself.
+type PlanningChatState struct {
+	// NameFixed: the person or its first plan named it; it no longer changes by
+	// itself.
+	NameFixed bool
+	// ClosedImplemented: it was closed because its plans are implemented, so
+	// unmarking one reopens it.
+	ClosedImplemented bool
+	// QueueHeld: Planning refused to send its queued messages, which reopening
+	// therefore sends. A queue paused by a failed turn is not held.
+	QueueHeld bool
+}
+
 // Planning errors.
 var (
 	ErrPlanningIdeaNotFound     = errors.New("planning idea not found")
@@ -159,3 +172,7 @@ func DerivePlanningIdeaStatus(f PlanningIdeaFacts) PlanningIdeaStatus {
 		return PlanningIdeaNew
 	}
 }
+
+// PlanningChatImplementedCode refuses a message to a planning chat whose plans
+// are all implemented. Nothing that meets it counts it as a failed delivery.
+const PlanningChatImplementedCode = "PLANNING_CHAT_IMPLEMENTED"

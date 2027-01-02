@@ -219,6 +219,9 @@ type Controller struct {
 	sessionID domain.SessionID
 	// orchestrator marks an orchestrator's controller: only its person names it, so
 	// a thread title its own agent chooses never becomes its label.
+	// openChat is the service's planning gate.
+	openChat     func(context.Context, domain.SessionID) error
+	admitQueue   func(context.Context, domain.SessionID) (bool, error)
 	orchestrator bool
 	reviewID     string
 	conversation domain.ConversationRecord
@@ -1850,6 +1853,9 @@ func (c *Controller) RetryTurn(ctx context.Context, turnID string) (domain.Conve
 }
 
 func (c *Controller) retryTurnLocked(ctx context.Context, turnID string, autoResume bool) (domain.ConversationTurn, error) {
+	if err := c.requireOpenChat(ctx); err != nil {
+		return domain.ConversationTurn{}, err
+	}
 	if c.handoffActive() {
 		return domain.ConversationTurn{}, ErrControllerHandoff
 	}
@@ -2431,6 +2437,20 @@ func (c *Controller) drainLocked(ctx context.Context, allowDispatch bool) error 
 }
 
 func (c *Controller) drainLockedWithLimit(ctx context.Context, allowDispatch bool, limit int) error {
+	// A planning hold is not a failure: a wake, a stop or a start that drains
+	// must not settle the queue over it.
+	if err := c.drainAdmitted(ctx, allowDispatch, limit); !errors.Is(err, errQueueHeld) {
+		return err
+	}
+	return nil
+}
+
+// errQueueHeld is what a drain-mode handoff sees when Planning keeps the queue:
+// it would otherwise wait forever for it to empty.
+var errQueueHeld = errors.New("planning is holding this chat's queued messages")
+
+// drainAdmitted is drainLockedWithLimit that reports a hold instead of absorbing it.
+func (c *Controller) drainAdmitted(ctx context.Context, allowDispatch bool, limit int) error {
 	c.mu.Lock()
 	cutoff := c.cancelQueuedAt
 	c.cancelQueuedAt = time.Time{}
@@ -2457,6 +2477,13 @@ func (c *Controller) drainLockedWithLimit(ctx context.Context, allowDispatch boo
 	}
 	if !allowDispatch {
 		return nil
+	}
+
+	// A planning chat implemented mid-response keeps its queue pending.
+	if ok, err := c.admitQueuedTurns(ctx); err != nil {
+		return err
+	} else if !ok {
+		return errQueueHeld
 	}
 
 	take := limit
@@ -2617,7 +2644,7 @@ func (c *Controller) BeginHandoff(
 				c.AbortHandoff()
 				return fmt.Errorf("check queued turns before handoff: %w", err)
 			case policy == domain.SessionInterfaceTransitionDrain:
-				if err := c.drainLocked(ctx, true); err != nil {
+				if err := c.drainAdmitted(ctx, true, 0); err != nil {
 					c.sendMu.Unlock()
 					c.AbortHandoff()
 					return fmt.Errorf("drain queued turns during handoff: %w", err)

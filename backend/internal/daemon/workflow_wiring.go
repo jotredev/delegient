@@ -95,11 +95,9 @@ func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID
 	return domain.NormalizeSessionMode(rec.Mode), true, nil
 }
 
-// startWorkflow builds the workflow plan service and starts its tracker. The
-// tracker reconciles every active plan once, then follows the CDC broadcaster.
-// stop ends the tracker and must run before the store closes. The tracker is
-// returned for the power reports and the crash recovery at boot.
-func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSessions, queue workflowsvc.QueueHook, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
+// newWorkflow builds the workflow plan service without starting anything, so
+// Planning can read plans before any background consumer asks it about a chat.
+func newWorkflow(store *sqlite.Store, sessions workflowSessions, queue workflowsvc.QueueHook, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker) {
 	facts := workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})
 	tracker := workflowsvc.NewTracker(store, facts, time.Now, log)
 	svc := workflowsvc.New(workflowsvc.Deps{
@@ -112,11 +110,15 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSe
 		Reconciler:  tracker,
 		Queue:       queue,
 	})
+	return svc, tracker
+}
+
+// startWorkflowTracker reconciles once and follows changes until stopped.
+func startWorkflowTracker(ctx context.Context, tracker *workflowsvc.Tracker, bcast *cdc.Broadcaster, log *slog.Logger) func() {
 	if err := tracker.Reconcile(ctx); err != nil {
 		log.Warn("workflow tracker: initial reconcile failed", "err", err)
 	}
-	stop := tracker.Start(ctx, bcast)
-	return svc, tracker, stop
+	return tracker.Start(ctx, bcast)
 }
 
 // powerChanged is the POST /power hook: the desktop reports the Mac going to

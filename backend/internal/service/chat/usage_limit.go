@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -376,7 +378,9 @@ func permanentUsageLimitResumeError(err error) bool {
 		errors.Is(err, ErrRetryUnsupported) ||
 		errors.Is(err, ErrContinuationUnavailable) ||
 		errors.Is(err, ports.ErrAgentAccountChanged) ||
-		errors.Is(err, ports.ErrChatAuthRequired)
+		errors.Is(err, ports.ErrChatAuthRequired) ||
+		// A scheduled retry does not survive Planning closing the chat.
+		apierr.IsCode(err, domain.PlanningChatImplementedCode)
 }
 
 // ResumeUsageLimitedTurns preserves consent through temporary failures. Only a
@@ -474,6 +478,9 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		if source.UsageLimit != nil && !source.UsageLimit.AutoResume {
 			return nil
 		}
+		err = s.requireOpenChat(ctx, source.HandledBySessionID)
+	}
+	if err == nil {
 		record, err = s.requireChatSession(ctx, source.HandledBySessionID)
 	}
 	if err == nil && source.UsageLimit != nil && source.UsageLimit.ResetsAt != nil && source.UsageLimit.ResetsAt.After(s.now()) {
@@ -529,4 +536,34 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		s.autoResumeRetryAt[candidate.ID] = retryAt
 	}
 	return err
+}
+
+// CancelScheduledRetries withdraws the automatic retries of a chat Planning has
+// closed. The failed turn stays, for the person to retry once it reopens.
+func (s *Service) CancelScheduledRetries(ctx context.Context, id domain.SessionID) error {
+	refusal := s.requireOpenChat(ctx, id)
+	if !apierr.IsCode(refusal, domain.PlanningChatImplementedCode) {
+		return refusal
+	}
+	if err := s.cancelAccountHandoffRetries(ctx, id); err != nil {
+		return err
+	}
+	store, ok := s.store.(usageLimitStore)
+	if !ok {
+		return nil
+	}
+	turns, err := store.AutoResumeTurns(ctx)
+	if err != nil {
+		return err
+	}
+	for _, turn := range turns {
+		if turn.HandledBySessionID != id {
+			continue
+		}
+		if err := store.SetTurnAutoResume(ctx, turn.ConversationID, turn.ID, nil, false,
+			"Auto-resume stopped: "+refusal.Error()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

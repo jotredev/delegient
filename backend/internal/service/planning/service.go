@@ -3,6 +3,7 @@
 package planning
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,11 @@ type Store interface {
 
 	CreatePlanningChat(ctx context.Context, session domain.SessionID, project domain.ProjectID, locale string, now time.Time) error
 	PlanningChatLocale(ctx context.Context, session domain.SessionID) (string, error)
+	PlanningChatState(ctx context.Context, session domain.SessionID) (domain.PlanningChatState, error)
+	SetPlanningChatNameFixed(ctx context.Context, session domain.SessionID, project domain.ProjectID, now time.Time) error
+	SetPlanningChatClosedImplemented(ctx context.Context, session domain.SessionID, project domain.ProjectID, closed bool, now time.Time) error
+	SetPlanningChatQueueHeld(ctx context.Context, session domain.SessionID, project domain.ProjectID, held bool, now time.Time) error
+	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
 
 	CreatePlanningIdea(ctx context.Context, idea domain.PlanningIdea) error
 	GetPlanningIdea(ctx context.Context, id string) (domain.PlanningIdea, error)
@@ -53,10 +59,11 @@ type Store interface {
 	ListPlanningIdeaLaunches(ctx context.Context, ideaID string) ([]domain.PlanningLaunch, error)
 }
 
-// Sessions starts and reopens planning chats.
+// Sessions starts, reopens and closes planning chats.
 type Sessions interface {
 	Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error)
 	Restore(ctx context.Context, id domain.SessionID) (sessionsvc.RestoreOutcome, error)
+	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	ResumeAgent(ctx context.Context, id domain.SessionID) (sessionsvc.ResumeAgentOutcome, error)
 	ProjectIssue(ctx context.Context, project domain.ProjectID, number int) (domain.Issue, error)
 }
@@ -97,6 +104,9 @@ type Service struct {
 	deliverMu sync.Mutex
 	// fileMu keeps an older document from replacing a newer file.
 	fileMu sync.Mutex
+	// settleMu keeps one chat from being closed and reopened at once.
+	settleMu sync.Mutex
+	chats    Chats
 
 	cards Cards
 	// waiting holds, by question ID, the questions an agent is waiting on.
@@ -213,6 +223,8 @@ type IdeaInput struct {
 	Complete      bool
 	ChatSessionID domain.SessionID
 	Locale        string
+	// ChatName is the short name the agent gives its chat with its first plan.
+	ChatName string
 }
 
 // IdeaPatch changes an idea's document. Nil fields keep their value.
@@ -348,6 +360,12 @@ func (s *Service) CreateIdea(ctx context.Context, projectID domain.ProjectID, in
 		return IdeaDetailView{}, fmt.Errorf("planning: create idea: %w", err)
 	}
 	s.writeFile(ctx, idea.ID)
+	if chatID != "" {
+		// The plan is saved; a chat that keeps its old name is only less telling.
+		if err := s.nameChat(ctx, chatID, cmp.Or(chatTitle(strings.TrimSpace(in.ChatName)), chatTitle(title))); err != nil {
+			s.log.Warn("planning: name chat", "sessionID", chatID, "error", err)
+		}
+	}
 	return s.Idea(ctx, idea.ID)
 }
 
@@ -383,6 +401,12 @@ func (s *Service) UpdateIdea(ctx context.Context, id string, patch IdeaPatch, ac
 	}
 	if err := validDocument(next.Title, next.Summary, next.Body); err != nil {
 		return IdeaDetailView{}, err
+	}
+	// An implemented plan can still be renamed.
+	if next.Summary != current.Summary || next.Body != current.Body || next.Complete != current.Complete {
+		if err := s.requireUnimplemented(ctx, id); err != nil {
+			return IdeaDetailView{}, err
+		}
 	}
 	next.Author = author
 	next.UpdatedAt = s.now()
@@ -450,6 +474,10 @@ func (s *Service) Ideas(ctx context.Context, projectID domain.ProjectID) ([]Idea
 	if err := s.requireProject(ctx, projectID); err != nil {
 		return nil, err
 	}
+	return s.ideaViews(ctx, projectID)
+}
+
+func (s *Service) ideaViews(ctx context.Context, projectID domain.ProjectID) ([]IdeaView, error) {
 	ideas, err := s.store.ListPlanningIdeas(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -627,6 +655,7 @@ func (s *Service) SetDone(ctx context.Context, id string, done bool) (IdeaDetail
 			return IdeaDetailView{}, apiError(err)
 		}
 	}
+	s.settleAfterWrite(ctx, idea.ChatSessionID)
 	return s.Idea(ctx, id)
 }
 
@@ -645,6 +674,7 @@ func (s *Service) DeleteIdea(ctx context.Context, id string) error {
 	}
 	s.releaseQuestions(ctx, []domain.PlanningIdea{idea}, questions)
 	s.removeFile(idea)
+	s.settleAfterWrite(ctx, idea.ChatSessionID)
 	return nil
 }
 

@@ -314,6 +314,7 @@ type Service struct {
 	// makes DeleteArtifacts fail rather than delete outside the capture lock.
 	artifactDeleter artifactDeleter
 	launchKeeper    launchKeeper
+	planningChats   planningChats
 	// artifactTracker lists artifact files with their identity. Nil lists them
 	// by path alone.
 	artifactTracker artifactTracker
@@ -1382,6 +1383,9 @@ func (s *Service) lockOrchestratorProject(projectID domain.ProjectID) func() {
 
 // Restore relaunches a terminated session and returns the API-facing read model.
 func (s *Service) Restore(ctx context.Context, id domain.SessionID) (RestoreOutcome, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return RestoreOutcome{}, err
+	}
 	res, err := s.manager.RestoreWithMode(ctx, id)
 	if err != nil {
 		apiErr := toAPIError(err)
@@ -1419,6 +1423,9 @@ func (s *Service) ExitAgent(ctx context.Context, id domain.SessionID) (ExitAgent
 // ResumeAgent relaunches an exited agent without restoring a terminated
 // session or recreating its workspace.
 func (s *Service) ResumeAgent(ctx context.Context, id domain.SessionID) (ResumeAgentOutcome, error) {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return ResumeAgentOutcome{}, err
+	}
 	res, err := s.manager.ResumeAgentWithMode(ctx, id)
 	if err != nil {
 		// Known conditions (open elsewhere, resume in progress, terminated) keep
@@ -1781,11 +1788,17 @@ func (s *Service) RollbackSpawn(ctx context.Context, id domain.SessionID) (Rollb
 // optional inline image (e.g. a browser-annotation snapshot) written into the
 // session worktree and referenced from the delivered message.
 func (s *Service) Send(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment) error {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return err
+	}
 	return toAPIError(s.manager.Send(ctx, id, message, attachment))
 }
 
 // SendWithOptions preserves authorship facts supplied by trusted UI surfaces.
 func (s *Service) SendWithOptions(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment, options ports.MessageDeliveryOptions) error {
+	if err := s.requireOpenChat(ctx, id); err != nil {
+		return err
+	}
 	return toAPIError(s.manager.SendWithOptions(ctx, id, message, attachment, options))
 }
 
@@ -1822,6 +1835,9 @@ func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName s
 		return missing
 	}
 	s.recordRenamed(ctx, id, rec.DisplayName, displayName, domain.ActivityStatusCompleted, nil)
+	if rec.Kind == domain.KindPlanner && s.planningChats != nil {
+		return s.planningChats.ChatRenamed(ctx, id)
+	}
 	return nil
 }
 

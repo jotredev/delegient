@@ -535,6 +535,8 @@ export interface ChatWorkspaceProps {
 	reviewerChatSelected?: boolean;
 	/** The parent surface owns the shared session tab strip. */
 	hideHeader?: boolean;
+	/** The chat can only be read. */
+	hideComposer?: boolean;
 	inlineHeader?: boolean;
 	/** Older durable history is available but not loaded into the DOM yet. */
 	hasOlder?: boolean;
@@ -955,6 +957,7 @@ function ChatWorkspaceContent({
 	onOpenReviewerChat,
 	reviewerChatSelected = false,
 	hideHeader = false,
+	hideComposer = false,
 	inlineHeader = false,
 	session,
 	onSessionRenamed,
@@ -2692,201 +2695,203 @@ function ChatWorkspaceContent({
 						    prompts stand in a stack above it. The top padding is that stack's
 						    room, measured with the prompts shown so it holds while they come and
 						    go, and so the composer sits where the centered group used to put it. */}
-						<div
-							ref={composerDockRef}
-							className="cursor-chat-composer-dock shrink-0 px-4 pb-3"
-							style={conversationEmpty ? { paddingTop: `max(6.5rem, ${welcomeRoom}px)` } : undefined}
-						>
+						{hideComposer ? null : (
 							<div
-								data-empty={conversationEmpty || undefined}
-								data-chat-column="composer"
-								className={cn("mx-auto flex w-full max-w-3xl flex-col gap-2 transition-[max-width] duration-500 ease-out data-[empty]:max-w-2xl", commentColumn && [COMMENT_COLUMN_CLASS, COMMENT_EMPTY_COLUMN_CLASS])}
+								ref={composerDockRef}
+								className="cursor-chat-composer-dock shrink-0 px-4 pb-3"
+								style={conversationEmpty ? { paddingTop: `max(6.5rem, ${welcomeRoom}px)` } : undefined}
 							>
-								{discarded > 0 ? <RolledBackNotice count={discarded} /> : null}
-								{limitedTurn?.usageLimit && retryControl ? (
-									<UsageLimitNotice
-										key={limitedTurn.id}
-										className="justify-end"
-										usageLimit={limitedTurn.usageLimit}
-										onResume={() => { void Promise.resolve(retryControl.retry(limitedTurn.id)).catch(() => undefined); }}
-										onAutoResumeChange={retryControl.setAutoResume
-											? (enabled) => { void Promise.resolve(retryControl.setAutoResume?.(limitedTurn.id, enabled)).catch(() => undefined); }
-											: undefined}
-										pending={retryControl.pending || retryControl.autoResumePending}
-										disabled={Boolean(durableTurn || busy || newWorkDisabled || agentInputDisabled || controllerTransitioning || agentResuming)}
-										error={(retryControl.turnId === limitedTurn.id ? retryControl.error : undefined) ??
-											(retryControl.autoResumeTurnId === limitedTurn.id ? retryControl.autoResumeError : undefined)}
-									/>
-								) : null}
 								<div
-									ref={composerBoxRef}
-									className="relative z-10"
-									data-composer-tray={conversationEmpty && composerTray ? "" : undefined}
-									data-chat-composer-box=""
+									data-empty={conversationEmpty || undefined}
+									data-chat-column="composer"
+									className={cn("mx-auto flex w-full max-w-3xl flex-col gap-2 transition-[max-width] duration-500 ease-out data-[empty]:max-w-2xl", commentColumn && [COMMENT_COLUMN_CLASS, COMMENT_EMPTY_COLUMN_CLASS])}
 								>
-									{conversationEmpty ? (
-										<WelcomeStack
-											heading={emptyChatHeading}
-											description={welcomeDescription}
-											// While an orchestrator starts the prompts stay put, disabled, so they don't
-											// pop in at the handoff. Other fenced chats keep them hidden.
-											promptsOpen={composerEmpty && (!newWorkDisabled || pendingInPlaceStart || orchestratorStarting)}
-											kind={welcomeKind}
-											unavailable={newWorkDisabled || pendingInPlaceStart}
-											onPick={(text) => { if (!newWorkDisabled && !pendingInPlaceStart) composerFocusRef.current?.setDraft(text); }}
-											onRoom={setWelcomeRoom}
+									{discarded > 0 ? <RolledBackNotice count={discarded} /> : null}
+									{limitedTurn?.usageLimit && retryControl ? (
+										<UsageLimitNotice
+											key={limitedTurn.id}
+											className="justify-end"
+											usageLimit={limitedTurn.usageLimit}
+											onResume={() => { void Promise.resolve(retryControl.retry(limitedTurn.id)).catch(() => undefined); }}
+											onAutoResumeChange={retryControl.setAutoResume
+												? (enabled) => { void Promise.resolve(retryControl.setAutoResume?.(limitedTurn.id, enabled)).catch(() => undefined); }
+												: undefined}
+											pending={retryControl.pending || retryControl.autoResumePending}
+											disabled={Boolean(durableTurn || busy || newWorkDisabled || agentInputDisabled || controllerTransitioning || agentResuming)}
+											error={(retryControl.turnId === limitedTurn.id ? retryControl.error : undefined) ??
+												(retryControl.autoResumeTurnId === limitedTurn.id ? retryControl.autoResumeError : undefined)}
 										/>
 									) : null}
-									{welcomeLeaving ? (
-										<h1
-											aria-hidden="true"
-											className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-center text-2xl font-normal tracking-tight text-foreground sm:text-3xl"
-										>
-											{emptyChatHeading}
-										</h1>
-									) : null}
-									<McpServerBanner
-										key={draftScopeKey}
-										sessionId={uiSessionId}
-										incarnation={draftScope.incarnation}
-										servers={brokenServers}
-										placement={conversationEmpty ? "below" : "above"}
-										active={!workspaceActiveTabKey && !reviewerActive && !shellActive}
-									/>
-									{importBlock && session ? (
-										<ImportedAgentBlocked agent={session.provider} block={importBlock} />
-									) : session?.mode === "tui" && session.needsResume ? (
-										<p className="py-3 text-sm text-muted-foreground" role="status">{t("sessionImport.terminalArchive")}</p>
-									) : <ChatComposer
-										notice={composerNotice}
-										trayBand={composerTrayBand}
-										contextChip={composerContextChip}
-										onSelectAnnotation={navigateToAnnotation}
-										focusRef={composerFocusRef}
-										key={`${draftScopeKey}:${draftPersistenceAvailable ? "saved" : "memory"}:${queueEdit ? `${queueEdit.turnId}:${queueEdit.ownerId ?? queueEdit.expectedRevision ?? "legacy"}` : "composer"}`}
-										queuedDock={composerQueuedDock}
-										approval={composerApproval}
-										elicitation={composerElicitation}
-										onSend={handleComposerSend}
-										mentions={composerMentions}
-						fileReferencesEnabled={fileReferencesEnabled && Boolean(snapshot.supportsFileReferences)}
-						fileReferenceDelivery={fileReferenceDelivery}
-						messageByteLimit={messageByteLimit}
-										sentMessages={sentMessages}
-										sentMessagesScope={`${snapshot.conversationId}:${snapshot.activeBranchId ?? ""}`}
-										draftSeed={composerDraftSeed}
-										promptSuggestion={!queueEdit && !composerApproval && !composerElicitation && !turn &&
-											!busy && !sendPending && !steerPending && !agentInputDisabled && !newWorkDisabled &&
-											!controllerTransitioning && !loadingQuietly && !agentResuming &&
-											!workspaceActiveTabKey && !reviewerActive && !shellActive && snapshot.controller.state === "ready"
-											? promptSuggestion : undefined}
-										editingQueuedTurnId={queueEdit?.turnId}
-										queuedEditRecovery={Boolean(queueEdit?.clientMessageId)}
-										savingQueuedEditPending={Boolean(
-											queueEdit?.turnId &&
-												editQueuedTurnPendingTurnId === queueEdit.turnId,
-										)}
-										onCancelQueuedEdit={cancelQueuedEdit}
-										onQueuedDraftChange={queueEdit ? changeQueuedDraft : undefined}
-										onDraftEmptyChange={setComposerEmpty}
-										onDraftInput={onComposerInput}
-										queuedDraftScope={queueEdit ? draftScope : undefined}
-										onQueuedAttachmentsChange={changeQueuedStagedAttachments}
-										onQueuedRetainedAttachmentsChange={changeQueuedRetainedAttachments}
-										onInterrupt={turn && !newWorkDisabled && !openingStarting && !accountMoveQueues ? stableInterrupt : undefined}
-										stopping={stoppingTurn}
-										onContinue={canContinue && !queueEdit && !openingStarting ? stableContinueTurn : undefined}
-										commandError={queueDraftError ?? (queueEdit && !queueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === queueEdit.turnId) ? "chat.draft.queueMissing" : commandError)}
-										settings={composerSettingsSlot}
-										addMenuItems={composerAddMenuItems}
-										busy={busy}
-										willQueue={Boolean(turn) || sentTurnPending || startupQueues || accountMoveQueues}
-										queuePlaceholder={
-											session?.provisionState === "provisioning" || cloudStarting || accountMoveQueues
-												? t("chat.startup.queuePlaceholder", { agent: agentLabel(snapshot.harness) })
-												: undefined
-										}
-										starting={orchestratorStarting || arrivingInChat || cloudStarting || composerStarting || restoring}
-										restoring={restoring}
-										disabled={composerDisabled}
-										sendBlockedReason={sendBlockedReason}
-										// Signed out: nothing typed could be sent until the login takes. The box
-										// keeps its look; the agent and model can still be changed.
-										typingLocked={chatLogin.locked}
-										disabledPlaceholder={
-											composerLockedPlaceholder !== undefined
-												? composerLockedPlaceholder
-												: sendBlockedReason !== undefined
-												? sendBlockedReason
-												: arrivingInChat
-												? arrivingPlaceholder
-												: (openingStarting && !session) || pendingInPlaceStart
-												// Same words the session shows once it can queue, so nothing changes on handoff.
-												? t("chat.startup.queuePlaceholder", { agent: agentLabel(snapshot.harness) })
-												: orchestratorBlocksComposer
-												? setupPlaceholder
-												: accountMoving
-												? t("chat.accountSwitching")
-												: controllerTransitioning || newWorkDisabled
-												? ""
-												: restoring
-												? t("shell.restoringSession")
-												: terminated
-												? t("chat.archived.placeholder")
-												: agentResuming
-													? (sessionRole === "orchestrator" ? "Starting the orchestrator" : "Resuming agent")
-													: signInRequired && snapshot.controller.state === "stopped"
-														? t("chat.reauth.composerPlaceholder")
-														: undefined
-										}
-										// Keep the composer useful outside the centered welcome state too. A
-										// task can have non-message activity before its first visible chat
-										// message, and the generic placeholder makes a still-empty composer
-										// look like a regression.
-										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : t("chat.welcome.chatPlaceholder"))) : undefined}
-										skills={skills}
-										skillsLoading={skillsLoading}
-										filePaths={filePaths}
-										filePathsTruncated={filePathsTruncated}
-										filePathsLoading={filePathsLoading}
-										onFileQuery={onFileQuery}
-										onStageAttachments={newWorkDisabled ? undefined : onStageAttachments}
-										onUpdateAttachmentLeases={onUpdateAttachmentLeases}
-										cloudAttachments={cloudAttachments}
-										holdAttachments={newWorkDisabled ? undefined : holdAttachments}
-										onHeldAttachmentsChange={onHeldAttachmentsChange}
-										attachmentsRefusal={attachmentsRefusal}
-										nativeImages={queueEdit?.clientMessageId ? queueEdit.nativeImages ?? nativeImages : nativeImages}
-										autoFocus={!reviewerActive}
-										autoFocusKey={draftScope.sessionId}
-										// Steering is only meaningful into a turn that is running. A queued turn
-										// has not reached the provider, so there is nothing to steer.
-										onSteer={newWorkDisabled ? undefined : steer}
-										showSteerButton={showSteerButton}
-										canSteer={Boolean(onSteer) && turn?.state === "running" && !stoppingTurn}
-										sendPending={sendPending || agentResuming}
-										steerPending={steerPending}
-										steerRefusal={steerRefusal}
-										onCompact={newWorkDisabled || snapshot.controller.state === "hibernated" ? undefined : onCompact}
-										compacting={compacting}
-										compactUnavailable={compactRefusal}
-										compactBlocked={Boolean(durableTurn)}
-										draftSessionId={draftPersistenceAvailable && !queueEdit ? draftScope.sessionId : undefined}
-										draftSessionIncarnation={draftPersistenceAvailable ? draftScope.incarnation : undefined}
-										// Kept when drafts cannot be saved, so a follow-up from the new chat page still arrives.
-										handoffSessionId={queueEdit ? undefined : draftScope.sessionId}
-										assetBaseUrl={assetBaseUrl}
-										assetSessionId={assetSessionId ?? snapshot.sessionId}
-										remoteHost={Boolean(activeRemoteHostId)}
-										acceptedClientMessageIds={acceptedClientMessageIds}
-										parkUnsentSends={parkUnsentSends}
-									/>}
+									<div
+										ref={composerBoxRef}
+										className="relative z-10"
+										data-composer-tray={conversationEmpty && composerTray ? "" : undefined}
+										data-chat-composer-box=""
+									>
+										{conversationEmpty ? (
+											<WelcomeStack
+												heading={emptyChatHeading}
+												description={welcomeDescription}
+												// While an orchestrator starts the prompts stay put, disabled, so they don't
+												// pop in at the handoff. Other fenced chats keep them hidden.
+												promptsOpen={composerEmpty && (!newWorkDisabled || pendingInPlaceStart || orchestratorStarting)}
+												kind={welcomeKind}
+												unavailable={newWorkDisabled || pendingInPlaceStart}
+												onPick={(text) => { if (!newWorkDisabled && !pendingInPlaceStart) composerFocusRef.current?.setDraft(text); }}
+												onRoom={setWelcomeRoom}
+											/>
+										) : null}
+										{welcomeLeaving ? (
+											<h1
+												aria-hidden="true"
+												className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-center text-2xl font-normal tracking-tight text-foreground sm:text-3xl"
+											>
+												{emptyChatHeading}
+											</h1>
+										) : null}
+										<McpServerBanner
+											key={draftScopeKey}
+											sessionId={uiSessionId}
+											incarnation={draftScope.incarnation}
+											servers={brokenServers}
+											placement={conversationEmpty ? "below" : "above"}
+											active={!workspaceActiveTabKey && !reviewerActive && !shellActive}
+										/>
+										{importBlock && session ? (
+											<ImportedAgentBlocked agent={session.provider} block={importBlock} />
+										) : session?.mode === "tui" && session.needsResume ? (
+											<p className="py-3 text-sm text-muted-foreground" role="status">{t("sessionImport.terminalArchive")}</p>
+										) : <ChatComposer
+											notice={composerNotice}
+											trayBand={composerTrayBand}
+											contextChip={composerContextChip}
+											onSelectAnnotation={navigateToAnnotation}
+											focusRef={composerFocusRef}
+											key={`${draftScopeKey}:${draftPersistenceAvailable ? "saved" : "memory"}:${queueEdit ? `${queueEdit.turnId}:${queueEdit.ownerId ?? queueEdit.expectedRevision ?? "legacy"}` : "composer"}`}
+											queuedDock={composerQueuedDock}
+											approval={composerApproval}
+											elicitation={composerElicitation}
+											onSend={handleComposerSend}
+											mentions={composerMentions}
+							fileReferencesEnabled={fileReferencesEnabled && Boolean(snapshot.supportsFileReferences)}
+							fileReferenceDelivery={fileReferenceDelivery}
+							messageByteLimit={messageByteLimit}
+											sentMessages={sentMessages}
+											sentMessagesScope={`${snapshot.conversationId}:${snapshot.activeBranchId ?? ""}`}
+											draftSeed={composerDraftSeed}
+											promptSuggestion={!queueEdit && !composerApproval && !composerElicitation && !turn &&
+												!busy && !sendPending && !steerPending && !agentInputDisabled && !newWorkDisabled &&
+												!controllerTransitioning && !loadingQuietly && !agentResuming &&
+												!workspaceActiveTabKey && !reviewerActive && !shellActive && snapshot.controller.state === "ready"
+												? promptSuggestion : undefined}
+											editingQueuedTurnId={queueEdit?.turnId}
+											queuedEditRecovery={Boolean(queueEdit?.clientMessageId)}
+											savingQueuedEditPending={Boolean(
+												queueEdit?.turnId &&
+													editQueuedTurnPendingTurnId === queueEdit.turnId,
+											)}
+											onCancelQueuedEdit={cancelQueuedEdit}
+											onQueuedDraftChange={queueEdit ? changeQueuedDraft : undefined}
+											onDraftEmptyChange={setComposerEmpty}
+											onDraftInput={onComposerInput}
+											queuedDraftScope={queueEdit ? draftScope : undefined}
+											onQueuedAttachmentsChange={changeQueuedStagedAttachments}
+											onQueuedRetainedAttachmentsChange={changeQueuedRetainedAttachments}
+											onInterrupt={turn && !newWorkDisabled && !openingStarting && !accountMoveQueues ? stableInterrupt : undefined}
+											stopping={stoppingTurn}
+											onContinue={canContinue && !queueEdit && !openingStarting ? stableContinueTurn : undefined}
+											commandError={queueDraftError ?? (queueEdit && !queueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === queueEdit.turnId) ? "chat.draft.queueMissing" : commandError)}
+											settings={composerSettingsSlot}
+											addMenuItems={composerAddMenuItems}
+											busy={busy}
+											willQueue={Boolean(turn) || sentTurnPending || startupQueues || accountMoveQueues}
+											queuePlaceholder={
+												session?.provisionState === "provisioning" || cloudStarting || accountMoveQueues
+													? t("chat.startup.queuePlaceholder", { agent: agentLabel(snapshot.harness) })
+													: undefined
+											}
+											starting={orchestratorStarting || arrivingInChat || cloudStarting || composerStarting || restoring}
+											restoring={restoring}
+											disabled={composerDisabled}
+											sendBlockedReason={sendBlockedReason}
+											// Signed out: nothing typed could be sent until the login takes. The box
+											// keeps its look; the agent and model can still be changed.
+											typingLocked={chatLogin.locked}
+											disabledPlaceholder={
+												composerLockedPlaceholder !== undefined
+													? composerLockedPlaceholder
+													: sendBlockedReason !== undefined
+													? sendBlockedReason
+													: arrivingInChat
+													? arrivingPlaceholder
+													: (openingStarting && !session) || pendingInPlaceStart
+													// Same words the session shows once it can queue, so nothing changes on handoff.
+													? t("chat.startup.queuePlaceholder", { agent: agentLabel(snapshot.harness) })
+													: orchestratorBlocksComposer
+													? setupPlaceholder
+													: accountMoving
+													? t("chat.accountSwitching")
+													: controllerTransitioning || newWorkDisabled
+													? ""
+													: restoring
+													? t("shell.restoringSession")
+													: terminated
+													? t("chat.archived.placeholder")
+													: agentResuming
+														? (sessionRole === "orchestrator" ? "Starting the orchestrator" : "Resuming agent")
+														: signInRequired && snapshot.controller.state === "stopped"
+															? t("chat.reauth.composerPlaceholder")
+															: undefined
+											}
+											// Keep the composer useful outside the centered welcome state too. A
+											// task can have non-message activity before its first visible chat
+											// message, and the generic placeholder makes a still-empty composer
+											// look like a regression.
+											emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : t("chat.welcome.chatPlaceholder"))) : undefined}
+											skills={skills}
+											skillsLoading={skillsLoading}
+											filePaths={filePaths}
+											filePathsTruncated={filePathsTruncated}
+											filePathsLoading={filePathsLoading}
+											onFileQuery={onFileQuery}
+											onStageAttachments={newWorkDisabled ? undefined : onStageAttachments}
+											onUpdateAttachmentLeases={onUpdateAttachmentLeases}
+											cloudAttachments={cloudAttachments}
+											holdAttachments={newWorkDisabled ? undefined : holdAttachments}
+											onHeldAttachmentsChange={onHeldAttachmentsChange}
+											attachmentsRefusal={attachmentsRefusal}
+											nativeImages={queueEdit?.clientMessageId ? queueEdit.nativeImages ?? nativeImages : nativeImages}
+											autoFocus={!reviewerActive}
+											autoFocusKey={draftScope.sessionId}
+											// Steering is only meaningful into a turn that is running. A queued turn
+											// has not reached the provider, so there is nothing to steer.
+											onSteer={newWorkDisabled ? undefined : steer}
+											showSteerButton={showSteerButton}
+											canSteer={Boolean(onSteer) && turn?.state === "running" && !stoppingTurn}
+											sendPending={sendPending || agentResuming}
+											steerPending={steerPending}
+											steerRefusal={steerRefusal}
+											onCompact={newWorkDisabled || snapshot.controller.state === "hibernated" ? undefined : onCompact}
+											compacting={compacting}
+											compactUnavailable={compactRefusal}
+											compactBlocked={Boolean(durableTurn)}
+											draftSessionId={draftPersistenceAvailable && !queueEdit ? draftScope.sessionId : undefined}
+											draftSessionIncarnation={draftPersistenceAvailable ? draftScope.incarnation : undefined}
+											// Kept when drafts cannot be saved, so a follow-up from the new chat page still arrives.
+											handoffSessionId={queueEdit ? undefined : draftScope.sessionId}
+											assetBaseUrl={assetBaseUrl}
+											assetSessionId={assetSessionId ?? snapshot.sessionId}
+											remoteHost={Boolean(activeRemoteHostId)}
+											acceptedClientMessageIds={acceptedClientMessageIds}
+											parkUnsentSends={parkUnsentSends}
+										/>}
+									</div>
+									{conversationEmpty && composerTray ? <div className="chat-composer-tray flex items-center">{composerTray}</div> : null}
+									{compactStartup ? <OrchestratorStartupStatus {...compactStartup} /> : null}
+									{draftNotice}
 								</div>
-								{conversationEmpty && composerTray ? <div className="chat-composer-tray flex items-center">{composerTray}</div> : null}
-								{compactStartup ? <OrchestratorStartupStatus {...compactStartup} /> : null}
-								{draftNotice}
 							</div>
-						</div>
+						)}
 					</div>
 				</HoldWhileHidden>
 				</div>
