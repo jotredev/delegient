@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
 import { demoEvents, demoMcpUsage, demoServers, demoToolCalls, demoToolCapabilities } from "../../../dev/workflow-demo-panels";
+import { formatClockTime } from "../../../lib/format-clock";
 import type { ToolCall } from "../../../lib/workflow-panel-model";
 import { TooltipProvider } from "../../ui/tooltip";
 
@@ -98,12 +99,16 @@ describe("WorkerActivityTab", () => {
 		expect(mcp).not.toHaveTextContent(/\d{2}:\d{2}/);
 	});
 
-	it("shows servers on and off with their address and hours (#42 on, #43 off)", async () => {
+	// The start time carries its date when it falls on the day before, so the clock is fixed on both sides of midnight UTC.
+	it.each(["00:15", "12:00"])("shows servers on and off with their address and hours (#42 on, #43 off) at %s UTC", async (time) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(`2027-01-01T${time}:00Z`));
+		const startedAt = demoServers("midflight", "worker-42", Date.now())[0]?.startedAt as string;
 		const first = show(42);
 		const on = await screen.findByTestId("server-row");
 		expect(on).toHaveTextContent("On");
 		expect(on).toHaveTextContent("http://localhost:5173/");
-		expect(on).toHaveTextContent(/since \d/);
+		expect(on).toHaveTextContent(`since ${formatClockTime(startedAt)}`);
 		expect(on).toHaveTextContent("Time");
 		first.unmount();
 		show(43);
