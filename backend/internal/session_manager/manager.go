@@ -3485,17 +3485,25 @@ type KillResult struct {
 
 // Kill waits for workspace retirement for internal callers that depend on it.
 func (m *Manager) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
-	result, err := m.kill(ctx, id, false)
+	result, err := m.kill(ctx, id, false, false)
+	return result.Freed, err
+}
+
+// KillIfIdle is Kill for a session believed to have no agent. Once it holds the
+// session's operation it looks again, and with an agent on it, or none it can
+// rule out, it closes nothing: ErrAgentRunning or ErrAgentStateUnknown.
+func (m *Manager) KillIfIdle(ctx context.Context, id domain.SessionID) (bool, error) {
+	result, err := m.kill(ctx, id, false, true)
 	return result.Freed, err
 }
 
 // RequestKill stops the agent and persists terminal intent before returning.
 // Configured cleanup commands use the daemon's existing background workers.
 func (m *Manager) RequestKill(ctx context.Context, id domain.SessionID) (KillResult, error) {
-	return m.kill(ctx, id, true)
+	return m.kill(ctx, id, true, false)
 }
 
-func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundCleanup bool) (KillResult, error) {
+func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundCleanup, onlyIdle bool) (KillResult, error) {
 	// Teardown deliberately stops riding the caller's context. Kill runs a
 	// sequence (stop the agent, tear the controller down, mark the row
 	// terminated, drop the worktree) where being cancelled partway leaves a session
@@ -3511,8 +3519,11 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 	}
 	ctx, cancelTeardown := context.WithTimeout(context.WithoutCancel(ctx), budget)
 	defer cancelTeardown()
-	if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
-		return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+	// A conditional close cancels a start only after it has looked.
+	if !onlyIdle {
+		if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+		}
 	}
 
 	if err := m.beginKillOperation(ctx, id); err != nil {
@@ -3527,6 +3538,15 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 			releaseOperation()
 		}
 	}()
+
+	if onlyIdle {
+		if err := m.requireIdle(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: %w", id, err)
+		}
+		if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+		}
+	}
 
 	if active, err := m.hasActiveInterfaceTransition(ctx, id); err != nil {
 		return KillResult{}, fmt.Errorf("kill %s: interface transition: %w", id, err)

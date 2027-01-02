@@ -349,7 +349,7 @@ func (s *Service) DeleteOrchestrator(ctx context.Context, id domain.SessionID, o
 		}
 	}
 	if !orchestrator.IsTerminated {
-		if _, err := s.kill(ctx, id); err != nil {
+		if _, err := s.kill(ctx, id, s.manager.Kill); err != nil {
 			return err
 		}
 	}

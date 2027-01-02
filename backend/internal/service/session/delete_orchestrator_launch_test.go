@@ -13,7 +13,7 @@ import (
 
 type launchInto struct{ id domain.SessionID }
 
-func (launchInto) Kill(context.Context, domain.SessionID) (bool, error) {
+func (launchInto) KillIfIdle(context.Context, domain.SessionID) (bool, error) {
 	return false, nil
 }
 

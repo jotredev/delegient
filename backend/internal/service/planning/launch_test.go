@@ -81,12 +81,12 @@ func (w *launchWorld) build() {
 	w.queue.SetPlanCheck(w.f.svc.QueuedPlanImplemented)
 }
 
-func (w *launchWorld) Kill(_ context.Context, id domain.SessionID) (bool, error) {
+func (w *launchWorld) KillIfIdle(_ context.Context, id domain.SessionID) (bool, error) {
 	if w.killErr != nil {
 		return false, w.killErr
 	}
 	w.end(id)
-	return true, nil
+	return false, nil
 }
 
 func (w *launchWorld) SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error) {

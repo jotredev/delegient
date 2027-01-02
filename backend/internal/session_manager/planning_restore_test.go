@@ -30,6 +30,22 @@ type planHarness struct {
 	launch    func(requestID string) planning.LaunchResult
 	tryLaunch func(requestID string) (planning.LaunchResult, error)
 	status    func() string
+	// beforeClose is what happens just before a launch closes a dead session.
+	beforeClose *func()
+}
+
+// betweenLookAndClose runs then after planning has seen no agent and before the
+// session is closed.
+type betweenLookAndClose struct {
+	*sessionsvc.Service
+	then *func()
+}
+
+func (b betweenLookAndClose) KillIfIdle(ctx context.Context, id domain.SessionID) (bool, error) {
+	if then := *b.then; then != nil {
+		then()
+	}
+	return b.Service.KillIfIdle(ctx, id)
 }
 
 func newPlanHarness(t *testing.T) planHarness {
@@ -42,7 +58,10 @@ func newPlanHarness(t *testing.T) planHarness {
 		Store: h.Store, Sessions: sessions, Projects: queueProjects{h.Store}, ClientRequests: h.Store,
 		Log: slog.New(slog.DiscardHandler),
 	})
-	launcher := planning.NewLauncher(plans, planning.LaunchDeps{Store: h.Store, Sessions: sessions, Queue: queue})
+	beforeClose := new(func())
+	launcher := planning.NewLauncher(plans, planning.LaunchDeps{
+		Store: h.Store, Sessions: betweenLookAndClose{sessions, beforeClose}, Queue: queue,
+	})
 	sessions.SetPlanningChats(plans)
 
 	idea, err := plans.CreateIdea(ctx, h.Project, planning.IdeaInput{Title: "Alpha", Body: "alpha", Locale: "es"}, planning.Actor{})
@@ -75,7 +94,7 @@ func newPlanHarness(t *testing.T) planHarness {
 		return view.Status
 	}
 
-	return planHarness{StartHarness: h, sessions: sessions, launch: launch, tryLaunch: tryLaunch, status: status}
+	return planHarness{StartHarness: h, beforeClose: beforeClose, sessions: sessions, launch: launch, tryLaunch: tryLaunch, status: status}
 }
 
 // A worker launched from a plan fails to start, is closed and is restored: its
@@ -273,6 +292,32 @@ func waitFor(t *testing.T, done func() bool) {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out")
 		}
+	}
+}
+
+// The switch lands after the last look and finishes before the close.
+func TestAnAgentSwitchedInJustBeforeTheCloseIsKept(t *testing.T) {
+	ctx := context.Background()
+	h := newPlanHarness(t)
+	session := failedStart(t, h, false)
+	h.FailDrain.Store(false)
+	h.RefuseResume.Store(true)
+	*h.beforeClose = func() {
+		*h.beforeClose = nil
+		if err := h.Chat.SwitchProvider(ctx, session, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessClaudeCode}); err != nil {
+			t.Fatalf("switch agent: %v", err)
+		}
+	}
+
+	if got := h.launch("r2").SessionID; got != session {
+		t.Fatalf("launching again gave %q, want %q", got, session)
+	}
+	all, err := h.Store.ListSessions(ctx, h.Project)
+	if err != nil || len(all) != 1 || all[0].IsTerminated {
+		t.Fatalf("sessions = %+v, %v; want only the switched one", all, err)
+	}
+	if !h.Chat.HasLiveChatController(session) {
+		t.Fatal("the switched agent was stopped")
 	}
 }
 

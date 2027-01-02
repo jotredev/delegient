@@ -41,8 +41,9 @@ type LaunchStore interface {
 // LaunchSessions starts orchestrators and workers and says where a project's
 // issues live.
 type LaunchSessions interface {
-	// Kill closes a session whose start failed, freeing its worker place.
-	Kill(ctx context.Context, id domain.SessionID) (bool, error)
+	// KillIfIdle closes a session whose start failed, freeing its worker place,
+	// unless it finds an agent on it, which it reports.
+	KillIfIdle(ctx context.Context, id domain.SessionID) (running bool, err error)
 	SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error)
 	Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error)
 	ProjectTrackerRepo(ctx context.Context, project domain.ProjectID) (domain.TrackerRepo, error)
@@ -365,9 +366,18 @@ func (l *Launcher) closeDead(ctx context.Context, launches []domain.PlanningLaun
 		} else if working {
 			return &launch, nil
 		}
-		if _, err := l.sessions.Kill(ctx, rec.ID); err != nil {
+		// An agent can come up after the look above, so closing looks again.
+		running, err := l.sessions.KillIfIdle(ctx, rec.ID)
+		if errors.Is(err, sessionsvc.ErrAgentStateUnknown) {
+			l.log.Warn("planning: check the agent of a session", "session", rec.ID, "error", err)
+			return nil, errStateUnknown()
+		}
+		if err != nil {
 			l.log.Warn("planning: close a start that did not finish", "session", rec.ID, "error", err)
 			return nil, apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "An earlier session whose start did not finish could not be closed, so nothing was launched. Close it and try again", nil)
+		}
+		if running {
+			return &launch, nil
 		}
 	}
 	return nil, nil
@@ -456,6 +466,10 @@ func (s *Service) liveLaunch(ctx context.Context, launches []domain.PlanningLaun
 
 const stateUnknownCode = "PLANNING_SESSION_STATE_UNKNOWN"
 
+func errStateUnknown() error {
+	return apierr.Conflict(stateUnknownCode, "Delegient could not tell whether an earlier session's agent is still running, so nothing was launched. Try again", nil)
+}
+
 func isStateUnknown(err error) bool {
 	var apiErr *apierr.Error
 	return errors.As(err, &apiErr) && apiErr.Code == stateUnknownCode
@@ -474,7 +488,7 @@ func (s *Service) atWork(ctx context.Context, rec domain.SessionRecord) (bool, e
 	running, err := s.sessions.AgentRunning(ctx, rec.ID)
 	if err != nil {
 		s.log.Warn("planning: check the agent of a session", "session", rec.ID, "error", err)
-		return true, apierr.Conflict(stateUnknownCode, "Delegient could not tell whether an earlier session's agent is still running, so nothing was launched. Try again", nil)
+		return true, errStateUnknown()
 	}
 	return running, nil
 }

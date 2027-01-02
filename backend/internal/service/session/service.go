@@ -1585,17 +1585,43 @@ func restoreModeView(mode sessionmanager.RestoreMode) RestoreModeView {
 
 // Kill delegates terminal intent and teardown to the internal manager.
 func (s *Service) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
-	freed, err := s.kill(ctx, id)
+	freed, err := s.kill(ctx, id, s.manager.Kill)
 	if err == nil {
 		s.reclaimBuildCache(ctx, id)
 	}
 	return freed, err
 }
 
-func (s *Service) kill(ctx context.Context, id domain.SessionID) (bool, error) {
+// ErrAgentStateUnknown is KillIfIdle not being able to check for an agent.
+var ErrAgentStateUnknown = sessionmanager.ErrAgentStateUnknown
+
+// KillIfIdle closes the session unless an agent runs on it, which it reports.
+// Nothing is closed then, nor when that cannot be told.
+func (s *Service) KillIfIdle(ctx context.Context, id domain.SessionID) (running bool, err error) {
+	closer, ok := s.manager.(interface {
+		KillIfIdle(context.Context, domain.SessionID) (bool, error)
+	})
+	if !ok {
+		return false, ErrAgentStateUnknown
+	}
+	_, err = s.kill(ctx, id, closer.KillIfIdle)
+	switch {
+	case errors.Is(err, sessionmanager.ErrAgentRunning):
+		return true, nil
+	case err == nil:
+		s.reclaimBuildCache(ctx, id)
+	}
+	return false, err
+}
+
+func (s *Service) kill(ctx context.Context, id domain.SessionID, end func(context.Context, domain.SessionID) (bool, error)) (bool, error) {
 	s.cancelTitleRefinement(id)
 	before, live := s.liveSessionBeforeEnd(ctx, id)
-	freed, err := s.manager.Kill(ctx, id)
+	freed, err := end(ctx, id)
+	// A refused conditional close is not a failed one: nothing was attempted.
+	if errors.Is(err, sessionmanager.ErrAgentRunning) || errors.Is(err, sessionmanager.ErrAgentStateUnknown) {
+		return false, err
+	}
 	s.recordKillOutcome(ctx, before, live, err)
 	if err != nil {
 		apiErr := toAPIError(err)
