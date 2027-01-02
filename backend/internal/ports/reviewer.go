@@ -207,6 +207,10 @@ type ReviewTask struct {
 	TargetSHA string
 	// Rules are the project rules the reviewer checks for this run.
 	Rules []domain.ReviewRuleCheck
+	// SinceSHA and PreviousErrors make the task a re-check: only what changed
+	// since the last reviewed commit, and that its errors are resolved.
+	SinceSHA       string
+	PreviousErrors []string
 }
 
 // ReviewCommandSpec is how to launch a reviewer: the argv, any extra env, and

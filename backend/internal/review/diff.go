@@ -72,6 +72,10 @@ func (l *agentLauncher) writeDiffs(ctx context.Context, spec LaunchSpec, dir str
 			diffs = append(diffs, reviewDiff{RunID: task.RunID, PRURL: task.PRURL, Head: task.TargetSHA})
 		}
 	}
+	since := map[string]string{}
+	for _, task := range spec.ReviewQueue {
+		since[task.RunID] = task.SinceSHA
+	}
 	var prs []domain.PullRequest
 	listErr := errors.New("pull request details are not available")
 	if l.prs != nil {
@@ -104,11 +108,20 @@ func (l *agentLauncher) writeDiffs(ctx context.Context, spec LaunchSpec, dir str
 			}
 			break
 		}
+		// A re-check diffs from the last reviewed commit, unless history was
+		// rewritten under it: then the whole change is reviewed again.
+		if sha := since[task.RunID]; sha != "" && isAncestor(ctx, spec.WorkspacePath, sha, task.Head) {
+			bases = []string{sha}
+		}
 		diff := writeReviewDiff(ctx, spec.WorkspacePath, bases, task.Head, filepath.Join(dir, "diff-"+task.RunID+".patch"))
 		diff.RunID, diff.PRURL = task.RunID, task.PRURL
 		diffs[i] = diff
 	}
 	return diffs
+}
+
+func isAncestor(ctx context.Context, repo, ancestor, head string) bool {
+	return diffGit{repo: repo}.run(ctx, io.Discard, "merge-base", "--is-ancestor", ancestor, head) == nil
 }
 
 // writeReviewDiff writes the diff from the merge base of the first resolvable

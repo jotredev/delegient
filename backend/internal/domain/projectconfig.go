@@ -116,13 +116,43 @@ type ProjectConfig struct {
 	// spawns past it (see WorkerLimit).
 	MaxParallelWorkers *int `json:"maxParallelWorkers,omitempty"`
 
-	// WorkersRequestReview changes what worker sessions are told about AO's
-	// native reviewer. When set, a worker requests an AO review of its own PR
-	// (`delegient review trigger`) once the PR is pushed and verified, and again after
-	// each fix it pushes. When unset (the default), workers are still taught
-	// the feature but check with the user or orchestrator before using it.
-	// Read at spawn, when the worker prompt is built.
+	// ReviewRounds caps the correction rounds of a work: one correction plus
+	// its check. Nil means DefaultReviewRounds and 0 means unlimited; any other
+	// value must be in AllowedReviewRounds.
+	ReviewRounds *int `json:"reviewRounds,omitempty"`
+
+	// AutoMerge lets Delegient itself integrate its own work into the default
+	// branch once the review approved and CI passed. It never lets an agent
+	// merge. Off by default.
+	AutoMerge bool `json:"autoMerge,omitempty"`
+
+	// WorkersRequestReview is the retired "workers request a built-in review"
+	// setting. It is still accepted from older clients and Cloud projects, and
+	// Normalized turns it into AutoReview.
 	WorkersRequestReview bool `json:"workersRequestReview,omitempty"`
+}
+
+// DefaultReviewRounds is the round limit of a project that sets none.
+const DefaultReviewRounds = 3
+
+// AllowedReviewRounds lists the values ReviewRounds accepts; 0 is unlimited.
+var AllowedReviewRounds = []int{0, 1, 3, 5}
+
+// ReviewRoundLimit reports the correction rounds allowed; 0 is unlimited.
+func (c ProjectConfig) ReviewRoundLimit() int {
+	if c.ReviewRounds == nil {
+		return DefaultReviewRounds
+	}
+	return *c.ReviewRounds
+}
+
+// Normalized rewrites retired settings into the ones that replaced them.
+func (c ProjectConfig) Normalized() ProjectConfig {
+	if c.WorkersRequestReview {
+		c.AutoReview = true
+		c.WorkersRequestReview = false
+	}
+	return c
 }
 
 // ContainerReapConfig is the project-level opt-out for #2652's Docker
@@ -297,6 +327,9 @@ func (c ProjectConfig) Validate() error {
 	}
 	if c.MaxParallelWorkers != nil && !slices.Contains(AllowedMaxParallelWorkers, *c.MaxParallelWorkers) {
 		return fmt.Errorf("maxParallelWorkers: %d is not one of 1, 3, 5, 10, 20 or 0 (unlimited)", *c.MaxParallelWorkers)
+	}
+	if c.ReviewRounds != nil && !slices.Contains(AllowedReviewRounds, *c.ReviewRounds) {
+		return fmt.Errorf("reviewRounds: %d is not one of 1, 3, 5 or 0 (unlimited)", *c.ReviewRounds)
 	}
 	for name, override := range c.PortOverrides {
 		if !validEnvName(name) || (override != "move" && override != "keep") {

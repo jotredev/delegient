@@ -34,3 +34,9 @@ var ErrIssueNotCreated = errors.New("tracker: the issue was not created")
 type IssueCreator interface {
 	CreateIssue(ctx context.Context, repo domain.TrackerRepo, title, body string) (domain.Issue, error)
 }
+
+// SubIssueLinker files an issue under a parent as its native sub-issue. It is
+// optional.
+type SubIssueLinker interface {
+	LinkSubIssue(ctx context.Context, repo domain.TrackerRepo, parent, child int) error
+}

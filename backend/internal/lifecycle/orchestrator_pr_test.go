@@ -44,76 +44,44 @@ func TestOrchestratorIsNeverEndedByItsFinalPR(t *testing.T) {
 	}
 }
 
-func TestFinalPRFindingsReachTheOrchestratorOnceToHandOut(t *testing.T) {
+// Delivery with a split issue: nothing about the final PR reaches the
+// orchestrator; Delegient launches a worker for it.
+func TestFinalPRFeedbackNeverReachesTheOrchestrator(t *testing.T) {
 	m, st, msg := orchestratorWithPR(t)
 	st.comments["pr1"] = []domain.PullRequestComment{
 		{ID: "1", ThreadID: "T1", Author: "alice", File: "foo.go", Line: 12, Body: "fix this", AutoInjectReview: true},
 	}
-	o := ports.PRObservation{Fetched: true, URL: "pr1", Review: domain.ReviewChangesRequest}
+	st.reviews["pr1"] = []domain.PullRequestReview{
+		{ID: "r1", Author: "alice", State: domain.ReviewChangesRequest, Body: "handle the error", AutoInjectReview: true},
+	}
+	o := ports.PRObservation{
+		Fetched: true, URL: "pr1", CI: domain.CIFailing, Mergeability: domain.MergeConflicting, Review: domain.ReviewChangesRequest,
+		Checks: []ports.PRCheckObservation{{Name: "build", Status: domain.PRCheckFailed}},
+	}
 	for range 2 {
 		if err := m.ApplyPRObservation(ctx, "orch", o); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(msg.msgs) != 1 {
-		t.Fatalf("want the finding once, got %v", msg.msgs)
-	}
-	assertContains(t, msg.msgs[0], "fix this", "Thread ID: T1", "final PR", "Do not fix", "worker")
-	if strings.Contains(msg.msgs[0], "push fixes") {
-		t.Fatalf("orchestrator told to push:\n%s", msg.msgs[0])
+	if len(msg.msgs) != 0 {
+		t.Fatalf("orchestrator received feedback: %v", msg.msgs)
 	}
 }
 
-func TestFinalPRCIAndConflictNoticesAskToHandOut(t *testing.T) {
-	m, _, msg := orchestratorWithPR(t)
-	o := ports.PRObservation{
-		Fetched: true, URL: "pr1", CI: domain.CIFailing, Mergeability: domain.MergeConflicting,
-		Checks: []ports.PRCheckObservation{{Name: "build", Status: domain.PRCheckFailed}},
-	}
-	if err := m.ApplyPRObservation(ctx, "orch", o); err != nil {
-		t.Fatal(err)
-	}
-	all := strings.Join(msg.msgs, "\n---\n")
-	assertContains(t, all, "Failed: build", "delegient pr sync", "Do not fix", "worker")
-	for _, forbidden := range []string{"push again", "Rebase onto"} {
-		if strings.Contains(all, forbidden) {
-			t.Fatalf("orchestrator told to %q:\n%s", forbidden, all)
-		}
-	}
-}
-
-func TestFinalPRReviewDoneNoticeNamesTheOrchestratorAsReceiver(t *testing.T) {
+// Only a review the person had the orchestrator ask for reports back to it.
+func TestRequestedReviewTellsTheOrchestratorToOnlyRelayIt(t *testing.T) {
 	m, st, msg := newNoticeManager(t)
 	rec := working("w-1")
 	rec.Kind = domain.KindOrchestrator
 	st.sessions["w-1"] = rec
 	st.runs = []domain.ReviewRun{doneRun("run-1", domain.ReviewRunCompleted, domain.VerdictChangesRequested, "555", "")}
 	st.reviews[donePR] = []domain.PullRequestReview{observedReview("555")}
-	if err := m.DeliverReviewDoneNotices(ctx, "w-1"); err != nil {
-		t.Fatal(err)
-	}
-	if len(msg.msgs) != 1 {
-		t.Fatalf("want one done message, got %v", msg.msgs)
-	}
-	assertContains(t, msg.msgs[0], "Delegient review done: changes requested", "hand each finding to the worker")
-}
-
-func TestFinalPRChangeRequestAsksOnceToDelegate(t *testing.T) {
-	m, st, msg := orchestratorWithPR(t)
-	st.reviews["pr1"] = []domain.PullRequestReview{
-		{ID: "r1", Author: "alice", State: domain.ReviewChangesRequest, Body: "handle the error", AutoInjectReview: true},
-	}
-	o := ports.PRObservation{Fetched: true, URL: "pr1", Review: domain.ReviewChangesRequest}
 	for range 2 {
-		if err := m.ApplyPRObservation(ctx, "orch", o); err != nil {
+		if err := m.DeliverReviewDoneNotices(ctx, "w-1"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(msg.msgs) != 1 {
-		t.Fatalf("want the change request once, got %v", msg.msgs)
-	}
-	assertContains(t, msg.msgs[0], "handle the error", "final PR", "Do not fix it yourself", "hand each finding to the worker")
-	if strings.Contains(msg.msgs[0], "and push") {
-		t.Fatalf("orchestrator told to push:\n%s", msg.msgs[0])
+	if len(msg.msgs) != 1 || !strings.Contains(msg.msgs[0], "do nothing else about it") || strings.Contains(msg.msgs[0], "hand each finding") {
+		t.Fatalf("messages = %q", msg.msgs)
 	}
 }

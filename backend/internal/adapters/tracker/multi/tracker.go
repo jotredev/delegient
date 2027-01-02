@@ -85,6 +85,19 @@ func (m *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, titl
 
 var _ ports.IssueCreator = (*Tracker)(nil)
 
+// LinkSubIssue delegates to the sub-tracker matching repo.Provider, and does
+// nothing for a provider without sub-issues.
+func (m *Tracker) LinkSubIssue(ctx context.Context, repo domain.TrackerRepo, parent, child int) error {
+	t, err := m.resolve(string(repo.Provider))
+	if err != nil {
+		return err
+	}
+	if linker, ok := t.(ports.SubIssueLinker); ok {
+		return linker.LinkSubIssue(ctx, repo, parent, child)
+	}
+	return nil
+}
+
 // Preflight probes every registered sub-tracker. The first error is
 // returned, but all trackers are probed so a transient failure from one
 // does not mask a successful verification from another. When no

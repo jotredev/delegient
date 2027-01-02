@@ -1344,6 +1344,22 @@ type UsageTierRepair struct {
 	UsageSourceID int64
 }
 
+type WorkFlow struct {
+	PRURL           string
+	ProjectID       string
+	SessionID       string
+	FixKey          string
+	FixHeadSha      string
+	FixNumber       int64
+	FixIssue        int64
+	FixRequestedAt  sql.NullTime
+	CIFixes         int64
+	ReadyNotified   int64
+	StopKey         string
+	MergeAttemptSha string
+	UpdatedAt       time.Time
+}
+
 type WorkerSpawnQueue struct {
 	ID            int64
 	ProjectID     string
@@ -1355,19 +1371,20 @@ type WorkerSpawnQueue struct {
 }
 
 type WorkflowNode struct {
-	ID              string
-	PlanID          string
-	Kind            string
-	Position        int64
-	SubIssueNumber  int64
-	SubIssueURL     string
-	SubIssueTitle   string
-	Branch          string
-	WorkerSessionID sql.NullString
-	EstimateSeconds sql.NullInt64
-	Fingerprint     string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID               string
+	PlanID           string
+	Kind             string
+	Position         int64
+	SubIssueNumber   int64
+	SubIssueURL      string
+	SubIssueTitle    string
+	Branch           string
+	WorkerSessionID  sql.NullString
+	EstimateSeconds  sql.NullInt64
+	Fingerprint      string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	AddedByDelegient int64
 }
 
 type WorkflowNodeBrief struct {

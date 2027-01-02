@@ -142,8 +142,11 @@ type projectConfig struct {
 	// MaxParallelWorkers must round-trip so a CLI edit of another field keeps
 	// the project's worker limit.
 	MaxParallelWorkers *int `json:"maxParallelWorkers,omitempty"`
-	// WorkersRequestReview must round-trip through set-config so a CLI edit
-	// of another field never silently turns it off.
+	// The correction rounds and automatic integration round-trip so a CLI
+	// edit of another field never resets them.
+	ReviewRounds *int `json:"reviewRounds,omitempty"`
+	AutoMerge    bool `json:"autoMerge,omitempty"`
+	// WorkersRequestReview is retired; the daemon turns it into automatic review.
 	WorkersRequestReview bool             `json:"workersRequestReview,omitempty"`
 	Reviewers            []reviewerConfig `json:"reviewers,omitempty"`
 }

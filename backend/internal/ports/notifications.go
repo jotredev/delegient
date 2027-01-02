@@ -10,6 +10,9 @@ import (
 // not an HTTP DTO; lifecycle fills it from facts it already has after the
 // underlying session/PR state write succeeds.
 type NotificationIntent struct {
+	// Title and Body replace the wording derived from Type when set.
+	Title string
+	Body  string
 	Type      domain.NotificationType
 	SessionID domain.SessionID
 	ProjectID domain.ProjectID

@@ -1,0 +1,90 @@
+package lifecycle
+
+import (
+	"context"
+	"slices"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+// projectReader is the optional store read behind the project's flow settings.
+type projectReader interface {
+	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
+}
+
+func (m *Manager) projectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool, error) {
+	store, ok := m.store.(projectReader)
+	if !ok {
+		return domain.ProjectConfig{}, false, nil
+	}
+	project, found, err := store.GetProject(ctx, string(id))
+	return project.Config, found, err
+}
+
+// planReader is the optional store read that tells a part of an issue.
+type planReader interface {
+	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
+}
+
+// flowSendsReadyNotice reports that the work flow, not the PR observation,
+// says when this session's work is ready to integrate.
+func (m *Manager) flowSendsReadyNotice(rec domain.SessionRecord, targetBranch string) bool {
+	ctx := context.Background()
+	config, ok, err := m.projectConfig(ctx, rec.ProjectID)
+	if err != nil || !ok {
+		return false
+	}
+	// A part Delegient joins by itself is not the person's to integrate.
+	if store, ok := m.store.(planReader); ok && config.AutoMergeSubPRsEnabled() {
+		plans, err := store.ListActiveWorkflowPlans(ctx)
+		if err == nil && domain.IsIssueBranch(plans, rec.ProjectID, targetBranch) {
+			return true
+		}
+	}
+	return domain.FlowNotifiesReady(rec, config)
+}
+
+// withoutHeldReviewComments drops Delegient's reviewer comments that must not
+// reach the worker because the work has no correction round left. While the
+// pass that could exhaust it is still running, everything waits. A pass a person
+// asked for is always delivered.
+func (m *Manager) withoutHeldReviewComments(ctx context.Context, rec domain.SessionRecord, prURL string, comments []domain.PullRequestComment) ([]domain.PullRequestComment, error) {
+	store, ok := m.store.(reviewRoundStore)
+	if !ok || len(comments) == 0 {
+		return comments, nil
+	}
+	config, ok, err := m.projectConfig(ctx, rec.ProjectID)
+	if err != nil || !ok {
+		return comments, err
+	}
+	runs, err := store.ListReviewRunsBySession(ctx, rec.ID)
+	if err != nil {
+		return nil, err
+	}
+	loop := domain.LoopFor(runs, prURL, config.ReviewRoundLimit())
+	if loop.Limit == 0 || loop.Round < loop.Limit {
+		return comments, nil
+	}
+	pending := slices.ContainsFunc(runs, func(r domain.ReviewRun) bool {
+		return r.PRURL == prURL && r.TriggerSource != domain.ReviewTriggerManual && r.Status.IsActive()
+	})
+	if !pending && !loop.Exhausted() {
+		return comments, nil
+	}
+	held := map[string]bool{}
+	manual := map[string]bool{}
+	for _, run := range runs {
+		if run.PRURL != prURL || run.GithubReviewID == "" {
+			continue
+		}
+		if run.TriggerSource == domain.ReviewTriggerManual {
+			manual[run.GithubReviewID] = true
+		} else {
+			held[run.GithubReviewID] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(comments), func(c domain.PullRequestComment) bool {
+		// A comment of a pass not recorded yet belongs to the one running.
+		return c.ReviewID != "" && !manual[c.ReviewID] && (held[c.ReviewID] || pending)
+	}), nil
+}

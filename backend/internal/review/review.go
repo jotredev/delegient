@@ -778,7 +778,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	})
 	queueRuns := append([]domain.ReviewRun{}, restarted...)
 	queueRuns = append(queueRuns, created...)
-	queue := reviewQueue(queueRuns)
+	queue := reviewQueue(queueRuns, runs...)
 	launchRun := queueRuns[0]
 	freshReviewer := hasConfigOverride || deniedRetry || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
@@ -1730,15 +1730,24 @@ func (e *Engine) loadRuleChecks(ctx stdctx.Context, worker domain.SessionRecord,
 	return rules, nil
 }
 
-func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
+func reviewQueue(runs []domain.ReviewRun, history ...domain.ReviewRun) []ports.ReviewTask {
 	queue := make([]ports.ReviewTask, 0, len(runs))
 	for _, run := range runs {
-		queue = append(queue, ports.ReviewTask{
+		task := ports.ReviewTask{
 			RunID:     run.ID,
 			PRURL:     run.PRURL,
 			TargetSHA: run.TargetSHA,
 			Rules:     run.RuleChecks,
-		})
+		}
+		// A person's pass is a full one; an automatic one after the first only
+		// checks the corrections.
+		if previous, ok := latestCompletedRunForOtherSHA(history, run.PRURL, run.TargetSHA); ok && run.TriggerSource != domain.ReviewTriggerManual {
+			task.SinceSHA = previous.TargetSHA
+			for _, finding := range domain.ReviewFindings(previous) {
+				task.PreviousErrors = append(task.PreviousErrors, finding.Text)
+			}
+		}
+		queue = append(queue, task)
 	}
 	return queue
 }

@@ -9918,6 +9918,7 @@ export interface components {
             agentRulesFile?: string;
             autoInjectCI?: null | boolean;
             autoInjectReview?: null | boolean;
+            autoMerge?: boolean;
             autoMergeSubPrs?: null | boolean;
             autoReview?: boolean;
             canonicalRepoURL?: string;
@@ -9935,6 +9936,7 @@ export interface components {
             };
             postCreate?: string[];
             preRemove?: string[];
+            reviewRounds?: null | number;
             reviewers?: components["schemas"]["DomainReviewerConfig"][];
             sessionPrefix?: string;
             symlinks?: string[];

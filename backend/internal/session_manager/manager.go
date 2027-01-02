@@ -7396,7 +7396,7 @@ func promptProjectContext(projectID domain.ProjectID, project domain.ProjectReco
 		DefaultBranch: cfg.DefaultBranch,
 		Path:          project.Path,
 
-		WorkersRequestReview: cfg.WorkersRequestReview,
+		AutoReview:           cfg.AutoReview,
 		WorkerLimit:          limit,
 		WorkerLimitUnlimited: unlimited,
 	}

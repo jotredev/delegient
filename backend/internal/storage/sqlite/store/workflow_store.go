@@ -88,6 +88,8 @@ func workflowNodeFromRow(r gen.WorkflowNode) domain.WorkflowNode {
 		Fingerprint:     r.Fingerprint,
 		CreatedAt:       r.CreatedAt.UTC(),
 		UpdatedAt:       r.UpdatedAt.UTC(),
+
+		AddedByDelegient: r.AddedByDelegient != 0,
 	}
 }
 
@@ -235,6 +237,13 @@ func (s *Store) UpsertWorkflowPlan(ctx context.Context, in domain.WorkflowPlanIn
 	wanted := map[int]bool{}
 	for _, n := range in.Nodes {
 		wanted[n.SubIssueNumber] = true
+	}
+	added, err := q.ListDelegientAddedNodes(ctx, row.ID)
+	if err != nil {
+		return domain.WorkflowPlan{}, fmt.Errorf("list added workflow nodes: %w", err)
+	}
+	for _, n := range added {
+		wanted[int(n)] = true
 	}
 	for _, n := range existing {
 		if wanted[int(n.SubIssueNumber)] {
