@@ -59,7 +59,7 @@ func TestManagerRecordsStartAndStop(t *testing.T) {
 	rec := newFakeRecorder()
 	manager.SetRecorder(rec)
 
-	status, err := manager.Start(context.Background(), "ao-1", workspace, "", nil)
+	status, err := manager.Start(context.Background(), "ao-1", "", workspace, "", nil)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestManagerRecordsCrashAsExited(t *testing.T) {
 	t.Cleanup(manager.Close)
 	rec := newFakeRecorder()
 	manager.SetRecorder(rec)
-	if _, err := manager.Start(context.Background(), "ao-1", workspace, "", nil); err != nil {
+	if _, err := manager.Start(context.Background(), "ao-1", "", workspace, "", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	select {
@@ -110,7 +110,7 @@ func TestRecorderErrorDoesNotFailStart(t *testing.T) {
 	rec := newFakeRecorder()
 	rec.startErr = errors.New("database is locked")
 	manager.SetRecorder(rec)
-	status, err := manager.Start(context.Background(), "ao-1", workspace, "", nil)
+	status, err := manager.Start(context.Background(), "ao-1", "", workspace, "", nil)
 	if err != nil || status.State != StateReady {
 		t.Fatalf("a failing recorder must not fail the start: %v %+v", err, status)
 	}

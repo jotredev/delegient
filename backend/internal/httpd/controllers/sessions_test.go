@@ -192,6 +192,7 @@ type fakeManagedPreviewServer struct {
 	startErr       error
 	startName      string
 	startWorkspace string
+	startProject   domain.ProjectID
 	stopCalls      int
 	onStop         func()
 }
@@ -216,10 +217,12 @@ func (f *fixedShellPreviewCapability) ValidPreviewCapability(_ context.Context, 
 func (f *fakeManagedPreviewServer) Start(
 	_ context.Context,
 	sessionID domain.SessionID,
+	copyProject domain.ProjectID,
 	workspacePath string,
 	configurationName string,
 	projectEnv map[string]string,
 ) (previewserver.Status, error) {
+	f.startProject = copyProject
 	f.startName = configurationName
 	f.startWorkspace = workspacePath
 	f.startEnv = projectEnv
@@ -6199,4 +6202,26 @@ func TestSessionsAPI_StreamWorkspaceChangesReportsIssueCopyUpdates(t *testing.T)
 		}
 	}
 	t.Fatalf("no change event: %v", scanner.Err())
+}
+
+func TestSessionsAPI_ManagedPreviewNamesTheCopyOnlyForAWorker(t *testing.T) {
+	for _, tc := range []struct {
+		kind domain.SessionKind
+		want bool
+	}{{domain.KindWorker, true}, {domain.KindOrchestrator, false}} {
+		svc := newFakeSessionService()
+		session := svc.sessions["ao-1"]
+		session.Kind = tc.kind
+		svc.sessions["ao-1"] = session
+		managed := &fakeManagedPreviewServer{status: previewserver.Status{State: previewserver.StateReady, TargetKind: previewserver.TargetAPI}}
+		srv := newSessionTestServerWithPreview(t, svc, managed)
+		_, status, _ := doRequest(t, srv, http.MethodPost, "/api/v1/sessions/ao-1/preview/server", `{}`)
+		var want domain.ProjectID
+		if tc.want {
+			want = session.ProjectID
+		}
+		if status != http.StatusOK || managed.startProject != want || session.ProjectID == "" {
+			t.Fatalf("%s: status=%d copy project=%q, want %q", tc.kind, status, managed.startProject, want)
+		}
+	}
 }
