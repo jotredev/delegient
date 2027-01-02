@@ -323,6 +323,10 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 				t := d.OpenedAt.UTC()
 				view.OpenedAt = &t
 			}
+			if !d.ChecksObservedAt.IsZero() {
+				t := d.ChecksObservedAt.UTC()
+				view.ChecksObservedAt = &t
+			}
 			if d.HasChanges {
 				view.Changes = &ChangesView{Files: d.Files, Additions: d.Additions, Deletions: d.Deletions}
 			}

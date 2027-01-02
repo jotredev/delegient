@@ -5,6 +5,7 @@ import { CloseButton } from "../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { WorkflowSelection } from "./WorkflowMapContext";
 import type { PanelLayout } from "./panel/PanelFrame";
+import { CiPanel } from "./panel/CiPanel";
 import { EndPanel } from "./panel/EndPanel";
 import { FinalPrPanel } from "./panel/FinalPrPanel";
 import { IssuePanel } from "./panel/IssuePanel";
@@ -30,6 +31,7 @@ export function useSelectedNodeTitle(plan: WorkflowPlan, nodeId: string): string
 	if (nodeId === mapId.issue) return `#${plan.issue.number} ${plan.issue.title}`;
 	if (nodeId === mapId.final) return t("workflow.final.title", { branch: plan.defaultBranch });
 	if (nodeId === mapId.review) return t("workflow.reviewer.finalTitle", { number: plan.issue.number });
+	if (nodeId === mapId.ci) return t("workflow.ci.card.name", { number: plan.issue.number });
 	if (nodeId === mapId.sync) return t("workflow.sync.title");
 	if (nodeId === mapId.end) return t(plan.status === "integrated" ? "workflow.end.done" : "workflow.end.pending");
 	for (const node of plan.nodes) {
@@ -45,6 +47,7 @@ export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, onOpen
 	}
 	if (selection.nodeId === mapId.final) return <FinalPrPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	if (selection.nodeId === mapId.review) return <ReviewerPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
+	if (selection.nodeId === mapId.ci) return <CiPanel layout={layout} onClose={onClose} plan={plan} />;
 	if (selection.nodeId === mapId.sync) return <SyncPanel layout={layout} onClose={onClose} plan={plan} />;
 	if (selection.nodeId === mapId.end) return <EndPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));

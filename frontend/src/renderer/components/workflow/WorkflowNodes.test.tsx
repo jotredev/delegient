@@ -8,6 +8,7 @@ import es from "../../i18n/es.json";
 import { buildWorkflowGraph, mapId } from "../../lib/workflow-graph";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 import { TooltipProvider } from "../ui/tooltip";
+import { CiNode } from "./CiNode";
 import { EndNode } from "./EndNode";
 import { FinalPrNode } from "./FinalPrNode";
 import { IssueNode } from "./IssueNode";
@@ -644,5 +645,35 @@ describe("texts from the project's workflow settings", () => {
 	])("the final PR with automatic integration %s says %s", (autoMerge, text) => {
 		renderNode(FinalPrNode, finalPlan({ autoMerge }), "final");
 		expect(screen.getByText(text)).toBeInTheDocument();
+	});
+});
+
+describe("CI card", () => {
+	const ciPlan = (statuses: string[]) => {
+		const plan = mid();
+		const checks = statuses.map((status, i) => ({ name: `job ${i}`, status, conclusion: "", url: "", commit: "c" }));
+		return { ...plan, finalPr: { ...plan.finalPr!, ci: "pending", checks } } as unknown as WorkflowPlan;
+	};
+	const rows = () => [...document.querySelectorAll("[data-workflow-checks] li")];
+
+	it("with no check says it waits and lists nothing", () => {
+		renderNode(CiNode, ciPlan([]), "ci");
+		expect(rows()).toHaveLength(0);
+	});
+
+	it("with three checks shows them all and how many passed", () => {
+		renderNode(CiNode, ciPlan(["passed", "in_progress", "queued"]), "ci");
+		expect(rows()).toHaveLength(3);
+		expect(screen.getByText("1 of 3 green")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /CI of the final PR for #40, Running/ })).toBeInTheDocument();
+		expect(screen.queryByText(/more$/)).toBeNull();
+	});
+
+	it("with more than twenty shows the failing and running ones and counts the rest", () => {
+		const statuses = [...Array<string>(20).fill("passed"), "in_progress", "failed", "failed"];
+		renderNode(CiNode, ciPlan(statuses), "ci");
+		expect(rows().map((row) => row.getAttribute("data-check-status"))).toEqual(["failed", "failed", "in_progress", "passed", "passed"]);
+		expect(screen.getByText("and 18 more")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /Failing/ })).toBeInTheDocument();
 	});
 });

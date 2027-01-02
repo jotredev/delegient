@@ -117,7 +117,11 @@ func (r *SnapshotReader) FinalPRDetails(ctx context.Context, pr domain.PRFacts) 
 	if err != nil {
 		return PRDetails{}, false, fmt.Errorf("read checks of %s: %w", pr.URL, err)
 	}
-	d := PRDetails{OpenedAt: row.CreatedAtProvider, Checks: checks}
+	// Checks of earlier commits stay stored; only the current one's count.
+	if row.HeadSHA != "" {
+		checks = slices.DeleteFunc(checks, func(c domain.PullRequestCheck) bool { return c.CommitHash != row.HeadSHA })
+	}
+	d := PRDetails{OpenedAt: row.CreatedAtProvider, Checks: checks, ChecksObservedAt: row.CIObservedAt}
 	if row.ChangedFiles > 0 || row.Additions > 0 || row.Deletions > 0 {
 		d.HasChanges, d.Files, d.Additions, d.Deletions = true, row.ChangedFiles, row.Additions, row.Deletions
 	}

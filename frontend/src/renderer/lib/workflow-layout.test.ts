@@ -52,7 +52,11 @@ describe("layoutWorkflow horizontal", () => {
 		const top = result.positions[mapId.worker("node-41")].y;
 		const bottom = result.positions[mapId.worker("node-44")].y + 100;
 		const mid = (top + bottom) / 2;
-		for (const id of ["issue", "final", mapId.review, "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
+		for (const id of ["issue", "final", "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
+		// The review and the CI share a column, stacked around that line.
+		expect(result.positions.ci.x).toBe(result.positions.review.x);
+		expect(result.positions.review.y + 100 + ROW_GAP).toBe(result.positions.ci.y);
+		expect((result.positions.review.y + result.positions.ci.y + 100) / 2).toBeCloseTo(mid);
 		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBeCloseTo(mid);
 	});
 
@@ -63,7 +67,7 @@ describe("layoutWorkflow horizontal", () => {
 		const middle = (id: string, height: number) => result.positions[id].y + height / 2;
 		const level = middle("issue", 160);
 		expect(middle("final", 90)).toBeCloseTo(level);
-		expect(middle(mapId.review, 210)).toBeCloseTo(level);
+		expect((result.positions.review.y + result.positions.ci.y + 100) / 2).toBeCloseTo(level);
 		expect(middle("sync", 130)).toBeCloseTo(level);
 		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBeCloseTo(level);
 	});

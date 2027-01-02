@@ -1,11 +1,12 @@
 import type { components } from "../../api/schema";
 import { issuePillView, reviewerCardStatus, reviewerCardView, workerPillView, type StateView } from "./workflow-presentation";
+import { ciState, ciStateView } from "./workflow-ci";
 
 export type WorkflowPlan = components["schemas"]["WorkflowPlan"];
 export type MapOrientation = "horizontal" | "vertical";
 export type WorkflowNode = components["schemas"]["WorkflowNodeResponse"];
 export type WorkflowReviewer = components["schemas"]["WorkflowReviewerResponse"];
-export type MapNodeKind = "issue" | "worker" | "reviewer" | "final" | "sync" | "end";
+export type MapNodeKind = "issue" | "worker" | "reviewer" | "ci" | "final" | "sync" | "end";
 
 export type WaitingChip = {
 	nodeId: string;
@@ -22,6 +23,7 @@ export type MapNodeData =
 	| { kind: "worker"; plan: WorkflowPlan; node: WorkflowNode; waitingOn: WaitingChip[] }
 	| { kind: "reviewer"; plan: WorkflowPlan; reviewer: WorkflowReviewer }
 	| { kind: "final"; plan: WorkflowPlan }
+	| { kind: "ci"; plan: WorkflowPlan }
 	| { kind: "sync"; plan: WorkflowPlan; node: WorkflowNode | null }
 	| { kind: "end"; plan: WorkflowPlan };
 
@@ -45,6 +47,8 @@ export const mapId = {
 	worker: (id: string) => `worker:${id}`,
 	/** The one review, of the final PR. */
 	review: "review" as const,
+	/** The CI of the final PR. */
+	ci: "ci" as const,
 	final: "final" as const,
 	sync: "sync" as const,
 	end: "end" as const,
@@ -138,9 +142,20 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		pulse: reviewer.status === "reviewing" ? "working" : "none",
 		changes: !merged && reviewer.status === "changes_requested",
 	});
+	// The CI runs beside the review: both leave the final PR and meet at the sync.
+	// Running and failing do not depend on the time.
+	const ci = ciState(plan.finalPr, 0);
+	nodes.push({ id: mapId.ci, type: "ci", data: { kind: "ci", plan }, position: { x: 0, y: 0 } });
+	edge("review:ci", mapId.final, mapId.ci, out, "in", {
+		kind: "review",
+		integrated: merged,
+		pulse: !merged && ci === "running" ? "working" : "none",
+		changes: !merged && ci === "failed",
+	});
 	// The sync-with-main node is always drawn: a ghost card when the daemon has no `sync` node.
 	nodes.push({ id: mapId.sync, type: "sync", data: { kind: "sync", plan, node: syncNode }, position: { x: 0, y: 0 } });
 	edge("tail:review-sync", mapId.review, mapId.sync, out, "in", tail);
+	edge("tail:ci-sync", mapId.ci, mapId.sync, out, "in", tail);
 	edge("tail:sync-end", mapId.sync, mapId.end, out, "in", tail);
 	nodes.push({ id: mapId.end, type: "end", data: { kind: "end", plan }, position: { x: 0, y: 0 } });
 
@@ -177,6 +192,7 @@ export function activeNodeIds(graph: WorkflowGraph): Set<string> | null {
 		let view: StateView | null = null;
 		if (data.kind === "worker") view = workerPillView(data.node);
 		else if (data.kind === "reviewer") view = reviewerCardView(reviewerCardStatus(data.reviewer, data.plan.finalPr?.state));
+		else if (data.kind === "ci") view = { ...ciStateView(ciState(data.plan.finalPr, 0)).view, labelKey: "workflow.ci.card.title", spinning: ciState(data.plan.finalPr, 0) === "running", needsYou: false };
 		else if (data.kind === "issue") view = issuePillView(data.plan);
 		else if (data.kind === "sync") {
 			if (data.node) view = workerPillView(data.node);

@@ -34342,6 +34342,11 @@ components:
           items:
             $ref: '#/components/schemas/WorkflowCheck'
           type: array
+        checksObservedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
         ci:
           enum:
           - unknown

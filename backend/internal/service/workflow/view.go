@@ -103,6 +103,10 @@ type FinalPRView struct {
 	OpenedAt *time.Time `json:"openedAt,omitempty"`
 	// Checks lists the PR's CI checks as last observed. Absent when none.
 	Checks []CheckView `json:"checks,omitempty"`
+	// ChecksObservedAt is when the CI of the current commit was last seen to
+	// change, which tells "no check yet" from "nothing checks it". Absent when
+	// unknown.
+	ChecksObservedAt *time.Time `json:"checksObservedAt,omitempty"`
 	// Changes is the PR's accumulated change size, absent until observed.
 	Changes *ChangesView `json:"changes,omitempty"`
 }

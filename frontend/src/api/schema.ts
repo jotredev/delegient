@@ -12098,6 +12098,8 @@ export interface components {
         WorkflowFinalPR: {
             changes?: components["schemas"]["WorkflowChanges"];
             checks?: components["schemas"]["WorkflowCheck"][];
+            /** Format: date-time */
+            checksObservedAt?: null | string;
             /** @enum {string} */
             ci: "unknown" | "pending" | "passing" | "failing";
             mergeability: string;

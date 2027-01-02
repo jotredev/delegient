@@ -394,7 +394,7 @@ When several peer objects are primarily chosen or scanned—projects, settings s
 
 ### Mapa de flujo de trabajo
 
-La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como un mapa de nodos: issue, workers, PR final, revisor, sincronización con main y punto final. Reutiliza la paleta y las tarjetas del tablero (`--sb-*`). Estas excepciones están aprobadas solo para este mapa:
+La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como un mapa de nodos: issue, workers, PR final, revisor, CI, sincronización con main y punto final. Reutiliza la paleta y las tarjetas del tablero (`--sb-*`). Estas excepciones están aprobadas solo para este mapa:
 
 - **Tarjetas sin borde** sobre el tono del carril, como las del tablero. La selección es un anillo de 1,5 px. Es una excepción a «evita tarjetas con contorno»: los nodos son objetos operativos con carga propia.
 - **Cuadrícula de puntos sutil** solo en el lienzo del mapa. Indica que la superficie se desplaza y se elimina con un único componente.
@@ -403,8 +403,8 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Atribución de React Flow oculta** (licencia MIT).
 - **Tooltip plano compartido** en los controles de icono. No se usa el tooltip invertido con flecha de la maqueta.
 - **Ajuste a la vista** con mínimos de 0,8 en horizontal y 0,6 en vertical. Si el mapa no cabe, se ancla arriba a la izquierda para que la primera tarjeta se vea entera y el resto se recorre arrastrando.
-- **Un solo revisor, el del PR final** (horizontal): los workers se apilan en una columna y convergen en el PR final; la tarjeta de revisión va después, y luego sincronización y punto final. Issue, PR final, revisión, sincronización y punto final van centrados en la altura de los workers, con un mismo borde superior para que sus líneas queden rectas. En vertical, los workers bajan al PR final por el carril derecho. Ningún worker tiene tarjeta de revisión propia: las revisiones que tuviera se ven en su panel.
-- **Puntos de unión arriba** (horizontal): las conexiones salen de los lados a 24 px del borde superior, a la altura de la píldora. Siguen siendo curvas, como siempre; la del PR final a la revisión es corta.
+- **Un solo revisor, el del PR final** (horizontal): los workers se apilan en una columna y convergen en el PR final; después van la revisión y el CI, y luego sincronización y punto final. Issue, PR final, sincronización y punto final comparten una línea central a la altura de los workers, y cada tarjeta se centra en ella sea cual sea su altura, para que sus líneas queden rectas. Revisión y CI corren a la vez: se apilan en la misma columna, una encima y otra debajo de esa línea, y las dos salen del PR final y llegan a la sincronización. En vertical, los workers bajan al PR final por el carril derecho. Ningún worker tiene tarjeta de revisión propia: las revisiones que tuviera se ven en su panel.
+- **Puntos de unión a media tarjeta** (horizontal): las conexiones salen del centro de los lados de cada tarjeta, también cuando su altura cambia, y llegan al círculo del punto final a la altura de su centro. Siguen siendo curvas, como siempre.
 - **Pestaña oculta**: un panel sin tamaño no ajusta ni cambia la orientación del mapa.
 - **La tarjeta de sincronización siempre se ve**: fantasma cuando el daemon no tiene un nodo de sincronización.
 - **Pulsos con Web Animations sobre `transform`** en las líneas de los workers que trabajan y en la línea PR final→revisión mientras se revisa. No se muestran con movimiento reducido.
@@ -412,6 +412,7 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Píldoras en reposo sin tinte**: el estado inactivo es texto atenuado sobre fondo transparente, para que solo los estados con significado lleven color.
 - **Sin lazo de retorno**: pedir cambios no añade líneas; la recta PR final→revisión se pinta roja y continua.
 - **Tarjeta de revisión**: se titula «Revisión» («Revisión de #N» en su nombre accesible y en el tooltip del título). Mantiene su ancho de 176 px, más angosta que la del worker.
+- **Tarjeta del CI**: misma carcasa, píldora y tipografía que la de revisión, titulada «CI». La píldora dice en espera, corriendo, en verde, con fallos o sin CI; debajo van «N de M en verde» y hasta cinco checks, primero los que fallan y los que corren, y «y N más» para el resto. Muestra siempre los del último commit del PR final; el panel los lista todos con su enlace a GitHub. La vista previa de los ajustes usa la misma tarjeta con checks de ejemplo.
 - **Rondas como cuadritos numerados**: rojo pidió cambios, verde aprobó, azul con contorno la ronda en curso; «ronda N · commit» de la última va al lado si cabe y, si no, debajo, en cifras tabulares. Se muestran las últimas que caben; las anteriores se resumen en un `+N` que las lista en su tooltip.
 - **La revisión es la del commit actual del PR final**: sin revisión pedida dice «Sin pedir»; con el PR final ya integrado o cerrado sin veredicto, «Sin revisión». Los estados sin rondas se dicen con una frase. La píldora de la tarjeta y la del panel coinciden.
 - **Atascado**: si la revisión falla o no termina, píldora ámbar, el motivo en la línea «Siguiente» ámbar, cuántos comandos se le bloquearon (la lista va en su tooltip y en el panel) y un botón «Ver qué pasó» que abre su panel.

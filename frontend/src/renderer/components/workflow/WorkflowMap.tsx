@@ -1,3 +1,4 @@
+import { CiNode } from "./CiNode";
 import {
 	Background,
 	BackgroundVariant,
@@ -68,6 +69,7 @@ const nodeTypes: NodeTypes = {
 	issue: IssueNode,
 	worker: WorkerNode,
 	reviewer: ReviewerNode,
+	ci: CiNode,
 	final: FinalPrNode,
 	sync: SyncNode,
 	end: EndNode,

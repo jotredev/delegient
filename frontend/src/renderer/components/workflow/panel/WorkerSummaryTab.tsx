@@ -21,7 +21,7 @@ import { QueuedWorkerSection, useQueuedEntry } from "./QueuedWorkerSection";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
-const checkStatusKey: Record<PrCheck["status"], MessageKey> = {
+export const checkStatusKey: Record<PrCheck["status"], MessageKey> = {
 	passed: "workflow.ci.status.passed",
 	failed: "workflow.ci.status.failed",
 	in_progress: "workflow.ci.status.running",
@@ -33,8 +33,8 @@ const checkStatusKey: Record<PrCheck["status"], MessageKey> = {
 
 const LONG_REQUEST_CHARS = 420;
 
-function CheckStatusIcon({ status }: { status: PrCheck["status"] }) {
-	const className = "mt-0.5 size-3.5 shrink-0";
+export function CheckStatusIcon({ status, className: extra }: { status: PrCheck["status"]; className?: string }) {
+	const className = cn("mt-0.5 size-3.5 shrink-0", extra);
 	if (status === "passed") return <Check aria-hidden="true" className={cn(className, "text-(--sb-green)")} />;
 	if (status === "failed") return <CircleX aria-hidden="true" className={cn(className, "text-(--sb-coral)")} />;
 	return <Hourglass aria-hidden="true" className={cn(className, "text-muted-foreground")} />;

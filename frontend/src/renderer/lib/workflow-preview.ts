@@ -26,6 +26,8 @@ export const PREVIEW_UNLIMITED_PARTS = 12;
 export const previewParts = (workers: number) => (workers === 0 ? PREVIEW_UNLIMITED_PARTS : workers);
 
 const ISSUE = 120;
+/** Sample check names: CI job names are not translated. */
+const CHECKS = ["lint", "build", "test"];
 const FINAL_PR = 180;
 const ISSUE_BRANCH = "feat/120";
 
@@ -49,6 +51,8 @@ type Frame = {
 	/** The card that fixes the review's errors, when the sample has more than one worker. */
 	fix?: NodeShow;
 	finalPr?: "open" | "merged";
+	/** How many of the sample checks have passed; the next one runs. All of them when absent. */
+	checksPassed?: number;
 	needsYou?: boolean;
 };
 
@@ -65,18 +69,18 @@ function frames({ workers, join, autoReview, autoMerge }: PreviewSettings): Fram
 		out.push({ step: "join", ms: join ? 1600 : 2600, status: "running", parts: READY });
 		if (join) out.push({ step: "join", ms: 1600, status: "running", parts: JOINED });
 	}
-	const ready: Frame = { step: "review", ms: 2400, status: "running", parts, finalPr: "open", needsYou: true };
+	const ready: Frame = { step: "review", ms: 2400, status: "running", parts, finalPr: "open", checksPassed: 1, needsYou: true };
 	if (!autoReview) out.push(ready);
 	const asked: Review = { status: "changes_requested", verdicts: ["changes_requested"] };
 	const again: Review = { status: "reviewing", verdicts: ["changes_requested", ""] };
 	const approved: Review = { status: "approved", verdicts: ["changes_requested", "approved"] };
 	const after = { status: "running", parts: done, finalPr: "open" } as const;
 	out.push(
-		{ step: "review", ms: 2600, ...after, parts, review: { status: "reviewing", verdicts: [""] } },
-		{ step: "fix", ms: 1900, ...after, review: asked, fix: QUEUED },
-		{ step: "fix", ms: 2800, ...after, parts: single ? FIXING : done, review: asked, fix: WORKING },
-		{ step: "fix", ms: 2200, ...after, review: again, fix: done },
-		{ step: "fix", ms: 1500, ...after, review: approved, fix: done },
+		{ step: "review", ms: 2600, ...after, parts, review: { status: "reviewing", verdicts: [""] }, checksPassed: 0 },
+		{ step: "fix", ms: 1900, ...after, review: asked, fix: QUEUED, checksPassed: 2 },
+		{ step: "fix", ms: 2800, ...after, parts: single ? FIXING : done, review: asked, fix: WORKING, checksPassed: 3 },
+		{ step: "fix", ms: 2200, ...after, review: again, fix: done, checksPassed: 1 },
+		{ step: "fix", ms: 1500, ...after, review: approved, fix: done, checksPassed: 2 },
 		{ step: "integrate", ms: autoMerge ? 1900 : 3000, ...after, status: "ready", review: approved, fix: done, needsYou: !autoMerge },
 		{ step: "integrate", ms: 2800, status: "integrated", parts: done, review: approved, fix: done, finalPr: "merged" },
 	);
@@ -164,7 +168,18 @@ export function previewScenes(settings: PreviewSettings, labels: PreviewLabels, 
 				issue: { number: ISSUE, title: labels.issueTitle, branch: ISSUE_BRANCH, url: "" },
 				nodes: parts,
 				finalPr: frame.finalPr
-					? { number: FINAL_PR, state: frame.finalPr, ci: "passing", mergeability: "mergeable", reviewDecision: "", url: "" }
+					? {
+							number: FINAL_PR,
+							state: frame.finalPr,
+							ci: (frame.checksPassed ?? CHECKS.length) < CHECKS.length ? "pending" : "passing",
+							mergeability: "mergeable",
+							reviewDecision: "",
+							url: "",
+							checks: CHECKS.map((name, i) => {
+								const passed = frame.checksPassed ?? CHECKS.length;
+								return { name, status: i < passed ? "passed" : i === passed ? "in_progress" : "queued", conclusion: "", url: "", commit: "" };
+							}),
+						}
 					: null,
 				finalReview: reviewer(frame.review ?? NOT_ASKED),
 				estimateSeconds: null,
