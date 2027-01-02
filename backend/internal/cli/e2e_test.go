@@ -275,6 +275,20 @@ func TestE2E_Lifecycle(t *testing.T) {
 	if _, err := os.Stat(e.runFile); !os.IsNotExist(err) {
 		t.Fatal("run-file should be removed after stop")
 	}
+
+	// The daemon waits for orchestrator copy updates on its way out, after the
+	// run-file is gone.
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		logged, err := os.ReadFile(filepath.Join(e.dataDir, "daemon.log"))
+		if err == nil && strings.Contains(string(logged), "issue copy updates stopped") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("daemon stopped without stopping its issue copies: %v\n%s", err, logged)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func TestE2E_ShutdownGuard(t *testing.T) {
@@ -306,7 +320,7 @@ func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
 	second.dataDir = first.dataDir
 	const shutdownTimeout = 100 * time.Millisecond
 	const installerTimeout = shutdownTimeout
-	wait := 8*shutdownTimeout + installerTimeout + 18*time.Second
+	wait := 8*shutdownTimeout + installerTimeout + 23*time.Second
 	// A regressed lock would let this daemon serve forever, so bound the run.
 	ctx, cancel := context.WithTimeout(context.Background(), wait+15*time.Second)
 	defer cancel()

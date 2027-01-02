@@ -24,6 +24,13 @@ func killProcessTree(cmd *exec.Cmd) error {
 	return err
 }
 
+func terminateProcessTree(cmd *exec.Cmd, grace time.Duration) error {
+	if cmd.Process == nil {
+		return nil
+	}
+	return TerminateGroup(cmd.Process.Pid, grace)
+}
+
 // TerminateGroup asks process group pgid to exit with SIGTERM and kills what
 // is left after grace. A program that cleans up on SIGTERM gets to: Claude
 // Code stops the commands it runs in process groups of their own, which a bare

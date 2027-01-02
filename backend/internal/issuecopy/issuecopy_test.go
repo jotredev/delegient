@@ -3,6 +3,8 @@ package issuecopy
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
 const (
@@ -32,9 +35,17 @@ type fakeStore struct {
 	prs      map[domain.SessionID][]domain.PullRequest
 	replaced map[domain.SessionID][]domain.SessionID
 	prsErr   error
+	// hold, when set, runs before a session is read: it keeps an update open.
+	hold func()
 }
 
 func (f *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
+	f.mu.Lock()
+	hold := f.hold
+	f.mu.Unlock()
+	if hold != nil {
+		hold()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	rec, ok := f.sessions[id]
@@ -153,6 +164,15 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) newCopies() *Copies {
 	c := New(f.store, f.data, nil)
 	c.now = func() time.Time { return f.clock }
+	// Runs before the temporary folder goes: an update still writing there would
+	// make its removal fail.
+	f.t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := c.Stop(ctx); err != nil {
+			f.t.Errorf("updates still running: %v", err)
+		}
+	})
 	return c
 }
 
@@ -1342,4 +1362,507 @@ func TestIssueMergedIntoMain(t *testing.T) {
 	if got, ok := f.dir(orchB); ok {
 		t.Fatalf("shows %s", got)
 	}
+}
+
+// Stop is what a fixture and the daemon wait on, however the update started: it
+// outlasts it, gives up with its context and lets it move nothing afterwards.
+func TestStopWaitsForRunningUpdates(t *testing.T) {
+	starts := map[string]func(f *fixture, rec domain.SessionRecord){
+		"behind a request": func(f *fixture, rec domain.SessionRecord) {
+			f.clock = f.clock.Add(time.Minute)
+			f.copies.Dir(context.Background(), rec)
+		},
+		"direct sync": func(f *fixture, rec domain.SessionRecord) { go f.copies.Sync(context.Background(), rec.ID) },
+		"update all":  func(f *fixture, _ domain.SessionRecord) { go f.copies.UpdateAll(context.Background()) },
+	}
+	for name, start := range starts {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			path, ok := f.dir(orchA)
+			if !ok {
+				t.Fatal("no copy")
+			}
+			f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+			rec := f.rec(orchA)
+			entered, release := make(chan struct{}), make(chan struct{})
+			finish := sync.OnceFunc(func() { close(release) })
+			defer finish()
+			f.store.set(func() {
+				f.store.hold = func() {
+					entered <- struct{}{}
+					<-release
+				}
+			})
+			start(f, rec)
+			<-entered
+			f.store.set(func() { f.store.hold = nil })
+
+			bounded, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			defer cancel()
+			if err := f.copies.Stop(bounded); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("stop with an update running = %v", err)
+			}
+			finish()
+			if err := f.copies.Stop(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			f.sync(orchA)
+			wantNoFile(t, path, "second.txt")
+		})
+	}
+}
+
+// gate stops a git command where a test wants it: the command writes a line to
+// entered and reads one from release. The test keeps both named pipes open, so
+// neither side depends on which opens first.
+type gate struct {
+	entered, release string
+	in, out          *os.File
+}
+
+func newGate(t *testing.T) gate {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell and named pipes")
+	}
+	dir := t.TempDir()
+	g := gate{entered: filepath.Join(dir, "entered"), release: filepath.Join(dir, "release")}
+	if out, err := exec.Command("mkfifo", g.entered, g.release).CombinedOutput(); err != nil {
+		t.Fatalf("mkfifo: %v: %s", err, out)
+	}
+	for _, pipe := range []struct {
+		path string
+		file **os.File
+	}{{g.entered, &g.in}, {g.release, &g.out}} {
+		f, err := os.OpenFile(pipe.path, os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Closing also lets go of a command a failed test left waiting.
+		t.Cleanup(func() { _ = f.Close() })
+		*pipe.file = f
+	}
+	return g
+}
+
+// wait returns once the command says it is there.
+func (g gate) wait(t *testing.T) {
+	t.Helper()
+	got := make(chan error, 1)
+	go func() {
+		_, err := g.in.Read(make([]byte, 1))
+		got <- err
+	}()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the held command never ran")
+	}
+}
+
+// open lets the command go on.
+func (g gate) open(t *testing.T) {
+	t.Helper()
+	if _, err := g.out.WriteString("go\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// holdCheckout makes the checkout of any *.slow file wait at the gate.
+func (f *fixture) holdCheckout() gate {
+	f.t.Helper()
+	g := newGate(f.t)
+	run(f.t, f.repo, "config", "filter.hold.smudge", "echo > '"+g.entered+"'; head -n 1 '"+g.release+"' >/dev/null; cat")
+	write(f.t, filepath.Join(f.repo, ".git", "info"), "attributes", "*.slow filter=hold\n")
+	return g
+}
+
+// A download is not worth waiting for, and nothing is written after cutting it.
+func TestStopCutsADownload(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+	g := newGate(t)
+	script := filepath.Join(t.TempDir(), "upload-pack")
+	// Written by the helper's TERM trap, which a plain kill would never run.
+	cleaned := filepath.Join(t.TempDir(), "cleaned")
+	// cat is already running when ready is said, so the signal reaches it too,
+	// and wait lets the trap run at once.
+	if err := os.WriteFile(script, []byte("#!/bin/sh\ntrap \"echo > '"+cleaned+"'; exit 1\" TERM\ncat '"+g.release+"' &\necho > '"+g.entered+"'\nwait\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	run(t, f.repo, "config", "remote.origin.uploadpack", script)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.sync(orchA)
+	}()
+	g.wait(t)
+
+	// Far less than the download would be given on its own.
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout/3)
+	defer cancel()
+	if err := f.copies.Stop(ctx); err != nil {
+		t.Fatalf("stop = %v", err)
+	}
+	<-done
+	wantNoFile(t, path, "second.txt")
+	if _, err := os.Stat(cleaned); err != nil {
+		t.Fatalf("the download was not given the chance to clean up: %v", err)
+	}
+}
+
+// What is already writing the checkout is waited for, and ends up recorded.
+func TestStopWaitsForACheckoutUnderWay(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	g := f.holdCheckout()
+	next := f.push("feat/1", "", map[string]string{"z.slow": "slow\n"})
+	go f.sync(orchA)
+	g.wait(t)
+
+	bounded, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := f.copies.Stop(bounded); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("stop during a checkout = %v", err)
+	}
+	g.open(t)
+	if err := f.copies.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, path, "z.slow", "slow\n")
+	if got := run(t, f.repo, "rev-parse", f.copies.ref(orchA, "head")); got != next {
+		t.Fatalf("head = %s, want %s", got, next)
+	}
+}
+
+// A move to target cut at each point, as a stop or a crash leaves it, then the
+// branch moves again. Only a clean copy sitting at either end carries on; what
+// holds anything else, the person's or half written, is left exactly as it is.
+func TestCutMove(t *testing.T) {
+	// beforeCheckout: next is written and nothing else happened.
+	beforeCheckout := func(t *testing.T, f *fixture, path, old, target string) {
+		run(t, f.repo, "fetch", "origin", "feat/1")
+		run(t, f.repo, "update-ref", f.copies.ref(orchA, "next"), target)
+	}
+	// beforeRecording: the checkout is done and head still names the old commit.
+	beforeRecording := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		run(t, path, "checkout", "--detach", target)
+	}
+	// beforeHead: files and index are at target, HEAD is not.
+	beforeHead := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		run(t, path, "read-tree", "-u", "-m", "HEAD", target)
+	}
+	// midCheckout kills a real git while it writes: some files are new, HEAD and
+	// the index are old and index.lock stays behind.
+	midCheckout := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		g := f.holdCheckout()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		cmd := process.CommandContext(ctx, "git", "-C", path, "checkout", "--detach", target)
+		process.ConfigureTreeCancellation(cmd)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		g.wait(t)
+		cancel()
+		_ = cmd.Wait()
+		run(t, f.repo, "config", "--unset", "filter.hold.smudge")
+		wantFile(t, path, "a.txt", "two\n")
+	}
+	person := map[string]func(t *testing.T, path string){
+		"untouched": nil,
+		"edited":    func(t *testing.T, path string) { write(t, path, "base.txt", "mine\n") },
+		"new file":  func(t *testing.T, path string) { write(t, path, "note.txt", "mine\n") },
+		"committed": func(t *testing.T, path string) {
+			write(t, path, "base.txt", "mine\n")
+			run(t, path, "commit", "-m", "mine", "--", "base.txt")
+		},
+	}
+	cuts := []struct {
+		name string
+		cut  func(t *testing.T, f *fixture, path, old, target string)
+		// carries says an untouched copy goes on being updated.
+		carries bool
+		// lock is the abandoned index.lock a killed git leaves.
+		lock bool
+	}{
+		{name: "before the checkout", cut: beforeCheckout, carries: true},
+		{name: "before the checkout, lock left", cut: beforeCheckout, lock: true},
+		{name: "during the checkout", cut: midCheckout},
+		{name: "before HEAD moves", cut: beforeHead},
+		{name: "before it is recorded", cut: beforeRecording, carries: true},
+	}
+	for _, cut := range cuts {
+		for name, change := range person {
+			t.Run(cut.name+"/"+name, func(t *testing.T) {
+				if runtime.GOOS == "windows" && cut.name == "during the checkout" {
+					t.Skip("shell and named pipes")
+				}
+				// A commit over a half written index is not something git offers.
+				if name == "committed" && (cut.name == "during the checkout" || cut.name == "before HEAD moves" || cut.lock) {
+					t.Skip("git refuses, or it would commit the move itself")
+				}
+				f := newFixture(t)
+				f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+				path, ok := f.dir(orchA)
+				if !ok {
+					t.Fatal("no copy")
+				}
+				old := run(t, path, "rev-parse", "HEAD")
+				target := f.push("feat/1", "", map[string]string{"a.txt": "two\n", "z.slow": "slow\n"})
+				cut.cut(t, f, path, old, target)
+				lock := run(t, path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+				if cut.lock {
+					write(t, filepath.Dir(lock), filepath.Base(lock), "")
+				}
+				if change != nil {
+					change(t, path)
+				}
+				before := snapshot(t, path)
+
+				f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
+				restarted := f.newCopies()
+				restarted.Sync(context.Background(), orchA)
+
+				if cut.carries && change == nil {
+					wantFile(t, path, "third.txt", "three\n")
+					if restarted.Held(orchA) {
+						t.Fatal("held")
+					}
+					if got := run(t, f.repo, "for-each-ref", restarted.ref(orchA, "next")); got != "" {
+						t.Fatalf("next left: %s", got)
+					}
+				} else {
+					if got := snapshot(t, path); got != before {
+						t.Fatalf("copy changed:\n%s\nwas:\n%s", got, before)
+					}
+					if !restarted.Held(orchA) {
+						t.Fatal("not held")
+					}
+				}
+				// Once the person clears the lock, nothing else stands in the way.
+				if cut.lock && change == nil {
+					if err := os.Remove(lock); err != nil {
+						t.Fatal(err)
+					}
+					restarted.Sync(context.Background(), orchA)
+					wantFile(t, path, "third.txt", "three\n")
+				}
+				if err := restarted.Remove(context.Background(), f.rec(orchA), true); err != nil {
+					t.Fatal(err)
+				}
+				if got := run(t, f.repo, "for-each-ref", restarted.ref(orchA, "")); got != "" {
+					t.Fatalf("refs left: %s", got)
+				}
+			})
+		}
+	}
+}
+
+// snapshot is the commit a checkout is on and every file it holds.
+func snapshot(t *testing.T, path string) string {
+	t.Helper()
+	var out strings.Builder
+	out.WriteString(run(t, path, "rev-parse", "HEAD") + "\n")
+	err := filepath.WalkDir(path, func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == ".git" {
+			return err
+		}
+		content, err := os.ReadFile(name)
+		out.WriteString(name + "=" + string(content) + "\n")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+// Only a move that happened is ever taken as Delegient's: a checkout the person
+// makes of the same commit afterwards stays theirs.
+func TestPersonsCheckoutOfAnUnmadeMoveIsKept(t *testing.T) {
+	tests := map[string]func(f *fixture, path, target string){
+		// git refused, so the marker goes with the failure, even for a checkout
+		// that looks like Delegient's own.
+		"refused, then checked out detached": func(f *fixture, path, target string) {
+			lock := run(f.t, path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+			write(f.t, filepath.Dir(lock), filepath.Base(lock), "")
+			f.sync(orchA)
+			if err := os.Remove(lock); err != nil {
+				f.t.Fatal(err)
+			}
+			run(f.t, path, "checkout", "--detach", target)
+		},
+		// git refused and the person then puts a branch of theirs on the target.
+		"refused, then checked out on a branch": func(f *fixture, path, target string) {
+			lock := run(f.t, path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+			write(f.t, filepath.Dir(lock), filepath.Base(lock), "")
+			f.sync(orchA)
+			if err := os.Remove(lock); err != nil {
+				f.t.Fatal(err)
+			}
+			run(f.t, path, "checkout", "-b", "mine", target)
+		},
+		// A stop leaves the marker behind; a branch is never Delegient's doing.
+		"cut, then checked out on a branch": func(f *fixture, path, target string) {
+			run(f.t, f.repo, "fetch", "origin", "feat/1")
+			run(f.t, f.repo, "update-ref", f.copies.ref(orchA, "next"), target)
+			run(f.t, path, "checkout", "-b", "mine", target)
+		},
+	}
+	for name, person := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			path, ok := f.dir(orchA)
+			if !ok {
+				t.Fatal("no copy")
+			}
+			target := f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+			person(f, path, target)
+			before := run(t, path, "rev-parse", "--symbolic-full-name", "HEAD")
+
+			f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
+			f.sync(orchA)
+
+			wantNoFile(t, path, "third.txt")
+			if got := run(t, path, "rev-parse", "--symbolic-full-name", "HEAD"); got != before || !f.copies.Held(orchA) {
+				t.Fatalf("HEAD = %s, was %s, held = %v", got, before, f.copies.Held(orchA))
+			}
+		})
+	}
+}
+
+// A marker left over is dropped once the copy is recorded where it already is.
+func TestStaleMoveMarkerIsCleared(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	if _, ok := f.dir(orchA); !ok {
+		t.Fatal("no copy")
+	}
+	run(t, f.repo, "update-ref", f.copies.ref(orchA, "next"), "refs/remotes/origin/main")
+	f.sync(orchA)
+	if got := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, "next")); got != "" {
+		t.Fatalf("next left: %s", got)
+	}
+}
+
+// Every way a copy can be found against what was recorded of it. The copy was
+// placed on a, the branch then reached b and, in some rows, c.
+func TestMoveMarkerTable(t *testing.T) {
+	heads := []string{"a", "b", "b on a branch", "other"}
+	markers := []string{"none", "b", "old"}
+	for _, head := range heads {
+		for _, marker := range markers {
+			for _, dirty := range []bool{false, true} {
+				for _, source := range []string{"b", "c"} {
+					name := fmt.Sprintf("HEAD %s, next %s, changed %v, source %s", head, marker, dirty, source)
+					t.Run(name, func(t *testing.T) {
+						f := newFixture(t)
+						f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+						path, ok := f.dir(orchA)
+						if !ok {
+							t.Fatal("no copy")
+						}
+						commits := map[string]string{"a": run(t, path, "rev-parse", "HEAD"), "other": run(t, f.repo, "rev-parse", "origin/main")}
+						commits["old"] = f.push("old", "main", map[string]string{"old.txt": "old\n"})
+						commits["b"] = f.push("feat/1", "", map[string]string{"b.txt": "b\n"})
+						run(t, f.repo, "fetch", "origin", "feat/1", "old")
+						switch head {
+						case "b", "other":
+							run(t, path, "checkout", "--detach", commits[head])
+						case "b on a branch":
+							run(t, path, "checkout", "-b", "mine", commits["b"])
+						}
+						if marker != "none" {
+							run(t, f.repo, "update-ref", f.copies.ref(orchA, "next"), commits[marker])
+						}
+						if dirty {
+							write(t, path, "note.txt", "mine\n")
+						}
+						if source == "c" {
+							commits["c"] = f.push("feat/1", "", map[string]string{"c.txt": "c\n"})
+						}
+						before := run(t, path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
+
+						f.sync(orchA)
+
+						// A changed copy is left alone, marker included. A clean one moves
+						// from where it was placed, is recorded where a move of ours got
+						// it, and is otherwise the person's.
+						moves := !dirty && (head == "a" ||
+							(head == "b" && (source == "b" || marker == "b")))
+						wantHead, wantRecorded, wantNext := before, commits["a"], ""
+						if moves {
+							wantHead, wantRecorded = commits[source]+"\nHEAD", commits[source]
+						}
+						if dirty && marker != "none" {
+							wantNext = commits[marker]
+						}
+						if got := run(t, path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD"); got != wantHead {
+							t.Errorf("HEAD = %q, want %q", got, wantHead)
+						}
+						if got := run(t, f.repo, "rev-parse", f.copies.ref(orchA, "head")); got != wantRecorded {
+							t.Errorf("head = %s, want %s", got, wantRecorded)
+						}
+						if got := run(t, f.repo, "for-each-ref", "--format=%(objectname)", f.copies.ref(orchA, "next")); got != wantNext {
+							t.Errorf("next = %q, want %q", got, wantNext)
+						}
+						if got := f.copies.Held(orchA); got != !moves {
+							t.Errorf("held = %v", got)
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+// Creating a copy anew and retiring one leave no marker behind either.
+func TestRecreatedAndRetiredCopiesKeepNoMoveMarker(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	mark := func() { run(t, f.repo, "update-ref", f.copies.ref(orchA, "next"), "refs/remotes/origin/main") }
+	unmarked := func() {
+		t.Helper()
+		if got := run(t, f.repo, "for-each-ref", f.copies.ref(orchA, "next")); got != "" {
+			t.Fatalf("next left: %s", got)
+		}
+	}
+
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	mark()
+	f.sync(orchA)
+	wantFile(t, path, "a.txt", "one\n")
+	unmarked()
+
+	f.store.set(func() { delete(f.store.plans, orchA) })
+	mark()
+	f.sync(orchA)
+	if got, ok := f.dir(orchA); ok {
+		t.Fatalf("still shows %s", got)
+	}
+	unmarked()
 }

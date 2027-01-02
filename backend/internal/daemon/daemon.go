@@ -112,6 +112,10 @@ import (
 // are healed on this cadence even when no event or hook fires.
 const usageReconcileTick = 3 * time.Minute
 
+// issueCopyShutdownTimeout is how long a stop waits for orchestrator copies
+// being updated, so that one hung download cannot hold the daemon.
+const issueCopyShutdownTimeout = 5 * time.Second
+
 // previewIdlePollInterval is how often the preview poller re-lists sessions
 // while it watches no preview. A session change brings it back to its 250 ms
 // interval at once, so this only backs that up.
@@ -284,14 +288,14 @@ func Run(buildVersion string) (retErr error) {
 	//
 	// A desktop takeover spawns this daemon as soon as the old one's /healthz
 	// goes dark, which happens when its shutdown starts. With T = ShutdownTimeout
-	// and I = installerShutdownTimeout, capped shutdown takes at most 7T+I+18s:
+	// and I = installerShutdownTimeout, capped shutdown takes at most 7T+I+23s:
 	//   - the HTTP drain and six stages capped at T each: failure dispatcher,
 	//     background workers, agent-switch workers, Codex account-switch workers,
 	//     chat StopAll, LAN listener; the harness installer gets I;
 	//   - fixed caps: 5s agent-switch fault enqueue, 3s `tailscale serve off`,
-	//     5s closed-lid lease release plus 3s caffeinate exit (keep-awake), and
-	//     a 2s Sentry flush.
-	// Wait 8T+I+18s (382s by default), one stage of margin. Run's uncapped waits
+	//     5s closed-lid lease release plus 3s caffeinate exit (keep-awake),
+	//     5s orchestrator copy updates, and a 2s Sentry flush.
+	// Wait 8T+I+23s (387s by default), one stage of margin. Run's uncapped waits
 	// (startup reconcile, preview servers, chat side stops, usage, pricing,
 	// lifecycle stack) are not covered: a predecessor stuck in one past the
 	// wait still makes this daemon exit 75.
@@ -726,7 +730,7 @@ func Run(buildVersion string) (retErr error) {
 		return fmt.Errorf("reviewer resolver: %w", err)
 	}
 	steps.done(stepChatSetup)
-	sessionSvc, reviewSvc, wiredSessMgr, err := startSession(ctx, cfg, runtimeAdapter, store, lcStack.LCM, lcStack.ArtifactVersions, messenger, telemetrySink, notificationWriter, agents, agentSvc, managedPreview, browserLifecycle, browserAuthority, chatLauncher{svc: chatSvc, persistentHostReconcileDone: persistentHostsReconciled}, reviewerChatsRecovered, settingsSvc, tracker, codexOperationGate, reviewers, reviewRefresher, log)
+	sessionSvc, reviewSvc, wiredSessMgr, issueCopies, err := startSession(ctx, cfg, runtimeAdapter, store, lcStack.LCM, lcStack.ArtifactVersions, messenger, telemetrySink, notificationWriter, agents, agentSvc, managedPreview, browserLifecycle, browserAuthority, chatLauncher{svc: chatSvc, persistentHostReconcileDone: persistentHostsReconciled}, reviewerChatsRecovered, settingsSvc, tracker, codexOperationGate, reviewers, reviewRefresher, log)
 	if err != nil {
 		stop()
 		lcStack.Stop()
@@ -735,6 +739,17 @@ func Run(buildVersion string) (retErr error) {
 		}
 		return fmt.Errorf("wire session service: %w", err)
 	}
+	// An orchestrator copy's update outlives the context that started it; give it
+	// a moment to finish so a stop does not leave the copy half updated.
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), issueCopyShutdownTimeout)
+		defer stopCancel()
+		if err := issueCopies.Stop(stopCtx); err != nil {
+			log.Warn("issue copy shutdown", "err", err)
+			return
+		}
+		log.Info("issue copy updates stopped")
+	}()
 	lcStack.StartActivityObserver(wiredSessMgr.SessionRuntimeEnv)
 	// The runtime reaper also observes reviewers serving an in-progress review
 	// run; the review engine reduces each pass into run transitions. Its first
@@ -2185,7 +2200,7 @@ func newDaemonLogger() (*slog.Logger, func(dataDir string)) {
 // dataDirTakeoverWait covers the capped shutdown stages plus one ordinary
 // stage of margin. Installer draining can outlast an ordinary shutdown stage.
 func dataDirTakeoverWait(shutdownTimeout, installerShutdownTimeout time.Duration) time.Duration {
-	return 8*shutdownTimeout + max(shutdownTimeout, installerShutdownTimeout) + 18*time.Second
+	return 8*shutdownTimeout + max(shutdownTimeout, installerShutdownTimeout) + 23*time.Second
 }
 
 // lockDataDir takes the data-dir lock. When another AO process holds it, as a
