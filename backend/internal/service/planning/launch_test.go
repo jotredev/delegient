@@ -22,10 +22,14 @@ import (
 // launchWorld is the outside of the launcher: orchestrators and workers, the
 // tracker, the SCM provider and workflow plans. The worker queue is the real one.
 type launchWorld struct {
-	f        *fixture
-	l        *planning.Launcher
-	spawns   []sessionsvc.SpawnOrchestratorInput
-	requests map[string]domain.SessionID
+	// whileSpawning runs while the queue is still starting a worker, and
+	// unconfirmed leaves a started session's request open.
+	whileSpawning func()
+	unconfirmed   bool
+	f             *fixture
+	l             *planning.Launcher
+	spawns        []sessionsvc.SpawnOrchestratorInput
+	requests      map[string]domain.SessionID
 	// loseSpawn drops the answer after the session was created; spawnErr fails
 	// before it is.
 	loseSpawn bool
@@ -88,6 +92,11 @@ func (w *launchWorld) SpawnOrchestrator(ctx context.Context, in sessionsvc.Spawn
 			return domain.Session{}, err
 		}
 		id = rec.ID
+		if !w.unconfirmed {
+			if err := w.f.store.CommitClientRequestSession(ctx, id); err != nil {
+				return domain.Session{}, err
+			}
+		}
 		w.requests[in.ClientRequestID] = id
 	}
 	if w.loseSpawn {
@@ -162,6 +171,9 @@ func (w *launchWorld) ProjectConfig(context.Context, domain.ProjectID) (domain.P
 }
 
 func (w *launchWorld) Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error) {
+	if w.whileSpawning != nil {
+		w.whileSpawning()
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	rec, found, err := w.f.store.GetSessionByClientRequestID(ctx, cfg.ClientRequestID)
@@ -179,6 +191,11 @@ func (w *launchWorld) Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.
 			Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: w.f.now}, CreatedAt: w.f.now, UpdatedAt: w.f.now,
 		})
 		if err != nil {
+			return domain.Session{}, 0, 0, err
+		}
+	}
+	if !found && !w.unconfirmed {
+		if err := w.f.store.CommitClientRequestSession(ctx, rec.ID); err != nil {
 			return domain.Session{}, 0, 0, err
 		}
 	}

@@ -112,14 +112,24 @@ type PlanningLaunch struct {
 	// SessionID is the orchestrator or the worker. It is empty from the launch
 	// being recorded until its session is seen.
 	SessionID SessionID
-	// Queued is read, never stored: the worker waits in the project's queue.
+	// Queued and Starting are read, never stored: the worker waits in the
+	// project's queue, or its session's request is not confirmed yet.
 	Queued       bool
+	Starting     bool
 	RequestID    string
 	IntegratedAt *time.Time
 	CreatedAt    time.Time
 }
 
+// planningClientRequestPrefix is Planning's own space of client request ids: the
+// session API refuses them, so a session carries one only if Planning asked.
 const planningClientRequestPrefix = "planning:"
+
+// ReservedClientRequestID reports whether a caller of the API may not use the id.
+func ReservedClientRequestID(id string) bool {
+	n := len(planningClientRequestPrefix)
+	return len(id) >= n && strings.EqualFold(id[:n], planningClientRequestPrefix)
+}
 
 // PlanningClientRequestID is the client request id of a launch's session, which
 // finds it whether it started at once, from the queue or before a crash.
@@ -127,10 +137,16 @@ func PlanningClientRequestID(project ProjectID, requestID string) string {
 	return planningClientRequestPrefix + string(project) + ":" + requestID
 }
 
+// IsPlanningRequestID reports whether Planning made the request. The report
+// queries apply the same condition in SQL.
+func IsPlanningRequestID(id string) bool {
+	return strings.HasPrefix(id, planningClientRequestPrefix)
+}
+
 // LaunchedFromPlan reports whether the session is a worker launched from
 // Planning. One with no orchestrator of its own reports to nobody.
 func LaunchedFromPlan(rec SessionRecord) bool {
-	return rec.Kind == KindWorker && strings.HasPrefix(rec.ClientRequestID, planningClientRequestPrefix)
+	return rec.Kind == KindWorker && IsPlanningRequestID(rec.ClientRequestID)
 }
 
 // PlanningLaunchPR is a pull request a launched idea's orchestrator produced.

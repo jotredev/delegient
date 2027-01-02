@@ -208,6 +208,22 @@ describe("IdeaLaunchActions", () => {
 		expect(launches()[1].requestId).not.toBe(launches()[0].requestId);
 	});
 
+	it("keeps the request while the start is under way, and drops it once it is over", async () => {
+		answer({ launch: [failure("CLIENT_REQUEST_INCOMPLETE", "incomplete"), failure("PLANNING_START_FAILED", "failed"), opened] });
+		show(idea({ issue: issue(7) }));
+
+		await choose(orchestrator);
+		expect(await screen.findByRole("alert")).toHaveTextContent("The plan is still starting");
+		await choose(orchestrator);
+		expect(await screen.findByRole("alert")).toHaveTextContent("The previous start did not finish");
+		await choose(orchestrator);
+
+		await waitFor(() => expect(navigateMock).toHaveBeenCalled());
+		const ids = launches().map((body) => body.requestId);
+		expect(ids[1]).toBe(ids[0]);
+		expect(ids[2]).not.toBe(ids[1]);
+	});
+
 	it("says what is still to decide before launching", async () => {
 		answer();
 		show(idea({ status: "needs_you", issue: issue(7), pendingQuestions: 1, questions: [question] }), "panel");

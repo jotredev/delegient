@@ -23,6 +23,10 @@ export function useLaunchErrorText() {
 				return t("planning.launch.tooLong");
 			case "PLANNING_NO_TRACKER":
 				return t("planning.launch.noTracker");
+			case "CLIENT_REQUEST_INCOMPLETE":
+				return t("planning.launch.stillStarting");
+			case "PLANNING_START_FAILED":
+				return t("planning.launch.startFailed");
 			case undefined:
 				return t("planning.launch.lostAnswer");
 			default:

@@ -81,8 +81,8 @@ func (l *Launcher) sweepProject(ctx context.Context, project domain.ProjectID) e
 	}
 	open := map[domain.SessionID][]domain.PlanningLaunch{}
 	for _, launch := range launches {
-		// A queued worker has produced nothing yet.
-		if launch.IntegratedAt == nil && launch.SessionID != "" {
+		// A queued or still starting worker has produced nothing yet.
+		if launch.IntegratedAt == nil && launch.SessionID != "" && !launch.Starting {
 			open[launch.SessionID] = append(open[launch.SessionID], launch)
 		}
 	}

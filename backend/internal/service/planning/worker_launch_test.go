@@ -6,9 +6,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 )
 
 func (w *launchWorld) launchWorker(requestID, id string) (planning.LaunchResult, error) {
@@ -373,6 +375,153 @@ func TestAPlanWhoseStartFailedAfterwardsCanBeLaunchedAgain(t *testing.T) {
 			again := launch("r2").SessionID
 			if v := w.view(a); again == failed || v.Status != "running" {
 				t.Fatalf("relaunch = %s after %s, status %q", again, failed, v.Status)
+			}
+		})
+	}
+}
+
+func TestRetryingAFailedStartKeepsThePlanWithThatSession(t *testing.T) {
+	ctx := context.Background()
+	for name, replaced := range map[string]bool{"before launching again": false, "after a later launch ended": true} {
+		t.Run(name, func(t *testing.T) {
+			w := newLaunchWorld(t)
+			a := w.readyForWorker()
+			first := w.started(a)
+			provision := func(state domain.SessionProvisionState) {
+				t.Helper()
+				if _, err := w.f.store.SetSessionProvisionState(ctx, first, state, "", w.f.now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			provision(domain.SessionProvisionFailed)
+			if replaced {
+				w.f.now = w.f.now.Add(time.Minute)
+				second, err := w.launchWorker("r2", a)
+				if err != nil {
+					t.Fatal(err)
+				}
+				w.end(second.SessionID)
+			}
+			// The person retries it from the session itself.
+			provision(domain.SessionProvisionReady)
+			started := len(w.workers)
+			v := w.view(a)
+			if v.Status != "running" || v.Launches[len(v.Launches)-1].SessionID != string(first) {
+				t.Fatalf("idea = %+v", v.IdeaView)
+			}
+			out, err := w.launchWorker("r3", a)
+			if err != nil || out.SessionID != first || len(w.workers) != started {
+				t.Fatalf("launch = %+v, %v, workers = %d", out, err, len(w.workers))
+			}
+		})
+	}
+}
+
+func TestAQueuedWorkerCannotBeRemovedWhileItStarts(t *testing.T) {
+	ctx := context.Background()
+	w := newLaunchWorld(t)
+	a := w.readyForWorker()
+	busy := w.fill()
+	if _, err := w.launchWorker("r1", a); err != nil {
+		t.Fatal(err)
+	}
+	view, err := w.queue.List(ctx, "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var removed error
+	w.whileSpawning = func() {
+		removed = w.queue.Remove(ctx, "p", view.Entries[0].ID, true)
+		if v := w.view(a); v.Status != "queued" {
+			t.Errorf("status while starting = %q", v.Status)
+		}
+	}
+	w.end(busy)
+	w.dispatch()
+	if !errors.Is(removed, workerqueue.ErrEntryStarting) {
+		t.Fatalf("remove = %v", removed)
+	}
+	if v := w.view(a); v.Status != "running" {
+		t.Fatalf("status = %q", v.Status)
+	}
+}
+
+// A start answers with its session before the request is confirmed, and a
+// failure at that point removes the session.
+func TestAnUnconfirmedStartKeepsThePlanReserved(t *testing.T) {
+	ctx := context.Background()
+	for _, target := range []domain.PlanningLaunchTarget{domain.PlanningTargetWorker, domain.PlanningTargetOrchestrator} {
+		// pending leaves a launch whose session is there and unconfirmed.
+		pending := func(t *testing.T) (*launchWorld, string, func(string) (planning.LaunchResult, error), domain.SessionID) {
+			w := newLaunchWorld(t)
+			a := w.readyForWorker()
+			launch := func(requestID string) (planning.LaunchResult, error) {
+				return w.l.Launch(ctx, "p", planning.LaunchInput{IdeaIDs: []string{a}, RequestID: requestID, Target: target})
+			}
+			w.unconfirmed, w.loseSpawn = true, true
+			if _, err := launch("r1"); err == nil {
+				t.Fatal("want the lost answer")
+			}
+			rec, ok, err := w.f.store.GetSessionByClientRequestID(ctx, "planning:p:r1")
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			return w, a, launch, rec.ID
+		}
+		reserved := func(t *testing.T, w *launchWorld, a string, launch func(string) (planning.LaunchResult, error)) {
+			t.Helper()
+			w.l.Sweep(ctx)
+			if v := w.view(a); v.Status != "running" {
+				t.Fatalf("status = %q", v.Status)
+			}
+			for _, id := range []string{"r1", "r2"} {
+				if _, err := launch(id); errCode(t, err) != "CLIENT_REQUEST_INCOMPLETE" {
+					t.Fatalf("%s: %v", id, err)
+				}
+			}
+		}
+		t.Run(string(target)+" rolled back", func(t *testing.T) {
+			w, a, launch, session := pending(t)
+			reserved(t, w, a, launch)
+			// As a failed start rolls its session back.
+			if ok, err := w.f.store.DeleteSession(ctx, session); err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			delete(w.requests, "planning:p:r1")
+			if v := w.view(a); v.Status != "idea" || len(v.Launches) != 0 {
+				t.Fatalf("idea = %+v", v.IdeaView)
+			}
+			w.unconfirmed = false
+			out, err := launch("r1")
+			// A new start: the removed session's id is free to be used again.
+			if err != nil || out.SessionID == "" || len(w.workers)+len(w.spawns) != 2 {
+				t.Fatalf("retry = %+v, %v", out, err)
+			}
+		})
+		t.Run(string(target)+" confirmed", func(t *testing.T) {
+			w, a, launch, session := pending(t)
+			reserved(t, w, a, launch)
+			if err := w.f.store.CommitClientRequestSession(ctx, session); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := launch("r1"); err != nil || out.SessionID != session {
+				t.Fatalf("retry = %+v, %v", out, err)
+			}
+		})
+		t.Run(string(target)+" left by a restart", func(t *testing.T) {
+			w, a, launch, session := pending(t)
+			w.f.now = w.f.now.Add(time.Minute)
+			w.f.restart()
+			w.build()
+			w.unconfirmed = false
+			if v := w.view(a); v.Status != "idea" {
+				t.Fatalf("status = %q", v.Status)
+			}
+			if _, err := launch("r1"); errCode(t, err) != "PLANNING_START_FAILED" {
+				t.Fatalf("same request = %v", err)
+			}
+			if out, err := launch("r2"); err != nil || out.SessionID == "" || out.SessionID == session {
+				t.Fatalf("new request = %+v, %v", out, err)
 			}
 		})
 	}

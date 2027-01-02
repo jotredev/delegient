@@ -589,7 +589,7 @@ SELECT id, session_id, project_id, state, note, message, created_at, delivery_st
 WHERE delivery_state = 'pending'
   AND reports.session_id NOT IN (
     SELECT w.id FROM sessions w
-    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+    WHERE w.kind = 'worker' AND substr(w.client_request_id, 1, 9) = 'planning:'
       AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?
@@ -696,7 +696,7 @@ SELECT id, session_id, project_id, state, note, message, created_at, delivery_st
 WHERE reports.project_id = ? AND delivery_state = 'pending'
   AND reports.session_id NOT IN (
     SELECT w.id FROM sessions w
-    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+    WHERE w.kind = 'worker' AND substr(w.client_request_id, 1, 9) = 'planning:'
       AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY available_at, created_at, id
 LIMIT ?
@@ -756,7 +756,7 @@ WHERE delivery_state = 'pending' AND reports.project_id IN (
 )
   AND reports.session_id NOT IN (
     SELECT w.id FROM sessions w
-    WHERE w.kind = 'worker' AND w.client_request_id LIKE 'planning:%'
+    WHERE w.kind = 'worker' AND substr(w.client_request_id, 1, 9) = 'planning:'
       AND COALESCE(w.orchestrator_session_id, '') = '')
 ORDER BY project_id, available_at, created_at, id
 `

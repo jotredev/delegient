@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -102,6 +103,9 @@ type Service struct {
 	dataDir   string
 	now       func() time.Time
 	log       *slog.Logger
+	// startedAt is when this run of the daemon began. An unconfirmed session
+	// older than that has nobody left to finish starting it.
+	startedAt time.Time
 
 	// deliverMu keeps one answer from being delivered twice at once.
 	deliverMu sync.Mutex
@@ -129,6 +133,7 @@ func New(deps Deps) *Service {
 	if s.log == nil {
 		s.log = slog.Default()
 	}
+	s.startedAt = s.now()
 	return s
 }
 
@@ -558,23 +563,30 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 			URL: idea.Issue.URL, ClosedAt: idea.Issue.ClosedAt,
 		}
 	}
+	live, err := s.liveLaunch(ctx, launches)
+	if err != nil {
+		return IdeaView{}, err
+	}
+	// The one still at work stands for the idea, even if a later one failed. It
+	// goes last, which is where the app looks for the session to open.
+	current := latest
+	if live != nil {
+		current = live
+		launches = append(slices.DeleteFunc(slices.Clone(launches), func(x domain.PlanningLaunch) bool { return x.ID == live.ID }), *live)
+	}
 	for _, l := range launches {
 		view.Launches = append(view.Launches, LaunchView{
 			ID: l.ID, Target: string(l.Target), SessionID: string(l.SessionID), Queued: l.Queued,
 			IntegratedAt: l.IntegratedAt, CreatedAt: l.CreatedAt,
 		})
 	}
-	if latest != nil {
+	if current != nil {
 		facts.HasLaunch = true
-		facts.LaunchIntegrated = latest.IntegratedAt != nil
-		facts.LaunchQueued = latest.Queued
-		rec, ok, err := s.store.GetSession(ctx, latest.SessionID)
-		if err != nil {
-			return IdeaView{}, err
-		}
-		facts.SessionLive = ok && atWork(rec)
+		facts.LaunchIntegrated = latest.IntegratedAt != nil || current.IntegratedAt != nil
+		facts.LaunchQueued = current.Queued
+		facts.SessionLive = live != nil && !current.Queued
 		// Only an orchestrator has a workflow plan.
-		if plan, ok := s.launchedPlan(ctx, *latest); ok {
+		if plan, ok := s.launchedPlan(ctx, *current); ok {
 			facts.LaunchIntegrated = facts.LaunchIntegrated || plan.Status == string(domain.WorkflowPlanIntegrated)
 			progress := ProgressView{Total: len(plan.Nodes)}
 			for _, node := range plan.Nodes {

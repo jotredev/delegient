@@ -13,6 +13,10 @@ import (
 // ErrEntryNotFound means the project has no queued entry with that id.
 var ErrEntryNotFound = errors.New("queued worker spawn not found")
 
+// ErrEntryStarting means the entry is already being started and stays until its
+// session exists or the start fails.
+var ErrEntryStarting = errors.New("queued worker spawn is already starting")
+
 // QueueEntry is a queued spawn with its place in the queue and what it would
 // start with now.
 type QueueEntry struct {
@@ -77,6 +81,12 @@ func (s *Service) Remove(ctx context.Context, projectID domain.ProjectID, id dom
 	if !found {
 		unlock()
 		return fmt.Errorf("%w: %d in %s", ErrEntryNotFound, id, projectID)
+	}
+	// A plan is free to be launched again as soon as its entry is gone, so one
+	// already starting keeps it: the start cannot be called back.
+	if s.isStarting(id) && domain.IsPlanningRequestID(entry.Request.ClientRequestID) {
+		unlock()
+		return fmt.Errorf("%w: %d in %s", ErrEntryStarting, id, projectID)
 	}
 	deleted, err := s.d.Store.DeleteQueuedSpawn(ctx, id)
 	unlock()
