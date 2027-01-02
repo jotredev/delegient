@@ -18,6 +18,7 @@ import (
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 )
 
@@ -683,4 +684,81 @@ func TestAnAccountScanDoesNotReplaceACancellation(t *testing.T) {
 		t.Fatalf("lookups = %d, moves = %+v; want a cancelled retry", hh.accounts.calls, moves)
 	}
 	w.expect(false, 1)
+}
+
+// armingStore runs a hook just before a retry is armed.
+type armingStore struct {
+	*sqlite.Store
+	arming *func()
+}
+
+func (s armingStore) SetTurnAutoResume(ctx context.Context, conversationID, turnID string, resetsAt *time.Time, enabled bool, reason string) error {
+	if hook := *s.arming; enabled && hook != nil {
+		*s.arming = nil
+		hook()
+	}
+	return s.Store.SetTurnAutoResume(ctx, conversationID, turnID, resetsAt, enabled, reason)
+}
+
+func TestClosingWhileAHandoffArmsItsFallbackLeavesNoRetry(t *testing.T) {
+	var arming func()
+	hh := handoffHarnessFor(t, newHarnessWithConversationAndStoreForHarness(t, nil, func(st *sqlite.Store) chatsvc.Store {
+		return armingStore{Store: st, arming: &arming}
+	}, domain.HarnessCodex), domain.HarnessCodex)
+	w := newPlanningWorldOn(t, hh.harness)
+	w.respond()
+	w.send("second")
+	w.limit(usageLimitMessage(domain.HarnessCodex, true, hh.now()))
+	hh.accounts.target = ""
+	closed := make(chan struct{})
+	arming = func() {
+		go func() {
+			defer close(closed)
+			w.implement(true)
+		}()
+		// The close either finishes here or has to wait for the arm.
+		select {
+		case <-closed:
+		case <-time.After(time.Second):
+		}
+	}
+	hh.tick(t)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the chat never closed")
+	}
+	w.cancelled()
+}
+
+func TestClosingWhileAHandoffRetryWakesTheChatSendsNothing(t *testing.T) {
+	hh := newHandoffHarness(t, domain.HarnessCodex)
+	w := newPlanningWorldOn(t, hh.harness)
+	w.respond()
+	w.send("second")
+	turn := w.limit(usageLimitMessage(domain.HarnessCodex, true, hh.now()))
+	hh.tick(t)
+	hh.mover.finish(t, domain.SessionInterfaceTransitionCompleted)
+	hibernated := func(at *time.Time) error {
+		record := w.record()
+		_, err := w.h.st.SetSessionHibernated(context.Background(), testSession, record.Revision, at)
+		return err
+	}
+	woken := 0
+	w.h.svc.SetWakeCallback(func(context.Context, domain.SessionID) error {
+		woken++
+		w.implement(true)
+		w.implement(false)
+		return hibernated(nil)
+	})
+	asleep := hh.now()
+	w.must(hibernated(&asleep))
+	hh.tick(t)
+	if woken != 1 {
+		t.Fatalf("wakes = %d, want 1", woken)
+	}
+	w.expect(false, 1)
+	if _, retry := handoffNotes(t, hh.harness, turn.ID); retry != "skipped" {
+		t.Fatalf("retry = %q", retry)
+	}
 }

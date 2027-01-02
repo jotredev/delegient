@@ -369,10 +369,10 @@ func (s *Service) settleAccountHandoffMove(ctx context.Context, store accountHan
 		return false, nil
 	}
 	if transition.Phase != domain.SessionInterfaceTransitionCompleted {
-		if transition.Phase == domain.SessionInterfaceTransitionFailed && !h.noRetry.Load() {
+		if transition.Phase == domain.SessionInterfaceTransitionFailed {
 			source, err := s.store.TurnByID(ctx, h.turnID)
 			if err == nil {
-				err = s.armUsageLimitFallback(ctx, source)
+				err = s.armHandoffFallback(ctx, h, source)
 			}
 			if err != nil && !permanentUsageLimitResumeError(err) {
 				return s.giveUpAfter(h, err)
@@ -474,6 +474,10 @@ func (s *Service) retryAccountHandoffOnController(ctx context.Context, h *accoun
 		return err
 	}
 	defer release()
+	// Waking the chat takes long enough for a plan to be marked and unmarked.
+	if h.noRetry.Load() {
+		return fmt.Errorf("%w: planning cancelled it", ErrTurnNotRetryable)
+	}
 	_, err = controller.retryAccountHandoffTurn(ctx, h.turnID)
 	return err
 }
@@ -508,14 +512,23 @@ func (c *Controller) retryAccountHandoffTurn(ctx context.Context, turnID string)
 }
 
 func (s *Service) stayOnAccount(ctx context.Context, h *accountHandoff, source domain.ConversationTurn, detail string) (bool, error) {
-	if h.noRetry.Load() {
-		return true, nil
-	}
-	if err := s.armUsageLimitFallback(ctx, source); err != nil {
+	if err := s.armHandoffFallback(ctx, h, source); err != nil {
 		return s.giveUpAfter(h, err)
 	}
 	s.log.Info("account handoff: session stays", "session", source.HandledBySessionID, "turn", source.ID, "detail", detail)
 	return true, nil
+}
+
+// armHandoffFallback holds handoffMu across the check and the write, so a
+// cancellation lands before it (nothing is armed) or after it (and finds the
+// armed retry).
+func (s *Service) armHandoffFallback(ctx context.Context, h *accountHandoff, source domain.ConversationTurn) error {
+	s.handoffMu.Lock()
+	defer s.handoffMu.Unlock()
+	if h.noRetry.Load() {
+		return nil
+	}
+	return s.armUsageLimitFallback(ctx, source)
 }
 
 func (s *Service) armUsageLimitFallback(ctx context.Context, source domain.ConversationTurn) error {
