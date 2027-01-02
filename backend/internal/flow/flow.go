@@ -58,6 +58,7 @@ type PRs interface {
 	SyncIssueBranch(context.Context, prsvc.SyncBranchRequest) error
 	ChangeState(context.Context, prsvc.StateRequest) (prsvc.StateResult, error)
 	HeadHasNoChecks(ctx context.Context, prURL string) (bool, error)
+	AutoIntegrate(context.Context, prsvc.AutoIntegrateRequest) error
 }
 
 // Issues opens the sub-issue of a correction.
@@ -179,7 +180,7 @@ func (c *Coordinator) Reconcile(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		prs = slices.DeleteFunc(prs, func(pr domain.PullRequest) bool { return pr.Merged || pr.Closed || pr.HeadSHA == "" })
+		prs = slices.DeleteFunc(prs, func(pr domain.PullRequest) bool { return !pr.Merged && (pr.Closed || pr.HeadSHA == "") })
 		if len(prs) == 0 {
 			continue
 		}
@@ -198,7 +199,13 @@ func (c *Coordinator) Reconcile(ctx context.Context) error {
 			continue
 		}
 		for _, pr := range prs {
-			if err := c.step(ctx, *project, session, pr, plans); err != nil {
+			var err error
+			if pr.Merged {
+				err = c.reportIntegration(ctx, *project, session, pr)
+			} else {
+				err = c.step(ctx, *project, session, pr, plans)
+			}
+			if err != nil {
 				c.d.Logger.Warn("work flow: step failed", "pr", pr.URL, "session", session.ID, "err", err)
 			}
 		}

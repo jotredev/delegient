@@ -41,6 +41,10 @@ type world struct {
 	syncErr  error
 	mergeErr error
 	noChecks bool
+	comments []domain.PullRequestComment
+	// integrations records each automatic merge asked for.
+	integrations []prsvc.AutoIntegrateRequest
+	integrateErr error
 	// launchErr simulates a cut between the recorded intent and the launch.
 	launchErr error
 }
@@ -80,7 +84,7 @@ func (w *world) ListChecks(context.Context, string) ([]domain.PullRequestCheck, 
 }
 
 func (w *world) ListPRComments(context.Context, string) ([]domain.PullRequestComment, error) {
-	return nil, nil
+	return w.comments, nil
 }
 
 func (w *world) ListPRReviews(context.Context, string) ([]domain.PullRequestReview, error) {
@@ -185,6 +189,16 @@ func (w *world) Tell(_ context.Context, _ domain.SessionID, message string) (boo
 func (w *world) Notify(_ context.Context, n ports.NotificationIntent) error {
 	w.notices = append(w.notices, n)
 	return nil
+}
+
+func (w *world) AutoIntegrate(_ context.Context, r prsvc.AutoIntegrateRequest) error {
+	w.integrations = append(w.integrations, r)
+	if w.integrateErr == nil {
+		pr := w.prs["orch"][0]
+		pr.Merged = true
+		w.prs["orch"][0] = pr
+	}
+	return w.integrateErr
 }
 
 // pass runs one reconcile with a fresh coordinator, as after a restart.
@@ -450,5 +464,83 @@ func TestAConflictingIssueBranchIsSyncedThenCorrected(t *testing.T) {
 	w.wantCounts(t, 1, 0)
 	if w.synced < 2 || !strings.Contains(w.launched[0].Prompt, "merge `main`") {
 		t.Fatalf("synced %d, prompt:\n%s", w.synced, w.launched[0].Prompt)
+	}
+}
+
+// approved is a split issue whose final PR is approved and green.
+func approved(autoMerge bool) *world {
+	w := newSplit(3)
+	w.project.Config.AutoMerge = autoMerge
+	w.review(domain.ReviewTriggerAgent, domain.VerdictApproved, "")
+	return w
+}
+
+func TestAutoIntegrationMergesOnceAndTellsOnce(t *testing.T) {
+	w := approved(true)
+	for range 3 {
+		w.pass(t)
+	}
+	if len(w.integrations) != 1 || w.integrations[0].ExpectedHeadSHA != "h1" {
+		t.Fatalf("integrations = %+v", w.integrations)
+	}
+	w.wantCounts(t, 0, 1)
+	if !strings.Contains(w.told[0], "Delegient integrated the work") {
+		t.Fatalf("told %q", w.told[0])
+	}
+}
+
+func TestAutoIntegrationOffNeverMerges(t *testing.T) {
+	w := approved(false)
+	w.pass(t)
+	w.pass(t)
+	if len(w.integrations) != 0 {
+		t.Fatalf("integrations = %+v", w.integrations)
+	}
+}
+
+func TestAutoIntegrationRefusedTellsWhyOnce(t *testing.T) {
+	w := approved(true)
+	w.integrateErr = &prsvc.IntegrationRefused{Reason: "no CI ran on it."}
+	w.pass(t)
+	w.pass(t)
+	w.wantCounts(t, 0, 1)
+	if !strings.Contains(w.told[0], "no CI ran on it.") || w.flows[finalURL].MergeAttemptSHA != "" {
+		t.Fatalf("told %q, flow %+v", w.told[0], w.flows[finalURL])
+	}
+}
+
+func TestAutoIntegrationWaitingIsSilent(t *testing.T) {
+	w := approved(true)
+	w.integrateErr = prsvc.ErrAutoIntegrateWait
+	w.pass(t)
+	w.wantCounts(t, 0, 0)
+	w.integrateErr = nil
+	w.pass(t)
+	w.wantCounts(t, 0, 1)
+}
+
+// A restart between the merge and its notice still sends exactly one.
+func TestAutoIntegrationCutAfterTheMergeStillReports(t *testing.T) {
+	w := approved(true)
+	w.prs["orch"][0].Merged = true
+	w.flows[finalURL] = domain.WorkFlow{PRURL: finalURL, MergeAttemptSHA: "h1"}
+	w.pass(t)
+	w.pass(t)
+	w.wantCounts(t, 0, 1)
+	if len(w.integrations) != 0 {
+		t.Fatalf("merged again: %+v", w.integrations)
+	}
+}
+
+func TestOnlyDelegientsOwnThreadsAreSettled(t *testing.T) {
+	w := approved(true)
+	w.runs[0].GithubReviewID = "ours"
+	w.comments = []domain.PullRequestComment{
+		{ThreadID: "mine", ReviewID: "ours"},
+		{ThreadID: "answered", ReviewID: "ours"}, {ThreadID: "answered", ReviewID: "person"},
+	}
+	w.pass(t)
+	if len(w.integrations) != 1 || !slices.Equal(w.integrations[0].SettledThreadIDs, []string{"mine"}) {
+		t.Fatalf("integrations = %+v", w.integrations)
 	}
 }

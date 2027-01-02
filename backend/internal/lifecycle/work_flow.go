@@ -26,6 +26,22 @@ type planReader interface {
 	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
 }
 
+// workFlowReader is the optional store read of what the work flow recorded.
+type workFlowReader interface {
+	GetWorkFlow(ctx context.Context, prURL string) (domain.WorkFlow, bool, error)
+}
+
+// flowIntegrated reports that Delegient itself is merging this PR, and says so
+// in its own notice.
+func (m *Manager) flowIntegrated(prURL string) bool {
+	store, ok := m.store.(workFlowReader)
+	if !ok {
+		return false
+	}
+	flow, found, err := store.GetWorkFlow(context.Background(), prURL)
+	return err == nil && found && flow.MergeAttemptSHA != ""
+}
+
 // flowSendsReadyNotice reports that the work flow, not the PR observation,
 // says when this session's work is ready to integrate.
 func (m *Manager) flowSendsReadyNotice(rec domain.SessionRecord, targetBranch string) bool {

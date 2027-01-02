@@ -658,6 +658,9 @@ func (m *Manager) notificationIntentForSCM(rec domain.SessionRecord, o ports.SCM
 	// poll's. Ready-to-merge stays on the observation time: it is a state AO
 	// derived from several facts, with no single provider event behind it.
 	if o.PR.Merged {
+		if m.flowIntegrated(prURL) {
+			return nil
+		}
 		base.Type = domain.NotificationPRMerged
 		base.CreatedAt = timeOr(o.PR.MergedAtProvider, base.CreatedAt)
 		return &base

@@ -285,6 +285,9 @@ func (c *Coordinator) finish(ctx context.Context, w *work, standing domain.Revie
 		_, err := c.d.PRs.ChangeState(ctx, prsvc.StateRequest{PRID: strconv.Itoa(pr.Number), PRURL: pr.URL, Action: "ready"})
 		return err
 	}
+	if w.project.Config.AutoMerge && c.d.PRs != nil {
+		return c.integrate(ctx, w, standing, findings)
+	}
 	if pr.Mergeability != domain.MergeMergeable && pr.Mergeability != domain.MergeBlocked && pr.Mergeability != domain.MergeUnstable {
 		return nil
 	}

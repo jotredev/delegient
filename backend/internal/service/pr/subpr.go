@@ -29,6 +29,9 @@ type SubPRProject struct {
 	DefaultBranch string
 	// AutoMerge is whether the project lets an orchestrator merge sub-PRs.
 	AutoMerge bool
+	// AutoIntegrate is whether the project lets Delegient itself merge its
+	// finished work into the default branch.
+	AutoIntegrate bool
 	// HasRepo is whether the project has a GitHub (or other SCM) remote.
 	HasRepo bool
 	// IssuePart is true when the PR targets the issue branch of an active
