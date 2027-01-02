@@ -617,3 +617,32 @@ describe("short map labels", () => {
 		expect(en[key]).toBe(english);
 	});
 });
+
+describe("texts from the project's workflow settings", () => {
+	const finalPlan = (over: Partial<WorkflowPlan>, review: Record<string, unknown> = {}) => {
+		const plan = mid();
+		return { ...plan, ...over, finalReview: { ...plan.finalReview!, ...review } } as WorkflowPlan;
+	};
+	const rounds = [{ round: 1, commit: "9b21d4e00", verdict: "changes_requested" }];
+
+	it.each([
+		[3, "Round 1 of 3 · 9b21d4e"],
+		[0, "Round 1 · no limit · 9b21d4e"],
+	])("a correction round with limit %i reads %s", (correctionLimit, text) => {
+		renderNode(ReviewerNode, finalPlan({}, { status: "changes_requested", rounds, correctionRound: 1, correctionLimit }), mapId.review);
+		expect(screen.getByText(text)).toBeInTheDocument();
+	});
+
+	it("a review nobody asked for yet says who asks for it", () => {
+		renderNode(ReviewerNode, finalPlan({ autoReview: false }, { status: "no_pr", rounds: [] }), mapId.review);
+		expect(screen.getByText("You ask for it")).toBeInTheDocument();
+	});
+
+	it.each([
+		[true, "Delegient integrates it"],
+		[false, "You integrate it"],
+	])("the final PR with automatic integration %s says %s", (autoMerge, text) => {
+		renderNode(FinalPrNode, finalPlan({ autoMerge }), "final");
+		expect(screen.getByText(text)).toBeInTheDocument();
+	});
+});

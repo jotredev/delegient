@@ -164,7 +164,7 @@ export function WorkflowPreview({ settings, agentDefaults }: { settings: Preview
 
 	return (
 		<div className="flex flex-col gap-3 p-3" data-testid="workflow-preview">
-			<div className="relative h-72">
+			<div className="relative aspect-[100/46] w-full">
 				{expanded ? null : map}
 				<Button className="absolute top-2 right-2 z-10 gap-1.5" onClick={() => setExpanded(true)} size="sm" type="button" variant="secondary">
 					<Maximize2 aria-hidden="true" className="size-icon-sm" />
