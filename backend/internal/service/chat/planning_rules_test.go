@@ -645,3 +645,42 @@ func TestImplementingKeepsAFailedQueuePausedWithHandoffWired(t *testing.T) {
 		})
 	}
 }
+
+func TestImplementingEndsADrainHandoffThatWouldNeverDrain(t *testing.T) {
+	w := newPlanningWorld(t)
+	w.respond()
+	w.send("second")
+	controller, err := w.h.svc.Controller(testSession)
+	w.must(err)
+	w.must(controller.ArmHandoff(context.Background(), domain.SessionInterfaceTransitionDrain))
+	w.implement(true)
+	w.end(domain.TurnStateCompleted, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	err = controller.BeginHandoff(ctx, domain.SessionInterfaceTransitionDrain)
+	if err == nil || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("BeginHandoff = %v, want the hold reported", err)
+	}
+	w.expect(false, 1)
+	// The fence is gone and the queue intact: unmarking sends it.
+	w.implement(false)
+	w.eventually("the held message to be sent", func() bool { return len(w.h.conv.sentMessages()) == 2 })
+}
+
+func TestAnAccountScanDoesNotReplaceACancellation(t *testing.T) {
+	hh := newHandoffHarness(t, domain.HarnessCodex)
+	w := newPlanningWorldOn(t, hh.harness)
+	w.respond()
+	w.send("second")
+	w.limit(usageLimitMessage(domain.HarnessCodex, true, hh.now()))
+	hh.accounts.onAccount = func() {
+		w.implement(true)
+		w.implement(false)
+	}
+	hh.tick(t)
+	hh.tick(t)
+	if moves := hh.mover.moves(); len(moves) != 0 || hh.accounts.calls != 0 {
+		t.Fatalf("lookups = %d, moves = %+v; want a cancelled retry", hh.accounts.calls, moves)
+	}
+	w.expect(false, 1)
+}

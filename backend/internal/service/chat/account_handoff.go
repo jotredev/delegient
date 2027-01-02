@@ -117,7 +117,10 @@ func (s *Service) HandoffUsageLimitedTurns(ctx context.Context) error {
 		s.handoffs = map[string]*accountHandoff{}
 	}
 	for _, h := range claimed {
-		s.handoffs[h.turnID] = h
+		// Planning may have cancelled the turn while this scan was looking it up.
+		if _, seen := s.handoffs[h.turnID]; !seen {
+			s.handoffs[h.turnID] = h
+		}
 	}
 	if err != nil || ctx.Err() != nil {
 		s.handoffMu.Unlock()
