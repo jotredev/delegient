@@ -357,14 +357,14 @@ func (s *Store) DeletePlanningQuestion(ctx context.Context, ideaID, id string, n
 	})
 }
 
-// AddPlanningLaunch records that an idea was launched into an orchestrator. A
-// request ID already recorded for the idea adds nothing.
+// AddPlanningLaunch records that an idea was launched. A request ID already
+// recorded for the idea adds nothing.
 func (s *Store) AddPlanningLaunch(ctx context.Context, launch domain.PlanningLaunch) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	return s.inTx(ctx, "add planning launch", func(q *gen.Queries) error {
 		err := q.InsertPlanningLaunch(ctx, gen.InsertPlanningLaunchParams{
-			ID: launch.ID, IdeaID: launch.IdeaID, OrchestratorSessionID: string(launch.OrchestratorSessionID),
+			ID: launch.ID, IdeaID: launch.IdeaID, Target: string(launch.Target), OrchestratorSessionID: string(launch.SessionID),
 			RequestID: launch.RequestID, CreatedAt: launch.CreatedAt,
 		})
 		if launch.RequestID != "" && isSQLiteUnique(err) {
@@ -393,6 +393,13 @@ func (s *Store) ListPlanningIdeaLaunches(ctx context.Context, ideaID string) ([]
 		return nil, fmt.Errorf("list launches of idea %s: %w", ideaID, err)
 	}
 	return planningLaunchesFromRows(rows), nil
+}
+
+// BindPlanningLaunch records the session a launch started.
+func (s *Store) BindPlanningLaunch(ctx context.Context, id string, session domain.SessionID) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.qw.BindPlanningLaunch(ctx, gen.BindPlanningLaunchParams{ID: id, SessionID: string(session)})
 }
 
 // MarkPlanningLaunchIntegrated records that a launch's work was integrated.
@@ -515,7 +522,7 @@ func planningLaunchesFromRows(rows []gen.PlanningIdeaLaunch) []domain.PlanningLa
 	out := make([]domain.PlanningLaunch, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, domain.PlanningLaunch{
-			ID: r.ID, IdeaID: r.IdeaID, OrchestratorSessionID: domain.SessionID(r.OrchestratorSessionID),
+			ID: r.ID, IdeaID: r.IdeaID, Target: domain.PlanningLaunchTarget(r.Target), SessionID: domain.SessionID(r.OrchestratorSessionID),
 			RequestID: r.RequestID, IntegratedAt: nullTimeToTimePtr(r.IntegratedAt), CreatedAt: r.CreatedAt,
 		})
 	}

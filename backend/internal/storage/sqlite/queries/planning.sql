@@ -101,8 +101,22 @@ SELECT * FROM planning_questions WHERE needs_delivery = TRUE AND delivered_at IS
 DELETE FROM planning_questions WHERE id = ? AND idea_id = ?;
 
 -- name: InsertPlanningLaunch :exec
-INSERT INTO planning_idea_launches (id, idea_id, orchestrator_session_id, request_id, created_at)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO planning_idea_launches (id, idea_id, target, orchestrator_session_id, request_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: BindPlanningLaunch :exec
+UPDATE planning_idea_launches SET orchestrator_session_id = sqlc.arg(session_id)
+WHERE id = sqlc.arg(id) AND orchestrator_session_id = '';
+
+-- name: BindPlanningLaunchesOfSession :exec
+-- The launches waiting for the session being deleted, which takes with it the
+-- client request id that names them.
+UPDATE planning_idea_launches SET orchestrator_session_id = sqlc.arg(session_id)
+WHERE orchestrator_session_id = '' AND EXISTS (
+    SELECT 1 FROM planning_ideas i JOIN sessions s ON s.project_id = i.project_id
+    WHERE i.id = planning_idea_launches.idea_id AND s.id = sqlc.arg(session_id)
+        AND s.client_request_id = 'planning:' || i.project_id || ':' || planning_idea_launches.request_id
+);
 
 -- name: ListPlanningProjectLaunches :many
 SELECT l.* FROM planning_idea_launches l
@@ -131,12 +145,15 @@ INSERT INTO planning_launch_prs (launch_id, url, number, merged, closed, is_fina
 ON CONFLICT (launch_id, url) DO UPDATE SET number = excluded.number, merged = excluded.merged, closed = excluded.closed, is_final = excluded.is_final;
 
 -- name: KeepPlanningLaunchPRs :exec
--- The pull requests of an orchestrator being replaced, seen or not by a sweep.
-INSERT OR IGNORE INTO planning_launch_prs (launch_id, url, number, merged, closed)
+-- The pull requests of a launch's session that is about to be replaced or
+-- deleted, seen or not by a sweep.
+INSERT INTO planning_launch_prs (launch_id, url, number, merged, closed)
 SELECT l.id, p.url, p.number, p.pr_state = 'merged', p.pr_state = 'closed'
 FROM planning_idea_launches l
 JOIN pr p ON p.session_id = l.orchestrator_session_id
-WHERE l.orchestrator_session_id = sqlc.arg(from_id);
+WHERE l.orchestrator_session_id = sqlc.arg(from_id)
+ON CONFLICT (launch_id, url) DO UPDATE SET
+    merged = MAX(merged, excluded.merged), closed = excluded.closed AND NOT MAX(merged, excluded.merged);
 
 -- name: ReassignPlanningLaunches :exec
 UPDATE planning_idea_launches SET orchestrator_session_id = sqlc.arg(to_id)

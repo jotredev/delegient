@@ -3,7 +3,7 @@ import gsap from "gsap";
 import { useReducedMotion } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, Eye, ListTodo, MoreVertical, Pencil, Trash2 } from "@/components/app-icons";
+import { Bot, CircleDot, Download, Eye, ListTodo, MoreVertical, Pencil, Trash2, Workflow } from "@/components/app-icons";
 import { apiClient } from "../../lib/api-client";
 import { apiErrorException } from "../../lib/api-error-exception";
 import { aoBridge } from "../../lib/bridge";
@@ -11,11 +11,14 @@ import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { runningSession } from "./IdeaLaunch";
 import { PLAN_STATUS_LABEL, PlanSteps } from "./PlanSteps";
+import { usePlanLaunch } from "./usePlanLaunch";
+import { useWorkerBlocked } from "./useWorkerBlocked";
 import { useDeletePlanningIdea, useUpdatePlanningIdea, type PlanningIdea } from "./usePlanning";
 
 /**
@@ -47,6 +50,16 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 	// Rename hands focus to the field, so the closing menu must not take it back.
 	const renaming = useRef(false);
 	const failed = () => useUiStore.getState().showGlobalToast(t("planning.panel.actionFailed"));
+	// A menu closes on choosing, so its failures are toasts.
+	const launch = usePlanLaunch(plan, (message) => useUiStore.getState().showGlobalToast(message));
+	const worker = useWorkerBlocked(plan);
+	const running = runningSession(plan);
+	const canCreateIssue = !plan.issue && (plan.status === "idea" || plan.status === "needs_you" || plan.status === "ready");
+	const launchable = plan.status === "ready";
+	const showMenu = (next: boolean) => {
+		if (!next || !launchable) return setMenuOpen(next);
+		void worker.read().then(() => setMenuOpen(true));
+	};
 	const open = () => void navigate({ to: "/projects/$projectId/planning/ideas/$ideaId", params: { projectId, ideaId: plan.id } });
 	const leaveDocument = () =>
 		void (plan.chatSessionId
@@ -83,7 +96,7 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 						</TooltipTrigger>
 						<TooltipContent side="right">{`${plan.title} · ${t(PLAN_STATUS_LABEL[plan.status])}`}</TooltipContent>
 					</Tooltip>
-					<DropdownMenu onOpenChange={setMenuOpen}>
+					<DropdownMenu open={menuOpen} onOpenChange={showMenu}>
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<DropdownMenuTrigger asChild>
@@ -135,6 +148,42 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 										<Download aria-hidden="true" />
 										{t("planning.chat.download")}
 									</DropdownMenuItem>
+									{canCreateIssue || launchable || running || plan.status === "queued" ? <DropdownMenuSeparator /> : null}
+									{plan.status === "queued" ? <DropdownMenuLabel>{t(PLAN_STATUS_LABEL.queued)}</DropdownMenuLabel> : null}
+									{running ? (
+										<DropdownMenuItem
+											onSelect={() =>
+												void navigate({
+													to: "/projects/$projectId/sessions/$sessionId",
+													params: { projectId, sessionId: running.sessionId },
+												})
+											}
+										>
+											{running.target === "worker" ? <Bot aria-hidden="true" /> : <Workflow aria-hidden="true" />}
+											{t(running.target === "worker" ? "planning.launch.viewWorker" : "planning.launch.view")}
+										</DropdownMenuItem>
+									) : null}
+									{canCreateIssue ? (
+										<DropdownMenuItem onSelect={launch.createIssue}>
+											<CircleDot aria-hidden="true" />
+											{t("planning.launch.createIssues")}
+										</DropdownMenuItem>
+									) : null}
+									{launchable ? (
+										<>
+											<DropdownMenuItem onSelect={() => launch.start("orchestrator")}>
+												<Workflow aria-hidden="true" />
+												{t("planning.launch.menuOrchestrator")}
+											</DropdownMenuItem>
+											<DropdownMenuItem disabled={Boolean(worker.blocked)} onSelect={() => launch.start("worker")}>
+												<Bot aria-hidden="true" />
+												<span className="flex min-w-0 flex-col">
+													{t("planning.launch.menuWorker")}
+													{worker.blocked ? <span className="text-caption text-muted-foreground">{worker.blocked}</span> : null}
+												</span>
+											</DropdownMenuItem>
+										</>
+									) : null}
 								</>
 							)}
 						</DropdownMenuContent>
@@ -155,6 +204,7 @@ function PlanRow({ projectId, plan, active }: { projectId: string; plan: Plannin
 					onFocus={(event) => event.target.select()}
 				/>
 			)}
+			{launch.dialog}
 			<ConfirmDialog
 				open={confirming}
 				onOpenChange={(next) => {

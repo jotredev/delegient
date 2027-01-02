@@ -1,6 +1,7 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "../../api/schema";
 import type { DaemonStatus } from "../../shared/daemon-status";
+import { appI18n } from "../i18n";
 import { daemonFailureMessage } from "./daemon-failure";
 import { freshMachineSimActive, simulateFreshMachine } from "./fresh-machine-sim";
 import { IS_DEV } from "./is-dev";
@@ -527,6 +528,8 @@ export function apiErrorMessage(error: unknown, fallback = "Request failed"): st
 		if (typeof body.error === "object" && body.error !== null) {
 			return apiErrorMessage(body.error, fallback);
 		}
+		// Resuming and restoring show the daemon's message; this one is translated.
+		if (body.code === "PLANNING_LAUNCH_REPLACED") return appI18n.t("planning.launch.replaced");
 		if (typeof body.message === "string" && body.message !== "") {
 			return body.message;
 		}

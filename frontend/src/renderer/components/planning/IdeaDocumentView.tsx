@@ -140,7 +140,7 @@ function IdeaDocument({ idea }: { idea: PlanningIdeaDetail }) {
 						<SegmentedItem value="markdown">{t("planning.chat.markdown")}</SegmentedItem>
 					</Segmented>
 					<DocumentActions ideaId={idea.id} title={(preview ?? idea).title} content={preview ? preview.body : idea.document} />
-					<IdeaLaunchActions ideas={[idea]} layout="panel" />
+					<IdeaLaunchActions idea={idea} layout="panel" />
 				</div>
 			</header>
 			{preview ? (

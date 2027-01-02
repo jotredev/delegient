@@ -76,3 +76,19 @@ func TestOrchestratorPromptSaysItIsNotTheOnlyCoordinator(t *testing.T) {
 		}
 	}
 }
+
+// A worker launched from Planning takes no orchestrator of its own project,
+// whether one is already live or opens later.
+func TestWorkerLaunchedFromAPlanNamesNoOtherOrchestrator(t *testing.T) {
+	m, st, _, _ := newManager()
+	st.sessions["mer-w"] = domain.SessionRecord{ID: "mer-w", ProjectID: "mer", Kind: domain.KindWorker, ClientRequestID: "planning:mer:r1"}
+	st.sessions["mer-a"] = domain.SessionRecord{ID: "mer-a", ProjectID: "mer", Kind: domain.KindOrchestrator}
+
+	prompt, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-w", "", false, taskTypePromptInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(prompt, "delegient send --session") {
+		t.Fatalf("prompt names an orchestrator:\n%s", prompt)
+	}
+}

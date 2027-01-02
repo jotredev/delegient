@@ -70,6 +70,22 @@ func TestCoordinatorRoutesAtAttemptAndLeavesPendingWithoutOrchestrator(t *testin
 	}
 }
 
+// A worker launched from Planning reports to nobody, even with an orchestrator
+// live, and holds no other worker's batch back.
+func TestCoordinatorRoutesAPlanWorkerNowhere(t *testing.T) {
+	r := newReportRouter([]domain.SessionRecord{
+		{ID: "orch", Kind: domain.KindOrchestrator},
+		{ID: "plan", Kind: domain.KindWorker, ClientRequestID: "planning:p:r1"},
+		{ID: "task", Kind: domain.KindWorker},
+	})
+	if got := r.of("plan"); got != "" {
+		t.Fatalf("plan worker routes to %q", got)
+	}
+	if got := r.of("task"); got != "orch" {
+		t.Fatalf("task worker routes to %q", got)
+	}
+}
+
 func TestCoordinatorStuckInterruptRateLimitAndCoalescing(t *testing.T) {
 	now := time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC)
 	store := newCoordinatorStore(now)

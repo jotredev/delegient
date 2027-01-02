@@ -9088,11 +9088,21 @@ export interface components {
             sessionId: string;
         };
         LaunchPlanningIdeasRequest: {
+            /** @description The idea to launch: exactly one. */
             ideaIds: string[];
             requestId: string;
+            /**
+             * @description What takes the idea; an orchestrator when omitted.
+             * @enum {string}
+             */
+            target?: "orchestrator" | "worker";
         };
         LaunchPlanningIdeasResponse: {
-            sessionId: string;
+            queued?: boolean;
+            /** @description The orchestrator or worker; empty while the worker waits in the queue. */
+            sessionId?: string;
+            /** @enum {string} */
+            target: "orchestrator" | "worker";
         };
         LaunchSessionDeviceRequest: {
             /** @description Bundle identifier (iOS) or package name (Android). */
@@ -9738,7 +9748,7 @@ export interface components {
             projectId: string;
             questions: components["schemas"]["PlanningQuestion"][];
             /** @enum {string} */
-            status: "done" | "running" | "needs_you" | "ready" | "paused" | "idea";
+            status: "done" | "queued" | "running" | "needs_you" | "ready" | "paused" | "idea";
             summary: string;
             title: string;
             /** Format: date-time */
@@ -9765,7 +9775,7 @@ export interface components {
             projectId: string;
             questions: components["schemas"]["PlanningQuestion"][];
             /** @enum {string} */
-            status: "done" | "running" | "needs_you" | "ready" | "paused" | "idea";
+            status: "done" | "queued" | "running" | "needs_you" | "ready" | "paused" | "idea";
             summary: string;
             title: string;
             /** Format: date-time */
@@ -9818,7 +9828,10 @@ export interface components {
             id: string;
             /** Format: date-time */
             integratedAt: null | string;
-            orchestratorSessionId: string;
+            queued?: boolean;
+            sessionId?: string;
+            /** @enum {string} */
+            target: "orchestrator" | "worker";
         };
         PlanningProgress: {
             done: number;
@@ -21599,6 +21612,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

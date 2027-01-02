@@ -14,14 +14,38 @@ import (
 // closed a chat is stored, so that unmarking a plan reopens it.
 
 func (s *Service) requireUnimplemented(ctx context.Context, ideaID string) error {
-	idea, err := s.Idea(ctx, ideaID)
+	done, err := s.implemented(ctx, ideaID)
 	if err != nil {
 		return err
 	}
-	if idea.Status == string(domain.PlanningIdeaDone) {
+	if done {
 		return apierr.Conflict("PLANNING_IDEA_IMPLEMENTED", "This plan is implemented: it can only be renamed or deleted", nil)
 	}
 	return nil
+}
+
+// implemented reports whether the plan is done: its work was integrated, its
+// issue closed or a person marked it so.
+func (s *Service) implemented(ctx context.Context, ideaID string) (bool, error) {
+	idea, err := s.Idea(ctx, ideaID)
+	return err == nil && idea.Status == string(domain.PlanningIdeaDone), err
+}
+
+// QueuedPlanImplemented tells the worker queue, before it starts a waiting
+// launch, whether its plan was implemented meanwhile. A launch whose plan was
+// deleted has none to check. It runs inside a dispatch, which a launch holding
+// launchMu may be waiting on, so it takes no lock.
+func (s *Service) QueuedPlanImplemented(ctx context.Context, project domain.ProjectID, clientRequestID string) (bool, error) {
+	launches, err := s.store.ListPlanningProjectLaunches(ctx, project)
+	if err != nil {
+		return false, err
+	}
+	for _, launch := range launches {
+		if domain.PlanningClientRequestID(project, launch.RequestID) == clientRequestID {
+			return s.implemented(ctx, launch.IdeaID)
+		}
+	}
+	return false, nil
 }
 
 // implementedChats are the chats that have plans, all of them implemented.

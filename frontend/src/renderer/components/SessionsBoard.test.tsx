@@ -545,6 +545,21 @@ describe("SessionsBoard", () => {
 		getMock.mockReset();
 	});
 
+	it("says why a task that is already starting cannot be removed", async () => {
+		const toast = vi.spyOn(useUiStore.getState(), "showGlobalToast");
+		useUiStore.setState({ showGlobalToast: toast });
+		deleteMock.mockReset().mockResolvedValue({ error: { code: "WORKER_QUEUE_ENTRY_STARTING", message: "starting" }, response: { status: 409 } });
+		getMock.mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { data: { active: 1, limit: 1, entries: [{ id: 7, projectId: "p1", issueNumber: 12, displayName: "Panels", reason: "capacity", waitingOn: [], position: 1, createdAt: "2026-12-14T09:00:00Z", active: 1, limit: 1 }] } }
+			: { data: { status: "ok", project: { repo: "git@github.com:acme/demo.git" } } });
+		workspaceQueryMock.mockReturnValue({ data: [workspaceWithSessions([])], isSuccess: true, isError: false });
+		renderBoard("p1");
+		const waiting = await screen.findByRole("region", { name: "Waiting" });
+		await userEvent.click(within(waiting).getByRole("button", { name: "Remove from queue" }));
+		await waitFor(() => expect(toast).toHaveBeenCalledWith("That task is already starting, so it can no longer be removed.", undefined, "error"));
+		getMock.mockReset();
+	});
+
 	it.each(["42", "#42", "https://example.com/acme/demo/issues/42"])("leaves %s unlinked on the board", async (issueId) => {
 		getMock.mockResolvedValue({ data: { status: "ok", project: { repo: "git@github.com:acme/demo.git" } } });
 		workspaceQueryMock.mockReturnValue({

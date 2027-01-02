@@ -457,6 +457,7 @@ func (m *Manager) retryFailedChatSpawn(ctx context.Context, rec domain.SessionRe
 		if err := m.chat.DrainChatQueue(ctx, rec.ID); err != nil {
 			cleanupCtx, cancel := spawnRollbackContext(ctx)
 			defer cancel()
+			m.closeIdleChat(cleanupCtx, rec.ID)
 			if _, writeErr := m.setProvisionState(cleanupCtx, rec.ID, domain.SessionProvisionFailed, err.Error()); writeErr != nil {
 				return RestoreResult{}, false, errors.Join(err, writeErr)
 			}
@@ -489,12 +490,19 @@ func (m *Manager) retryFailedChatSpawn(ctx context.Context, rec domain.SessionRe
 			}
 			return RestoreResult{}, false, cause
 		}
+		// Only before the brief is delivered: after that the agent is working.
+		failAndClose := func(cause error) (RestoreResult, bool, error) {
+			cleanupCtx, cancel := spawnRollbackContext(ctx)
+			defer cancel()
+			m.closeIdleChat(cleanupCtx, rec.ID)
+			return fail(cause)
+		}
 		resumed, err := m.resumeAgentRecordWithPolicy(ctx, "retry start", rec, false)
 		if err != nil {
-			return fail(err)
+			return failAndClose(err)
 		}
 		if err := m.chat.DrainChatQueue(ctx, rec.ID); err != nil {
-			return fail(err)
+			return failAndClose(err)
 		}
 		resumed.Session, err = m.setProvisionState(ctx, rec.ID, domain.SessionProvisionReady, "")
 		if err != nil {
@@ -594,6 +602,36 @@ func (m *Manager) setProvisionState(
 	message string,
 ) (domain.SessionRecord, error) {
 	return m.setProvisionStateCause(ctx, id, state, message, nil)
+}
+
+// closeIdleChat releases the controller of a retry that could not resume or
+// deliver, before the session is saved as failed. One with a turn running, or
+// that cannot be checked, is kept.
+func (m *Manager) closeIdleChat(ctx context.Context, id domain.SessionID) {
+	probe, ok := m.chat.(ChatWorkProbe)
+	if !ok {
+		return
+	}
+	busy, err := probe.HasLiveWork(ctx, id)
+	if err != nil {
+		m.logger.Warn("retry start: check for a running turn", "sessionID", id, "error", err)
+		return
+	}
+	if !busy {
+		m.stopChatBestEffort(ctx, id)
+	}
+}
+
+// markRevived saves as ready a session whose start had failed, once restoring it
+// or moving it to another interface, account or provider has put an agent on it
+// again. Any other state is left alone.
+func (m *Manager) markRevived(ctx context.Context, id domain.SessionID) (domain.SessionRecord, error) {
+	ctx = context.WithoutCancel(ctx)
+	rec, err := m.getRecord(ctx, id)
+	if err != nil || rec.ProvisionState != domain.SessionProvisionFailed {
+		return rec, err
+	}
+	return m.setProvisionState(ctx, id, domain.SessionProvisionReady, "")
 }
 
 // ProvisionObserver hears every durable provision-state write of an

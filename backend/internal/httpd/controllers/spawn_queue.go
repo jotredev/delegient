@@ -167,6 +167,10 @@ func (c *ProjectsController) removeQueuedWorker(w http.ResponseWriter, r *http.R
 			envelope.WriteAPIError(w, r, http.StatusNotFound, "not_found", "QUEUE_ENTRY_NOT_FOUND", "The project has no queued worker with that id", nil)
 			return
 		}
+		if errors.Is(err, workerqueue.ErrEntryStarting) {
+			envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "WORKER_QUEUE_ENTRY_STARTING", "That task is already starting, so it can no longer be removed", nil)
+			return
+		}
 		envelope.WriteError(w, r, err)
 		return
 	}

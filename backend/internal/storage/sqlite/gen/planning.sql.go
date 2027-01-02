@@ -37,6 +37,37 @@ func (q *Queries) AnswerPlanningQuestion(ctx context.Context, arg AnswerPlanning
 	return result.RowsAffected()
 }
 
+const bindPlanningLaunch = `-- name: BindPlanningLaunch :exec
+UPDATE planning_idea_launches SET orchestrator_session_id = ?1
+WHERE id = ?2 AND orchestrator_session_id = ''
+`
+
+type BindPlanningLaunchParams struct {
+	SessionID string
+	ID        string
+}
+
+func (q *Queries) BindPlanningLaunch(ctx context.Context, arg BindPlanningLaunchParams) error {
+	_, err := q.db.ExecContext(ctx, bindPlanningLaunch, arg.SessionID, arg.ID)
+	return err
+}
+
+const bindPlanningLaunchesOfSession = `-- name: BindPlanningLaunchesOfSession :exec
+UPDATE planning_idea_launches SET orchestrator_session_id = ?1
+WHERE orchestrator_session_id = '' AND EXISTS (
+    SELECT 1 FROM planning_ideas i JOIN sessions s ON s.project_id = i.project_id
+    WHERE i.id = planning_idea_launches.idea_id AND s.id = ?1
+        AND s.client_request_id = 'planning:' || i.project_id || ':' || planning_idea_launches.request_id
+)
+`
+
+// The launches waiting for the session being deleted, which takes with it the
+// client request id that names them.
+func (q *Queries) BindPlanningLaunchesOfSession(ctx context.Context, sessionID string) error {
+	_, err := q.db.ExecContext(ctx, bindPlanningLaunchesOfSession, sessionID)
+	return err
+}
+
 const claimPlanningIdeaIssueRequest = `-- name: ClaimPlanningIdeaIssueRequest :execrows
 UPDATE planning_ideas SET issue_requested_at = ?1
 WHERE id = ?2 AND issue_number = 0 AND issue_requested_at IS NULL
@@ -285,13 +316,14 @@ func (q *Queries) InsertPlanningIdeaVersion(ctx context.Context, arg InsertPlann
 }
 
 const insertPlanningLaunch = `-- name: InsertPlanningLaunch :exec
-INSERT INTO planning_idea_launches (id, idea_id, orchestrator_session_id, request_id, created_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO planning_idea_launches (id, idea_id, target, orchestrator_session_id, request_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type InsertPlanningLaunchParams struct {
 	ID                    string
 	IdeaID                string
+	Target                string
 	OrchestratorSessionID string
 	RequestID             string
 	CreatedAt             time.Time
@@ -301,6 +333,7 @@ func (q *Queries) InsertPlanningLaunch(ctx context.Context, arg InsertPlanningLa
 	_, err := q.db.ExecContext(ctx, insertPlanningLaunch,
 		arg.ID,
 		arg.IdeaID,
+		arg.Target,
 		arg.OrchestratorSessionID,
 		arg.RequestID,
 		arg.CreatedAt,
@@ -332,21 +365,24 @@ func (q *Queries) InsertPlanningQuestion(ctx context.Context, arg InsertPlanning
 }
 
 const keepPlanningLaunchPRs = `-- name: KeepPlanningLaunchPRs :exec
-INSERT OR IGNORE INTO planning_launch_prs (launch_id, url, number, merged, closed)
+INSERT INTO planning_launch_prs (launch_id, url, number, merged, closed)
 SELECT l.id, p.url, p.number, p.pr_state = 'merged', p.pr_state = 'closed'
 FROM planning_idea_launches l
 JOIN pr p ON p.session_id = l.orchestrator_session_id
 WHERE l.orchestrator_session_id = ?1
+ON CONFLICT (launch_id, url) DO UPDATE SET
+    merged = MAX(merged, excluded.merged), closed = excluded.closed AND NOT MAX(merged, excluded.merged)
 `
 
-// The pull requests of an orchestrator being replaced, seen or not by a sweep.
+// The pull requests of a launch's session that is about to be replaced or
+// deleted, seen or not by a sweep.
 func (q *Queries) KeepPlanningLaunchPRs(ctx context.Context, fromID string) error {
 	_, err := q.db.ExecContext(ctx, keepPlanningLaunchPRs, fromID)
 	return err
 }
 
 const listPlanningIdeaLaunches = `-- name: ListPlanningIdeaLaunches :many
-SELECT id, idea_id, orchestrator_session_id, request_id, integrated_at, created_at FROM planning_idea_launches WHERE idea_id = ? ORDER BY created_at, rowid
+SELECT id, idea_id, orchestrator_session_id, request_id, integrated_at, created_at, target FROM planning_idea_launches WHERE idea_id = ? ORDER BY created_at, rowid
 `
 
 func (q *Queries) ListPlanningIdeaLaunches(ctx context.Context, ideaID string) ([]PlanningIdeaLaunch, error) {
@@ -365,6 +401,7 @@ func (q *Queries) ListPlanningIdeaLaunches(ctx context.Context, ideaID string) (
 			&i.RequestID,
 			&i.IntegratedAt,
 			&i.CreatedAt,
+			&i.Target,
 		); err != nil {
 			return nil, err
 		}
@@ -529,7 +566,7 @@ func (q *Queries) ListPlanningLaunchPRs(ctx context.Context, launchID string) ([
 }
 
 const listPlanningProjectLaunches = `-- name: ListPlanningProjectLaunches :many
-SELECT l.id, l.idea_id, l.orchestrator_session_id, l.request_id, l.integrated_at, l.created_at FROM planning_idea_launches l
+SELECT l.id, l.idea_id, l.orchestrator_session_id, l.request_id, l.integrated_at, l.created_at, l.target FROM planning_idea_launches l
 JOIN planning_ideas i ON i.id = l.idea_id
 WHERE i.project_id = ?
 ORDER BY l.created_at, l.rowid
@@ -551,6 +588,7 @@ func (q *Queries) ListPlanningProjectLaunches(ctx context.Context, projectID str
 			&i.RequestID,
 			&i.IntegratedAt,
 			&i.CreatedAt,
+			&i.Target,
 		); err != nil {
 			return nil, err
 		}

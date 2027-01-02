@@ -725,6 +725,7 @@ type PlanningIdeaLaunch struct {
 	RequestID             string
 	IntegratedAt          sql.NullTime
 	CreatedAt             time.Time
+	Target                string
 }
 
 type PlanningIdeaVersion struct {

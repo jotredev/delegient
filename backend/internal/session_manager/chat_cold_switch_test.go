@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -99,5 +100,28 @@ func TestLaunchColdChatSwitchCarriesTheSourceChatsPermissions(t *testing.T) {
 	}
 	if got.Permissions != ports.PermissionModeDefault {
 		t.Fatalf("target launch permissions = %q, want the source chat's %q", got.Permissions, ports.PermissionModeDefault)
+	}
+}
+
+func TestLaunchColdChatSwitchSavesAFailedStartAsReady(t *testing.T) {
+	m, st, _ := newChatManager(&recordingLauncher{})
+	seedExitedChatSession(st, "mer-1")
+	if _, err := st.SetSessionProvisionState(context.Background(), "mer-1", domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	refused := errors.New("target refused")
+	for _, outcome := range []error{refused, nil} {
+		err := m.LaunchColdChatSwitch(context.Background(), "mer-1", domain.HarnessClaudeCode,
+			func(context.Context, ChatStart) error { return outcome })
+		if !errors.Is(err, outcome) {
+			t.Fatalf("LaunchColdChatSwitch = %v, want %v", err, outcome)
+		}
+		want := domain.SessionProvisionReady
+		if outcome != nil {
+			want = domain.SessionProvisionFailed
+		}
+		if got := st.sessions["mer-1"].ProvisionState; got != want {
+			t.Fatalf("state after %v = %q, want %q", outcome, got, want)
+		}
 	}
 }

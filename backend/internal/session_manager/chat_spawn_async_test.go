@@ -1499,3 +1499,90 @@ func TestSpawnAsyncTelemetryRequiresAcceptedBackgroundStart(t *testing.T) {
 		})
 	}
 }
+
+// The start runs on after the caller goes away, so its request is recorded too.
+func TestAsyncChatSpawnConfirmsItsRequestAfterTheCallerLeaves(t *testing.T) {
+	m, st, _ := newChatManager(&recordingLauncher{})
+	m.browserCapabilities = browsersvc.NewAuthority()
+	request, leave := context.WithCancel(context.Background())
+	defer leave()
+	var start func()
+	m.runBackground = func(work func()) {
+		start = work
+		leave()
+	}
+	cfg := asyncChatSpawnConfig("do the thing")
+	cfg.ClientRequestID, cfg.ClientRequestHash = "draft-1", "v1:brief"
+
+	rec, _, _, err := m.Spawn(request, cfg)
+	if err != nil {
+		t.Fatalf("spawn: %v", err)
+	}
+	if !st.sessions[rec.ID].ClientRequestCommitted {
+		t.Fatal("the request was left unconfirmed")
+	}
+	start()
+}
+
+// A start can fail with the agent's chat already there. Closing and restoring it
+// brings the agent back, so the failed start no longer describes the session.
+func TestRestoringAFailedStartLeavesItReady(t *testing.T) {
+	launcher := &recordingLauncher{drainErr: errors.New("controller stopped before dispatch")}
+	m, st, _ := newChatManager(launcher)
+	m.browserCapabilities = browsersvc.NewAuthority()
+	deferred := deferredBackground(m)
+	rec, _, _, err := m.Spawn(context.Background(), asyncChatSpawnConfig("do the thing"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	(*deferred)[0]()
+	if got := st.sessions[rec.ID].ProvisionState; got != domain.SessionProvisionFailed {
+		t.Fatalf("start = %q, want failed", got)
+	}
+	if _, err := m.Kill(context.Background(), rec.ID); err != nil {
+		t.Fatalf("kill: %v", err)
+	}
+	// A restore that fails keeps the mark.
+	launcher.startErr = errors.New("provider refused the session")
+	if _, err := m.RestoreWithMode(context.Background(), rec.ID); err == nil {
+		t.Fatal("restore succeeded with a provider that refuses")
+	}
+	if got := st.sessions[rec.ID].ProvisionState; got != domain.SessionProvisionFailed {
+		t.Fatalf("after a failed restore = %q, want failed", got)
+	}
+	launcher.startErr, launcher.drainErr = nil, nil
+	if _, err := m.RestoreWithMode(context.Background(), rec.ID); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if got := st.sessions[rec.ID]; got.IsTerminated || got.ProvisionState != domain.SessionProvisionReady {
+		t.Fatalf("restored = terminated %v, %q", got.IsTerminated, got.ProvisionState)
+	}
+}
+
+// A turn the person started themselves keeps the controller, and so does not
+// being able to tell whether one runs.
+func TestARetryKeepsAControllerWithATurnRunning(t *testing.T) {
+	for name, tc := range map[string]struct {
+		busy     bool
+		probeErr error
+		closed   bool
+	}{
+		"idle":           {closed: true},
+		"a turn running": {busy: true},
+		"cannot be told": {probeErr: errors.New("database is busy")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			launcher := &recordingLauncher{drainErr: errors.New("delivery failed"), live: true, liveWork: tc.busy, liveWorkErr: tc.probeErr}
+			m, st, _ := newChatManager(launcher)
+			rec := mkLive("mer-1")
+			rec.Mode, rec.Kind, rec.ProvisionState = domain.SessionModeChat, domain.KindWorker, domain.SessionProvisionFailed
+			st.sessions[rec.ID] = rec
+			if _, err := m.ResumeAgentWithMode(context.Background(), rec.ID); err == nil {
+				t.Fatal("retry succeeded with a delivery that fails")
+			}
+			if closed := len(launcher.stopped) > 0; closed != tc.closed {
+				t.Fatalf("controller closed = %v, want %v", closed, tc.closed)
+			}
+		})
+	}
+}

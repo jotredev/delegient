@@ -1683,7 +1683,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		if err == nil {
 			releaseHarness = nil // background start now owns the installer guard
 			if cfg.ClientRequestID != "" {
-				if commitErr := m.store.CommitClientRequestSession(ctx, started.ID); commitErr != nil {
+				if commitErr := m.commitClientRequest(ctx, started.ID); commitErr != nil {
 					return domain.SessionRecord{}, 0, 0, wrapSpawnStage(started.ID, ErrSpawnCommit, commitErr)
 				}
 			}
@@ -1789,7 +1789,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			}
 		}
 		if cfg.ClientRequestID != "" {
-			if err := m.store.CommitClientRequestSession(ctx, id); err != nil {
+			if err := m.commitClientRequest(ctx, id); err != nil {
 				return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCommit, err)
 			}
 		}
@@ -2025,7 +2025,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 	if cfg.ClientRequestID != "" {
-		if err := m.store.CommitClientRequestSession(ctx, id); err != nil {
+		if err := m.commitClientRequest(ctx, id); err != nil {
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCommit, err)
 		}
 	}
@@ -3367,6 +3367,12 @@ func (m *Manager) rollbackSpawnSeedRow(ctx context.Context, id domain.SessionID)
 	m.markSpawnFailedTerminated(ctx, id)
 }
 
+// commitClientRequest records that a client request's session started. By now
+// it has, so a caller that stopped waiting must not lose the record.
+func (m *Manager) commitClientRequest(ctx context.Context, id domain.SessionID) error {
+	return m.store.CommitClientRequestSession(context.WithoutCancel(ctx), id)
+}
+
 // rollbackSpawn deletes a session row when it is still in seed state — used
 // when an out-of-band step that happens AFTER `Spawn` returns (e.g. PR claim
 // over HTTP) has failed and the caller wants the partially-spawned session
@@ -3479,17 +3485,25 @@ type KillResult struct {
 
 // Kill waits for workspace retirement for internal callers that depend on it.
 func (m *Manager) Kill(ctx context.Context, id domain.SessionID) (bool, error) {
-	result, err := m.kill(ctx, id, false)
+	result, err := m.kill(ctx, id, false, false)
+	return result.Freed, err
+}
+
+// KillIfIdle is Kill for a session believed to have no agent. Once it holds the
+// session's operation it looks again, and with an agent on it, or none it can
+// rule out, it closes nothing: ErrAgentRunning or ErrAgentStateUnknown.
+func (m *Manager) KillIfIdle(ctx context.Context, id domain.SessionID) (bool, error) {
+	result, err := m.kill(ctx, id, false, true)
 	return result.Freed, err
 }
 
 // RequestKill stops the agent and persists terminal intent before returning.
 // Configured cleanup commands use the daemon's existing background workers.
 func (m *Manager) RequestKill(ctx context.Context, id domain.SessionID) (KillResult, error) {
-	return m.kill(ctx, id, true)
+	return m.kill(ctx, id, true, false)
 }
 
-func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundCleanup bool) (KillResult, error) {
+func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundCleanup, onlyIdle bool) (KillResult, error) {
 	// Teardown deliberately stops riding the caller's context. Kill runs a
 	// sequence (stop the agent, tear the controller down, mark the row
 	// terminated, drop the worktree) where being cancelled partway leaves a session
@@ -3505,8 +3519,11 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 	}
 	ctx, cancelTeardown := context.WithTimeout(context.WithoutCancel(ctx), budget)
 	defer cancelTeardown()
-	if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
-		return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+	// A conditional close cancels a start only after it has looked.
+	if !onlyIdle {
+		if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+		}
 	}
 
 	if err := m.beginKillOperation(ctx, id); err != nil {
@@ -3521,6 +3538,15 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, backgroundClean
 			releaseOperation()
 		}
 	}()
+
+	if onlyIdle {
+		if err := m.requireIdle(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: %w", id, err)
+		}
+		if err := m.cancelAsyncChatSpawn(ctx, id); err != nil {
+			return KillResult{}, fmt.Errorf("kill %s: cancel provisioning: %w", id, err)
+		}
+	}
 
 	if active, err := m.hasActiveInterfaceTransition(ctx, id); err != nil {
 		return KillResult{}, fmt.Errorf("kill %s: interface transition: %w", id, err)
@@ -3899,6 +3925,17 @@ func (m *Manager) RestoreWithMode(ctx context.Context, id domain.SessionID) (res
 		return RestoreResult{}, fmt.Errorf("restore %s: %w", id, err)
 	}
 	defer m.endAgentOperation(id, agentOperationRestore)
+	// Deferred after the operation lock, so it runs while the lock is held. A
+	// restore that fails leaves the session as it was.
+	defer func() {
+		if err != nil {
+			return
+		}
+		var current domain.SessionRecord
+		if current, err = m.markRevived(ctx, id); err == nil {
+			result.Session = current
+		}
+	}()
 
 	if active, err := m.hasActiveInterfaceTransition(ctx, id); err != nil {
 		return RestoreResult{}, fmt.Errorf("restore %s: interface transition: %w", id, err)
@@ -7719,7 +7756,8 @@ func (m *Manager) workspaceProjectPrompt(ctx context.Context, kind domain.Sessio
 
 // workerOrchestratorID names the orchestrator a worker's prompt points at: its
 // own while that one is not terminated, else the project's first live one (a
-// worker with no owner, or whose owner ended).
+// worker with no owner, or whose owner ended). A worker launched from Planning
+// takes no other.
 func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.ProjectID, worker domain.SessionID) (domain.SessionID, bool, error) {
 	rec, ok, err := m.store.GetSession(ctx, worker)
 	if err != nil {
@@ -7733,6 +7771,9 @@ func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.Proje
 		if found && !owner.IsTerminated {
 			return owner.ID, true, nil
 		}
+	}
+	if ok && domain.LaunchedFromPlan(rec) {
+		return "", false, nil
 	}
 	return m.activeOrchestratorSessionID(ctx, project)
 }

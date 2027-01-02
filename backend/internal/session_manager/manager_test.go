@@ -176,7 +176,10 @@ func (f *fakeStore) GetSessionByClientRequestID(_ context.Context, id string) (d
 	}
 	return domain.SessionRecord{}, false, nil
 }
-func (f *fakeStore) CommitClientRequestSession(_ context.Context, id domain.SessionID) error {
+func (f *fakeStore) CommitClientRequestSession(ctx context.Context, id domain.SessionID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.rowsMu.Lock()
 	defer f.rowsMu.Unlock()
 	rec := f.sessions[id]

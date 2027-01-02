@@ -2,11 +2,12 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
 // Project planning: ideas talked through in planning chats, their documents,
-// the questions still to decide, and the orchestrators they were launched into.
+// the questions still to decide, and the sessions they were launched into.
 
 // PlanningIdeaStatus is derived on read and never stored.
 type PlanningIdeaStatus string
@@ -14,6 +15,7 @@ type PlanningIdeaStatus string
 // Idea statuses, in the order in which they win.
 const (
 	PlanningIdeaDone     PlanningIdeaStatus = "done"
+	PlanningIdeaQueued   PlanningIdeaStatus = "queued"
 	PlanningIdeaRunning  PlanningIdeaStatus = "running"
 	PlanningIdeaNeedsYou PlanningIdeaStatus = "needs_you"
 	PlanningIdeaReady    PlanningIdeaStatus = "ready"
@@ -93,14 +95,58 @@ type PlanningQuestion struct {
 // Pending reports whether the question still waits for an answer.
 func (q PlanningQuestion) Pending() bool { return q.AnsweredAt == nil }
 
-// PlanningLaunch is one orchestrator an idea was launched into.
+// PlanningLaunchTarget is what an idea was launched into.
+type PlanningLaunchTarget string
+
+// Launch targets.
+const (
+	PlanningTargetOrchestrator PlanningLaunchTarget = "orchestrator"
+	PlanningTargetWorker       PlanningLaunchTarget = "worker"
+)
+
+// PlanningLaunch is one launch of an idea.
 type PlanningLaunch struct {
-	ID                    string
-	IdeaID                string
-	OrchestratorSessionID SessionID
-	RequestID             string
-	IntegratedAt          *time.Time
-	CreatedAt             time.Time
+	ID     string
+	IdeaID string
+	Target PlanningLaunchTarget
+	// SessionID is the orchestrator or the worker. It is empty from the launch
+	// being recorded until its session is seen.
+	SessionID SessionID
+	// Queued and Starting are read, never stored: the worker waits in the
+	// project's queue, or its session's request is not confirmed yet.
+	Queued       bool
+	Starting     bool
+	RequestID    string
+	IntegratedAt *time.Time
+	CreatedAt    time.Time
+}
+
+// planningClientRequestPrefix is Planning's own space of client request ids: the
+// session API refuses them, so a session carries one only if Planning asked.
+const planningClientRequestPrefix = "planning:"
+
+// ReservedClientRequestID reports whether a caller of the API may not use the id.
+func ReservedClientRequestID(id string) bool {
+	n := len(planningClientRequestPrefix)
+	return len(id) >= n && strings.EqualFold(id[:n], planningClientRequestPrefix)
+}
+
+// PlanningClientRequestID is the client request id of a launch's session, which
+// finds it whether it started at once, from the queue or before a crash.
+func PlanningClientRequestID(project ProjectID, requestID string) string {
+	return planningClientRequestPrefix + string(project) + ":" + requestID
+}
+
+// IsPlanningRequestID reports whether Planning made the request. The report
+// queries apply the same condition in SQL.
+func IsPlanningRequestID(id string) bool {
+	return strings.HasPrefix(id, planningClientRequestPrefix)
+}
+
+// LaunchedFromPlan reports whether the session is a worker launched from
+// Planning. One with no orchestrator of its own reports to nobody.
+func LaunchedFromPlan(rec SessionRecord) bool {
+	return rec.Kind == KindWorker && IsPlanningRequestID(rec.ClientRequestID)
 }
 
 // PlanningLaunchPR is a pull request a launched idea's orchestrator produced.
@@ -147,7 +193,8 @@ type PlanningIdeaFacts struct {
 	DoneByPerson bool
 	// The latest launch only: an idea launched again follows its new launch.
 	LaunchIntegrated  bool // its work merged, or its plan is integrated
-	OrchestratorLive  bool
+	LaunchQueued      bool
+	SessionLive       bool // its orchestrator or worker
 	IssueCompleted    bool
 	HasLaunch         bool
 	PendingQuestions  int
@@ -160,7 +207,9 @@ func DerivePlanningIdeaStatus(f PlanningIdeaFacts) PlanningIdeaStatus {
 	switch {
 	case f.DoneByPerson || f.LaunchIntegrated || f.IssueCompleted:
 		return PlanningIdeaDone
-	case f.HasLaunch && f.OrchestratorLive:
+	case f.HasLaunch && f.LaunchQueued:
+		return PlanningIdeaQueued
+	case f.HasLaunch && f.SessionLive:
 		return PlanningIdeaRunning
 	case f.PendingQuestions > 0:
 		return PlanningIdeaNeedsYou

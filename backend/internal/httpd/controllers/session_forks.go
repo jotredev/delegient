@@ -71,6 +71,10 @@ func (c *SessionForksController) fork(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "CLIENT_REQUEST_ID_REQUIRED", "clientRequestId is required", nil)
 		return
 	}
+	if domain.ReservedClientRequestID(strings.TrimSpace(in.ClientRequestID)) {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_CLIENT_REQUEST_ID", "clientRequestId must not start with planning:", nil)
+		return
+	}
 	rec, err := c.Svc.ForkTurn(r.Context(), sessionID(r), in.ClientRequestID, strings.TrimSpace(in.TurnID))
 	if err != nil {
 		writeForkError(w, r, err)

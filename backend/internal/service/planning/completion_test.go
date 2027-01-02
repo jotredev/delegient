@@ -166,10 +166,7 @@ func TestCompletion(t *testing.T) {
 func TestPlanRegistrationTiesItsIssueToEveryLaunchedIdea(t *testing.T) {
 	w := newLaunchWorld(t)
 	a, b := w.newIdea("Alpha", "a"), w.newIdea("Beta", "b")
-	orch, err := w.launch("r1", a, b)
-	if err != nil {
-		t.Fatal(err)
-	}
+	orch := w.launchTogether(a, b)
 	w.plans[orch] = workflowsvc.PlanView{ID: "plan-1", Status: "running", Issue: workflowsvc.IssueView{Number: 7, URL: "https://github.com/o/r/issues/7"}}
 	w.sweep()
 	for _, id := range []string{a, b} {
@@ -299,7 +296,7 @@ func TestReplacingAnOrchestratorHandsOverItsLaunches(t *testing.T) {
 	}
 
 	view := w.view(a)
-	if view.Status != "running" || view.Launches[len(view.Launches)-1].OrchestratorSessionID != string(next) {
+	if view.Status != "running" || view.Launches[len(view.Launches)-1].SessionID != string(next) {
 		t.Fatalf("view = %+v, want running in %s", view, next)
 	}
 	again, err := w.launch("r2", a)

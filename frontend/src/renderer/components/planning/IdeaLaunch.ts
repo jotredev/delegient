@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
@@ -9,6 +9,7 @@ import { planningQueryRoot } from "../../lib/planning-query";
 import { planningIdeasQueryOptions, type PlanningIdea } from "./usePlanning";
 
 export type IssuesOutcome = components["schemas"]["CreatePlanningIssuesResponse"];
+export type LaunchTarget = "orchestrator" | "worker";
 
 /** How often closed issues are asked about while the ideas are on screen. */
 const ISSUE_CHECK_MS = 3 * 60_000;
@@ -18,12 +19,18 @@ export function useLaunchErrorText() {
 	const { t } = useTranslation();
 	return (error: unknown) => {
 		switch (apiErrorCode(error)) {
-			case "PLANNING_DIFFERENT_ISSUES":
-				return t("planning.launch.differentIssues");
 			case "PLANNING_PROMPT_TOO_LONG":
 				return t("planning.launch.tooLong");
 			case "PLANNING_NO_TRACKER":
 				return t("planning.launch.noTracker");
+			case "CLIENT_REQUEST_INCOMPLETE":
+				return t("planning.launch.stillStarting");
+			case "PLANNING_FAILED_SESSION_OPEN":
+				return t("planning.launch.failedSessionOpen");
+			case "PLANNING_SESSION_STATE_UNKNOWN":
+				return t("planning.launch.stateUnknown");
+			case "PLANNING_START_FAILED":
+				return t("planning.launch.startFailed");
 			case undefined:
 				return t("planning.launch.lostAnswer");
 			default:
@@ -32,32 +39,24 @@ export function useLaunchErrorText() {
 	};
 }
 
-/** Where an idea is being worked on, if it is. */
-export function runningSession(idea: PlanningIdea): string | undefined {
-	return idea.status === "running" ? idea.launches.at(-1)?.orchestratorSessionId : undefined;
+/** Where a plan is being worked on, if it is. */
+export function runningSession(idea: PlanningIdea): { sessionId: string; target: LaunchTarget } | undefined {
+	const launch = idea.status === "running" ? idea.launches.at(-1) : undefined;
+	return launch?.sessionId ? { sessionId: launch.sessionId, target: launch.target } : undefined;
 }
 
-/** A repository and number repeat from one server to another; `host` is lowercase, with any port its scheme does not imply. */
-function issueKey({ provider, repo, number, url }: NonNullable<PlanningIdea["issue"]>): string {
-	return `${provider}/${URL.canParse(url) ? new URL(url).host : ""}/${repo}#${number}`;
-}
-
-export function hasDifferentIssues(ideas: PlanningIdea[]): boolean {
-	return new Set(ideas.flatMap(({ issue }) => (issue ? [issueKey(issue)] : []))).size > 1;
-}
-
-export function useLaunchIdeas(projectId: string) {
+export function useLaunchPlan(projectId: string) {
 	const client = useQueryClient();
-	// The same ideas keep their request id until the daemon answers, so trying
+	// The same launch keeps its request id until the daemon answers, so trying
 	// again after a cut finds what the first try did.
-	const request = useRef<{ ideas: string; id: string }>(undefined);
+	const request = useRef<{ launch: string; id: string }>(undefined);
 	return useMutation({
-		mutationFn: async (ideaIds: string[]) => {
-			const ideas = ideaIds.join(",");
-			if (request.current?.ideas !== ideas) request.current = { ideas, id: crypto.randomUUID() };
+		mutationFn: async ({ ideaId, target }: { ideaId: string; target: LaunchTarget }) => {
+			const launch = `${ideaId}:${target}`;
+			if (request.current?.launch !== launch) request.current = { launch, id: crypto.randomUUID() };
 			const { data, error } = await apiClient.POST("/api/v1/projects/{projectId}/planning/launch", {
 				params: { path: { projectId } },
-				body: { ideaIds, requestId: request.current.id },
+				body: { ideaIds: [ideaId], target, requestId: request.current.id },
 			});
 			if (error || !data) {
 				const code = apiErrorCode(error);
@@ -66,7 +65,7 @@ export function useLaunchIdeas(projectId: string) {
 				throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
 			}
 			request.current = undefined;
-			return data.sessionId;
+			return data;
 		},
 		onSuccess: () =>
 			Promise.all([
@@ -76,18 +75,29 @@ export function useLaunchIdeas(projectId: string) {
 	});
 }
 
+async function postIssues(projectId: string, body: components["schemas"]["CreatePlanningIssuesRequest"]) {
+	const { data, error } = await apiClient.POST("/api/v1/projects/{projectId}/planning/issues", {
+		params: { path: { projectId } },
+		body,
+	});
+	if (error || !data) throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
+	return data;
+}
+
+/** What creating a plan's issue would publish, and where. It changes nothing. */
+export function issuePreviewQueryOptions(idea: PlanningIdea) {
+	return queryOptions({
+		queryKey: [...planningQueryRoot, "issue-preview", idea.id, idea.version],
+		queryFn: () => postIssues(idea.projectId, { ideaIds: [idea.id], preview: true }),
+		retry: false,
+	});
+}
+
 export function usePlanningIssues(projectId: string) {
 	const client = useQueryClient();
 	return useMutation({
-		mutationFn: async (body: components["schemas"]["CreatePlanningIssuesRequest"]) => {
-			const { data, error } = await apiClient.POST("/api/v1/projects/{projectId}/planning/issues", {
-				params: { path: { projectId } },
-				body,
-			});
-			if (error || !data) throw error ?? new AoError("PLANNING_EMPTY_RESPONSE", "empty response");
-			return data;
-		},
-		onSettled: (_data, _error, body) => (body.preview ? undefined : client.invalidateQueries({ queryKey: planningQueryRoot })),
+		mutationFn: (body: components["schemas"]["CreatePlanningIssuesRequest"]) => postIssues(projectId, body),
+		onSettled: () => client.invalidateQueries({ queryKey: planningQueryRoot }),
 	});
 }
 

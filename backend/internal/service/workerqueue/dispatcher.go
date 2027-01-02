@@ -171,7 +171,10 @@ func (s *Service) dropAll(ctx context.Context, projectID domain.ProjectID, entri
 func (s *Service) start(ctx context.Context, c claimed) {
 	defer c.release()
 	defer s.setStarting(c.entry.ID, false)
-	sess, _, _, err := s.d.Sessions.Spawn(ctx, toSpawnConfig(c.entry))
+	if !s.stillWanted(ctx, c.entry) {
+		return
+	}
+	sess, _, _, err := s.d.Sessions.Spawn(ctx, SpawnConfig(c.entry))
 	if err != nil && (errors.Is(err, context.Canceled) || ctx.Err() != nil) {
 		// The daemon is stopping: the task stays queued for its next run.
 		s.d.Log.Info("worker queue: queued spawn cut short; it stays queued", "project", c.entry.ProjectID, "issue", c.entry.IssueNumber, "err", err)
@@ -187,6 +190,27 @@ func (s *Service) start(ctx context.Context, c claimed) {
 	}
 	s.d.Log.Info("worker queue: queued spawn started", "project", c.entry.ProjectID, "issue", c.entry.IssueNumber, "session", sess.ID)
 	s.tellOrchestrator(ctx, c.entry, startedNotice(c.entry, sess.ID))
+}
+
+// stillWanted checks, right before an entry of Planning starts, that its plan is
+// not implemented yet; that entry is removed. One that cannot be checked stays
+// queued.
+func (s *Service) stillWanted(ctx context.Context, e domain.QueuedSpawn) bool {
+	if s.planImplemented == nil || !domain.IsPlanningRequestID(e.Request.ClientRequestID) {
+		return true
+	}
+	done, err := s.planImplemented(ctx, e.ProjectID, e.Request.ClientRequestID)
+	if err != nil {
+		s.d.Log.Warn("worker queue: check the plan of a queued spawn; it stays queued", "project", e.ProjectID, "entry", e.ID, "err", err)
+		return false
+	}
+	if !done {
+		return true
+	}
+	if _, err := s.d.Store.DeleteQueuedSpawn(context.WithoutCancel(ctx), e.ID); err != nil {
+		s.d.Log.Warn("worker queue: remove the entry of an implemented plan", "project", e.ProjectID, "entry", e.ID, "err", err)
+	}
+	return false
 }
 
 // PlanChanged drops the queued entries an orchestrator asked for whose
@@ -230,8 +254,8 @@ func isOrchestratorIn(orchestrators []domain.Session, id domain.SessionID) bool 
 	return id != "" && slices.ContainsFunc(orchestrators, func(o domain.Session) bool { return o.ID == id && o.Kind == domain.KindOrchestrator })
 }
 
-// toSpawnConfig rebuilds the spawn request a queued entry kept.
-func toSpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
+// SpawnConfig rebuilds the spawn request a queued entry kept.
+func SpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
 	r := e.Request
 	return ports.SpawnConfig{
 		ProjectID: e.ProjectID, IssueID: r.IssueID, ParentSessionID: r.ParentSessionID, TrackerProvider: r.TrackerProvider,

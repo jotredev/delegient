@@ -396,6 +396,16 @@ describe("dragging ideas with the pointer", () => {
 	});
 });
 
+describe("filters", () => {
+	it("keeps a queued plan under In progress", async () => {
+		h.ideas = [idea("waiting", { status: "queued" }), idea("working", { status: "running" }), idea("rest")];
+		const { user } = show();
+		await user.click(await screen.findByRole("radio", { name: /In progress/ }));
+		expect(order()).toBe("waiting working");
+		expect(screen.getByRole("radio", { name: /In progress/ })).toHaveTextContent("2");
+	});
+});
+
 describe("saving the order", () => {
 	it("orders what a filter shows, next to a visible idea", async () => {
 		h.ideas = [idea("A", { status: "ready" }), idea("hidden"), idea("B", { status: "ready" })];

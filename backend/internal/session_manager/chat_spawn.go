@@ -62,6 +62,12 @@ type ChatLauncher interface {
 	DrainChatQueue(ctx context.Context, id domain.SessionID) error
 }
 
+// ChatWorkProbe reports a turn running or on its way to the provider, or a card
+// still waiting on the person.
+type ChatWorkProbe interface {
+	HasLiveWork(ctx context.Context, id domain.SessionID) (bool, error)
+}
+
 type chatEnvironmentPreflighter interface {
 	PreflightChatWithEnv(context.Context, domain.AgentHarness, ports.PermissionMode, map[string]string) error
 }

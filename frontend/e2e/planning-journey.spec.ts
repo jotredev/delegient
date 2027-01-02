@@ -42,8 +42,9 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 		await composer.press("Enter");
 		await expect(page).toHaveURL(new RegExp(`planning/chats/${PLANNING_CHAT}`));
 		await expect(page.getByText("I saved three ideas.")).toBeVisible({ timeout: 15_000 });
-		const ideas = page.getByRole("complementary", { name: "Ideas" });
-		await expect(ideas.getByRole("heading", { level: 3 })).toHaveText(["Dark mode", "Export to CSV", "Faster search"]);
+		// The plans are listed under their chat; no panel repeats them on the right.
+		await expect(chats.getByRole("button", { name: /^Options for (Dark mode|Export to CSV|Faster search)$/ })).toHaveCount(3);
+		await expect(page.getByRole("complementary", { name: "Ideas" })).toHaveCount(0);
 		// The chat belongs to Planning alone, not to the project's sidebar rows.
 		await expect(page.getByRole("button", { name: "Open Project orchestrator" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Open Plan the release" })).toHaveCount(0);
@@ -141,27 +142,30 @@ test("from an idea to an orchestrator and back @T0", async ({ page }) => {
 		await expect(dialog).toHaveCount(0);
 		await expect(card("Faster search")).toContainText("#41");
 		await expect(card("Faster search").getByRole("button", { name: "Create issue" })).toHaveCount(0);
-		expect(written("/planning/issues").map((write) => write.body)).toEqual([
+		expect(written("/planning/issues").map((write) => write.body).filter((body) => JSON.stringify(body).includes("idea-search"))).toEqual([
 			{ ideaIds: ["idea-search"], preview: true },
 			{ ideaIds: ["idea-search"], preview: false, fingerprints: { "idea-search": "fp-idea-search" } },
 		]);
 	});
 
-	await test.step("launch one orchestrator with two ideas", async () => {
+	await test.step("launch one plan with an orchestrator from its row", async () => {
 		await chats.getByRole("button", { name: /^Plan the release/ }).click();
-		const ideas = page.getByRole("complementary", { name: "Ideas" });
-		await ideas.getByRole("checkbox", { name: /Dark mode/ }).click();
-		await ideas.getByRole("checkbox", { name: /Export to CSV/ }).click();
-		await ideas.getByRole("button", { name: "Open orchestrator" }).click();
+		// A row's options show, and take clicks, on hover.
+		await chats.getByRole("button", { name: /^Dark mode/ }).hover();
+		await chats.getByRole("button", { name: "Options for Dark mode" }).click();
+		await page.getByRole("menuitem", { name: "Launch with orchestrator" }).click();
+		const dialog = page.getByRole("dialog", { name: "Create the issue and launch?" });
+		await expect(dialog).toContainText(PLANNING_REPO);
+		await dialog.getByRole("button", { name: "Create and launch" }).click();
 		await expect(page).toHaveURL(new RegExp(`sessions/${PLANNING_ORCHESTRATOR}`));
 		expect(written("/planning/launch").map((write) => write.body)).toMatchObject([
-			{ ideaIds: ["idea-dark", "idea-export"] },
+			{ ideaIds: ["idea-dark"], target: "orchestrator" },
 		]);
 	});
 
 	await test.step("delete the orchestrator and keep the ideas", async () => {
-		const orchestrator = page.getByRole("button", { name: "Open Dark mode +1" });
-		await page.getByRole("button", { name: "Toggle Dark mode +1 workers" }).click();
+		const orchestrator = page.getByRole("button", { name: "Open Dark mode", exact: true });
+		await page.getByRole("button", { name: "Toggle Dark mode workers" }).click();
 		await expect(page.getByRole("button", { name: "Open Worker 1" })).toBeVisible();
 		await orchestrator.click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Delete orchestrator" }).click();

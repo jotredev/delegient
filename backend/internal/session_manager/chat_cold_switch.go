@@ -90,7 +90,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if hasAgent {
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
-	return start(ctx, m.withCopyPortsChat(ctx, rec.Metadata.WorkspacePath, ChatStart{
+	if err := start(ctx, m.withCopyPortsChat(ctx, rec.Metadata.WorkspacePath, ChatStart{
 		SessionID:               rec.ID,
 		ProjectID:               rec.ProjectID,
 		Kind:                    rec.Kind,
@@ -113,5 +113,12 @@ func (m *Manager) LaunchColdChatSwitch(
 			}
 			return launchEnv, nil
 		},
-	}))
+	})); err != nil {
+		return err
+	}
+	// The switch happened, so a state that cannot be saved does not undo it.
+	if _, err := m.markRevived(ctx, id); err != nil {
+		m.logger.Warn("provider switch: save the session as ready", "sessionID", id, "error", err)
+	}
+	return nil
 }

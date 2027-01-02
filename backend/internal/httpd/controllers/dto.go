@@ -5709,12 +5709,15 @@ type CreatePlanningIssuesResponse planning.IssuesResult
 
 // LaunchPlanningIdeasRequest takes ideas to one orchestrator.
 type LaunchPlanningIdeasRequest struct {
-	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false"`
+	IdeaIDs []string `json:"ideaIds" required:"true" nullable:"false" description:"The idea to launch: exactly one."`
 	// RequestID stays the same when the same request is sent again.
 	RequestID string `json:"requestId" required:"true"`
+	Target    string `json:"target,omitempty" enum:"orchestrator,worker" description:"What takes the idea; an orchestrator when omitted."`
 }
 
-// LaunchPlanningIdeasResponse names the orchestrator the ideas went to.
+// LaunchPlanningIdeasResponse names what took the idea.
 type LaunchPlanningIdeasResponse struct {
-	SessionID string `json:"sessionId"`
+	Target    string `json:"target" enum:"orchestrator,worker"`
+	SessionID string `json:"sessionId,omitempty" description:"The orchestrator or worker; empty while the worker waits in the queue."`
+	Queued    bool   `json:"queued,omitempty"`
 }

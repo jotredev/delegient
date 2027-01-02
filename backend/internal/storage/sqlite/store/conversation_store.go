@@ -724,6 +724,15 @@ func (s *Store) CommitProviderSwitch(ctx context.Context, rec domain.SessionReco
 		if err := q.UpdateSession(ctx, recordToUpdate(rec)); err != nil {
 			return fmt.Errorf("update switched session: %w", err)
 		}
+		// The target's agent is running, so an earlier failed start is over.
+		// UpdateSession does not write the provision state.
+		if rec.ProvisionState == domain.SessionProvisionFailed {
+			if _, err := q.SetSessionProvisionState(ctx, gen.SetSessionProvisionStateParams{
+				ProvisionState: domain.SessionProvisionReady, UpdatedAt: rec.UpdatedAt, ID: rec.ID,
+			}); err != nil {
+				return fmt.Errorf("mark switched session ready: %w", err)
+			}
+		}
 		if err := syncOrchestratorDefaults(ctx, q, rec.ID, settings.Model); err != nil {
 			return fmt.Errorf("save switched orchestrator defaults: %w", err)
 		}

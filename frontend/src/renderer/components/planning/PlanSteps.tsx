@@ -7,6 +7,7 @@ import type { IdeaStatus } from "./presentation";
 export const PLAN_STATUS_LABEL: Record<IdeaStatus, MessageKey> = {
 	idea: "planning.panel.planStatus.idea",
 	ready: "planning.panel.planStatus.ready",
+	queued: "planning.panel.planStatus.queued",
 	running: "planning.panel.planStatus.running",
 	paused: "planning.panel.planStatus.paused",
 	done: "planning.panel.planStatus.done",
@@ -14,9 +15,11 @@ export const PLAN_STATUS_LABEL: Record<IdeaStatus, MessageKey> = {
 };
 
 /** How many of the three steps are reached, and how they are painted. */
-const STEPS: Record<Exclude<IdeaStatus, "needs_you">, { on: number; tone: string; hollow?: boolean }> = {
+const STEPS: Record<Exclude<IdeaStatus, "needs_you">, { on: number; tone: string; hollow?: boolean; waiting?: boolean }> = {
 	idea: { on: 1, tone: "bg-muted-foreground" },
 	ready: { on: 2, tone: "bg-status-ready" },
+	// The third step waits, outlined, until there is room to start.
+	queued: { on: 2, tone: "bg-status-ready", waiting: true },
 	running: { on: 2, tone: "bg-status-working" },
 	// Outlined, so it differs from "ready" without colour.
 	paused: { on: 2, tone: "border border-muted-foreground", hollow: true },
@@ -34,14 +37,18 @@ export function PlanSteps({ status }: { status: IdeaStatus }) {
 				<QuestionMark aria-hidden="true" className="self-center text-status-in-review" />
 			) : (
 				HEIGHTS.map((height, index) => {
-					const { on, tone, hollow } = STEPS[status];
+					const { on, tone, hollow, waiting } = STEPS[status];
 					const lit = index < on;
 					return (
 						<span
 							key={height}
 							aria-hidden="true"
-							data-step={lit ? (hollow ? "hollow" : "on") : "off"}
-							className={cn("relative w-1 overflow-hidden rounded-[1px]", height, lit ? tone : "bg-foreground/15")}
+							data-step={lit ? (hollow ? "hollow" : "on") : waiting ? "waiting" : "off"}
+							className={cn(
+								"relative w-1 overflow-hidden rounded-[1px]",
+								height,
+								lit ? tone : waiting ? "border border-status-working" : "bg-foreground/15",
+							)}
 						>
 							{status === "running" && index === on ? (
 								// It never reaches the top: a full third step means implemented.

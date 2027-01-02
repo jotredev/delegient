@@ -376,7 +376,7 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validClientRequestID(in.ClientRequestID) {
-		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_CLIENT_REQUEST_ID", "clientRequestId must be 1-128 visible characters", nil)
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_CLIENT_REQUEST_ID", "clientRequestId must be 1-128 visible characters and not start with planning:", nil)
 		return
 	}
 	mode, err := domain.ParseSessionMode(string(in.Mode))
@@ -2665,7 +2665,7 @@ func (c *SessionsController) delegateTask(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !validClientRequestID(in.ClientRequestID) {
-		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_CLIENT_REQUEST_ID", "clientRequestId must be 1-128 visible characters", nil)
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_CLIENT_REQUEST_ID", "clientRequestId must be 1-128 visible characters and not start with planning:", nil)
 		return
 	}
 	if in.ProjectID == "" {
@@ -2737,7 +2737,8 @@ func (c *SessionsController) delegateTask(w http.ResponseWriter, r *http.Request
 }
 
 func validClientRequestID(id string) bool {
-	return id == "" || len(id) <= maxIdempotencyKey && strings.TrimSpace(id) == id && strings.IndexFunc(id, unicode.IsControl) < 0
+	return id == "" || len(id) <= maxIdempotencyKey && strings.TrimSpace(id) == id && strings.IndexFunc(id, unicode.IsControl) < 0 &&
+		!domain.ReservedClientRequestID(id)
 }
 
 func clientRequestFingerprint(route string, request any, attachments []ports.SpawnAttachment) string {

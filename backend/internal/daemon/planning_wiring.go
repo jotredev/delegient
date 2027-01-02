@@ -39,8 +39,8 @@ func newPlanning(store *sqlite.Store, sessions *sessionsvc.Service, manager any,
 // newPlanningLauncher adds issue creation, launching and completion tracking.
 // A tracker that cannot open issues, or no SCM credentials, leave those parts
 // answering with an error.
-func newPlanningLauncher(svc *planningsvc.Service, store *sqlite.Store, sessions *sessionsvc.Service, tracker ports.Tracker, gitlab config.GitLabConfig, log *slog.Logger) *planningsvc.Launcher {
-	deps := planningsvc.LaunchDeps{Store: store, Sessions: sessions}
+func newPlanningLauncher(svc *planningsvc.Service, store *sqlite.Store, sessions *sessionsvc.Service, queue planningsvc.WorkerQueue, tracker ports.Tracker, gitlab config.GitLabConfig, log *slog.Logger) *planningsvc.Launcher {
+	deps := planningsvc.LaunchDeps{Store: store, Sessions: sessions, Queue: queue}
 	if issues, ok := tracker.(planningsvc.IssueTracker); ok {
 		deps.Tracker = issues
 	}

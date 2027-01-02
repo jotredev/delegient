@@ -76,7 +76,16 @@ type Service struct {
 	// removing counts the deletes running per orchestrator; its entries wait.
 	removing map[domain.SessionID]int
 	nudge    chan domain.ProjectID
+	// planImplemented says a queued launch of Planning has nothing left to do.
+	planImplemented PlanCheck
 }
+
+// PlanCheck reports whether the plan behind a queued request of Planning is
+// already implemented.
+type PlanCheck func(ctx context.Context, project domain.ProjectID, clientRequestID string) (bool, error)
+
+// SetPlanCheck installs the check. Call it during wiring, before Start.
+func (s *Service) SetPlanCheck(check PlanCheck) { s.planImplemented = check }
 
 // New returns a Service.
 func New(d Deps) *Service {

@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "../lib/api-client";
+import { appI18n } from "../i18n";
+import { apiClient, apiErrorCode } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
 import { clientForHost } from "../lib/host-clients";
 import type { QueuedSpawn } from "../lib/spawn-response";
+import { useUiStore } from "../stores/ui-store";
 
 /** A project's workers holding a place, its limit (null when unlimited), and the tasks waiting in its queue, oldest first. */
 export type WorkerQueue = { active: number; limit: number | null; entries: QueuedSpawn[] };
@@ -41,7 +43,11 @@ export function useRemoveQueuedSpawn(projectId: string | undefined, hostId?: str
 	return useMutation({
 		mutationFn: async (entryId: number) => {
 			const result = await clientFor(hostId).DELETE("/api/v1/projects/{id}/worker-queue/{entryId}", { params: { path: { id: projectId ?? "", entryId } } });
-			if (result?.error) throw apiErrorException(result.error);
+			if (!result?.error) return;
+			if (apiErrorCode(result.error) === "WORKER_QUEUE_ENTRY_STARTING") {
+				useUiStore.getState().showGlobalToast(appI18n.t("board.waiting.alreadyStarting"), undefined, "error");
+			}
+			throw apiErrorException(result.error);
 		},
 		onSettled: () => queryClient.invalidateQueries({ queryKey: workerQueueQueryKey(projectId ?? "", hostId) }),
 	});
