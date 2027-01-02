@@ -1,7 +1,7 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { settingsSurface, type UiSurface } from "../lib/ui-surfaces";
 import type { AppIcon } from "./icons";
-import { Bot, FolderGit2, KeyRound, Loader2, MonitorCog, Play, ScrollText, Share2, TriangleAlert, Wrench } from "@/components/app-icons";
+import { Bot, FolderGit2, KeyRound, Loader2, MonitorCog, Play, ScrollText, Share2, TriangleAlert, Wrench, Workflow } from "@/components/app-icons";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,7 @@ import { cloudProjectSettingsQueryKey } from "./CloudProjectSettingsForm";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { isCloudWorkspaceProject } from "../lib/cloud-project-repos";
 import { CloudProjectEnvironmentSettings, ProjectEnvironmentSettings } from "./ProjectEnvironmentSettings";
-import { useCloudProjectsQuery, workspaceQueryOptions } from "../hooks/useWorkspaceQuery";
+import { useCloudProjectsQuery, workspaceQueryOptions, useRemoteProjectQuery } from "../hooks/useWorkspaceQuery";
 import { CuesSettings } from "./CuesDialog";
 import { PageTopbar, PageTopbarTitle } from "./PageTopbar";
 import { useAppShortcut } from "../hooks/useAppShortcut";
@@ -150,6 +150,19 @@ function useSettingsLayer(settingsModal: SettingsModal | null) {
 		{ id: "general", label: t("settings.project.general"), icon: MonitorCog },
 		{ id: "agents", label: t("settings.project.agents"), icon: Bot },
 	];
+	// The flow settings belong to the daemon that runs the project: a Cloud
+	// project's runtime has its own, and a scratch project has no repository to
+	// integrate into.
+	const remoteWorkspace = useRemoteProjectQuery(remoteHostId ?? "", projectId).data;
+	const localWorkspaceKind = useQuery({
+		...workspaceQueryOptions,
+		enabled: localProjectScope,
+		select: (workspaces) => workspaces.find((workspace) => workspace.id === projectId)?.kind,
+	}).data;
+	const projectKind = remoteHostId ? remoteWorkspace?.kind : localWorkspaceKind;
+	if (!isCloudProjectSettings && !cloudProjectsPending && !cloudLookupFailed && projectKind !== "scratch") {
+		projectSections.push({ id: "workflow", label: t("settings.workflow.title"), icon: Workflow });
+	}
 	// Scripts, environment and cues are project settings on local and Cloud
 	// projects alike (a Cloud session's worker runs and gets them); remote hosts
 	// expose none of these.

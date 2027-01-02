@@ -370,7 +370,7 @@ func (m *Service) Add(ctx context.Context, in AddInput) (Project, error) {
 		if err := in.Config.Validate(); err != nil {
 			return Project{}, apierr.Invalid("INVALID_PROJECT_CONFIG", err.Error(), nil)
 		}
-		projectConfig = *in.Config
+		projectConfig = in.Config.Normalized()
 	}
 
 	registeredAt := time.Now()
@@ -878,6 +878,7 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 	if err := in.Config.ValidateCanonicalRepository(row.RepoOriginURL); err != nil {
 		return Project{}, apierr.Invalid("INVALID_PROJECT_CONFIG", err.Error(), nil)
 	}
+	in.Config = in.Config.Normalized()
 	updated, err := m.store.UpdateProjectSettings(ctx, string(id), inDisplayName, in.Config)
 	if err != nil {
 		return Project{}, apierr.Internal("PROJECT_SETTINGS_UPDATE_FAILED", "Failed to update project settings")
@@ -900,6 +901,7 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 // SetConfig replaces the project's stored config. The typed config is validated
 // here so a bad value is rejected when set rather than surfacing at spawn.
 func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConfigInput) (Project, error) {
+	in.Config = in.Config.Normalized()
 	if err := validateProjectID(id); err != nil {
 		return Project{}, err
 	}

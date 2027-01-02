@@ -29,6 +29,9 @@ type SubPRProject struct {
 	DefaultBranch string
 	// AutoMerge is whether the project lets an orchestrator merge sub-PRs.
 	AutoMerge bool
+	// AutoIntegrate is whether the project lets Delegient itself merge its
+	// finished work into the default branch.
+	AutoIntegrate bool
 	// HasRepo is whether the project has a GitHub (or other SCM) remote.
 	HasRepo bool
 	// IssuePart is true when the PR targets the issue branch of an active
@@ -151,18 +154,12 @@ func checkNotDefaultBranch(project SubPRProject, targetBranch string) error {
 // PR is reviewed once; any other sub-PR also needs an approval. When no check
 // ran at all, the person must merge it (ErrSubPRNoChecks).
 func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeRequest) (MergeResult, error) {
-	prNumber, err := parsePRNumber(request.PRID)
-	if err != nil || strings.TrimSpace(request.PRURL) == "" {
-		return MergeResult{}, fmt.Errorf("%w: invalid pull request identity", ErrInvalidPR)
+	if err := s.subPRConfigured(request); err != nil {
+		return MergeResult{}, err
 	}
-	if s.store == nil || s.merger == nil || s.reader == nil || s.callers == nil || s.projects == nil || s.verdicts == nil {
+	if s.callers == nil {
 		return MergeResult{}, errors.New("pr: sub-PR merge is not configured")
 	}
-	expectedHead := strings.ToLower(strings.TrimSpace(request.ExpectedHeadSHA))
-	if !gitSHAPattern.MatchString(expectedHead) {
-		return MergeResult{}, fmt.Errorf("%w: invalid expected head", ErrInvalidPR)
-	}
-
 	callerProject, isOrchestrator, err := s.orchestratorCaller(ctx)
 	if err != nil {
 		return MergeResult{}, err
@@ -170,6 +167,42 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if !isOrchestrator {
 		return MergeResult{}, ErrSubPRNotOrchestrator
 	}
+	return s.mergeSubPR(ctx, request, func(tracked domain.PullRequest, project SubPRProject) error {
+		if project.ProjectID != callerProject {
+			return ErrSubPRNotOrchestrator
+		}
+		return s.guardPROwner(ctx, tracked.URL)
+	})
+}
+
+// MergeIssuePart is MergeSubPR for the daemon's own work flow: the same
+// conditions, with no calling agent. It is never exposed over HTTP.
+func (s *ActionService) MergeIssuePart(ctx context.Context, request SubPRMergeRequest) (MergeResult, error) {
+	if err := s.subPRConfigured(request); err != nil {
+		return MergeResult{}, err
+	}
+	return s.mergeSubPR(ctx, request, func(domain.PullRequest, SubPRProject) error { return nil })
+}
+
+func (s *ActionService) subPRConfigured(request SubPRMergeRequest) error {
+	if _, err := parsePRNumber(request.PRID); err != nil || strings.TrimSpace(request.PRURL) == "" {
+		return fmt.Errorf("%w: invalid pull request identity", ErrInvalidPR)
+	}
+	if s.store == nil || s.merger == nil || s.reader == nil || s.projects == nil || s.verdicts == nil {
+		return errors.New("pr: sub-PR merge is not configured")
+	}
+	if !gitSHAPattern.MatchString(strings.ToLower(strings.TrimSpace(request.ExpectedHeadSHA))) {
+		return fmt.Errorf("%w: invalid expected head", ErrInvalidPR)
+	}
+	return nil
+}
+
+func (s *ActionService) mergeSubPR(ctx context.Context, request SubPRMergeRequest, authorize func(domain.PullRequest, SubPRProject) error) (MergeResult, error) {
+	prNumber, err := parsePRNumber(request.PRID)
+	if err != nil {
+		return MergeResult{}, fmt.Errorf("%w: invalid pull request identity", ErrInvalidPR)
+	}
+	expectedHead := strings.ToLower(strings.TrimSpace(request.ExpectedHeadSHA))
 	tracked, ok, err := s.store.GetPR(ctx, request.PRURL)
 	if err != nil {
 		return MergeResult{}, fmt.Errorf("load pull request: %w", err)
@@ -184,10 +217,7 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if err != nil {
 		return MergeResult{}, fmt.Errorf("%w: resolve project default branch: %w", ErrPRDefaultBranchForbidden, err)
 	}
-	if project.ProjectID != callerProject {
-		return MergeResult{}, ErrSubPRNotOrchestrator
-	}
-	if err := s.guardPROwner(ctx, tracked.URL); err != nil {
+	if err := authorize(tracked, project); err != nil {
 		return MergeResult{}, err
 	}
 	if !project.HasRepo {
@@ -277,16 +307,8 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 // open sub-PRs still target the issue branch: they merge first. Conflicts come
 // back as ErrSyncConflicts for a sync worker to resolve.
 func (s *ActionService) SyncBranch(ctx context.Context, request SyncBranchRequest) error {
-	prNumber, err := parsePRNumber(request.PRID)
-	if err != nil || strings.TrimSpace(request.PRURL) == "" {
-		return fmt.Errorf("%w: invalid pull request identity", ErrInvalidPR)
-	}
-	if s.store == nil || s.updater == nil || s.callers == nil || s.projects == nil {
+	if s.callers == nil {
 		return errors.New("pr: branch sync is not configured")
-	}
-	expectedHead := strings.ToLower(strings.TrimSpace(request.ExpectedHeadSHA))
-	if !gitSHAPattern.MatchString(expectedHead) {
-		return fmt.Errorf("%w: invalid expected head", ErrInvalidPR)
 	}
 	callerProject, isOrchestrator, err := s.orchestratorCaller(ctx)
 	if err != nil {
@@ -294,6 +316,32 @@ func (s *ActionService) SyncBranch(ctx context.Context, request SyncBranchReques
 	}
 	if !isOrchestrator {
 		return ErrSubPRNotOrchestrator
+	}
+	return s.syncBranch(ctx, request, func(tracked domain.PullRequest, project SubPRProject) error {
+		if project.ProjectID != callerProject {
+			return ErrSubPRNotOrchestrator
+		}
+		return s.guardPROwner(ctx, tracked.URL)
+	})
+}
+
+// SyncIssueBranch is SyncBranch for the daemon's own work flow. It is never
+// exposed over HTTP.
+func (s *ActionService) SyncIssueBranch(ctx context.Context, request SyncBranchRequest) error {
+	return s.syncBranch(ctx, request, func(domain.PullRequest, SubPRProject) error { return nil })
+}
+
+func (s *ActionService) syncBranch(ctx context.Context, request SyncBranchRequest, authorize func(domain.PullRequest, SubPRProject) error) error {
+	prNumber, err := parsePRNumber(request.PRID)
+	if err != nil || strings.TrimSpace(request.PRURL) == "" {
+		return fmt.Errorf("%w: invalid pull request identity", ErrInvalidPR)
+	}
+	if s.store == nil || s.updater == nil || s.projects == nil {
+		return errors.New("pr: branch sync is not configured")
+	}
+	expectedHead := strings.ToLower(strings.TrimSpace(request.ExpectedHeadSHA))
+	if !gitSHAPattern.MatchString(expectedHead) {
+		return fmt.Errorf("%w: invalid expected head", ErrInvalidPR)
 	}
 	tracked, ok, err := s.store.GetPR(ctx, request.PRURL)
 	if err != nil {
@@ -309,10 +357,7 @@ func (s *ActionService) SyncBranch(ctx context.Context, request SyncBranchReques
 	if err != nil {
 		return fmt.Errorf("resolve project default branch: %w", err)
 	}
-	if project.ProjectID != callerProject {
-		return ErrSubPRNotOrchestrator
-	}
-	if err := s.guardPROwner(ctx, tracked.URL); err != nil {
+	if err := authorize(tracked, project); err != nil {
 		return err
 	}
 	def := strings.TrimSpace(project.DefaultBranch)

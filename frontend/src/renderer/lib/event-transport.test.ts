@@ -840,6 +840,26 @@ describe("createEventTransport", () => {
 		}
 	});
 
+	it("refreshes the workflow plan when a CI check changes", () => {
+		vi.useFakeTimers();
+		try {
+			const queryClient = fakeQueryClient();
+			createEventTransport(queryClient).connect();
+			cdcSources()[0].emit("pr_check_recorded", JSON.stringify({
+				seq: 70,
+				projectId: "proj-1",
+				sessionId: "orchestrator-1",
+				type: "pr_check_recorded",
+				payload: { pr: "pr", name: "build", commit: "abc", status: "passed" },
+				createdAt: "2027-01-02T08:00:00Z",
+			}));
+			vi.advanceTimersByTime(200);
+			expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["workflow-plan"] }, { cancelRefetch: false });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("invalidates workflow plan queries on a workflow_plan session_updated event", () => {
 		vi.useFakeTimers();
 		try {

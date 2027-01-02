@@ -87,7 +87,7 @@ func (q *Queries) DeleteWorkflowNode(ctx context.Context, id string) error {
 }
 
 const findWorkflowNodeByWorker = `-- name: FindWorkflowNodeByWorker :one
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE worker_session_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1
 `
 
@@ -108,6 +108,7 @@ func (q *Queries) FindWorkflowNodeByWorker(ctx context.Context, workerSessionID 
 		&i.Fingerprint,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AddedByDelegient,
 	)
 	return i, err
 }
@@ -139,7 +140,7 @@ func (q *Queries) GetOpenWorkflowSegment(ctx context.Context, arg GetOpenWorkflo
 }
 
 const getWorkflowNode = `-- name: GetWorkflowNode :one
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE id = ?
 `
 
@@ -160,6 +161,7 @@ func (q *Queries) GetWorkflowNode(ctx context.Context, id string) (WorkflowNode,
 		&i.Fingerprint,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AddedByDelegient,
 	)
 	return i, err
 }
@@ -526,7 +528,7 @@ func (q *Queries) ListWorkflowNodePlannedAgentsByPlan(ctx context.Context, planI
 }
 
 const listWorkflowNodesByPlan = `-- name: ListWorkflowNodesByPlan :many
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE plan_id = ? ORDER BY position, sub_issue_number
 `
 
@@ -553,6 +555,7 @@ func (q *Queries) ListWorkflowNodesByPlan(ctx context.Context, planID string) ([
 			&i.Fingerprint,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AddedByDelegient,
 		); err != nil {
 			return nil, err
 		}
@@ -568,7 +571,7 @@ func (q *Queries) ListWorkflowNodesByPlan(ctx context.Context, planID string) ([
 }
 
 const listWorkflowNodesByProject = `-- name: ListWorkflowNodesByProject :many
-SELECT n.id, n.plan_id, n.kind, n.position, n.sub_issue_number, n.sub_issue_url, n.sub_issue_title, n.branch, n.worker_session_id, n.estimate_seconds, n.fingerprint, n.created_at, n.updated_at
+SELECT n.id, n.plan_id, n.kind, n.position, n.sub_issue_number, n.sub_issue_url, n.sub_issue_title, n.branch, n.worker_session_id, n.estimate_seconds, n.fingerprint, n.created_at, n.updated_at, n.added_by_delegient
 FROM workflow_nodes n JOIN workflow_plans p ON p.id = n.plan_id
 WHERE p.project_id = ? AND p.status NOT IN ('integrated', 'abandoned')
 ORDER BY p.created_at, n.position, n.sub_issue_number
@@ -597,6 +600,7 @@ func (q *Queries) ListWorkflowNodesByProject(ctx context.Context, projectID stri
 			&i.Fingerprint,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AddedByDelegient,
 		); err != nil {
 			return nil, err
 		}

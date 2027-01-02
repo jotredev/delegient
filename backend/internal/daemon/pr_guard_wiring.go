@@ -142,6 +142,7 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 		ProjectID:     project.ID,
 		DefaultBranch: branch,
 		AutoMerge:     project.Config.AutoMergeSubPRsEnabled(),
+		AutoIntegrate: project.Config.AutoMerge,
 		HasRepo:       strings.TrimSpace(tracked.Repo) != "",
 	}, nil
 }

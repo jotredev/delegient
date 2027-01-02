@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -13,11 +14,11 @@ import (
 )
 
 const (
-	// DefaultIdleThreshold is how long a worker must remain idle before an
-	// automatic review may start.
-	DefaultIdleThreshold = time.Minute
+	// DefaultHeadSettle is how long a new head must stand before it is
+	// reviewed, in case another push follows right away.
+	DefaultHeadSettle = 30 * time.Second
 	// DefaultSweepInterval is the cadence for reevaluating live sessions.
-	DefaultSweepInterval = time.Minute
+	DefaultSweepInterval = 10 * time.Second
 	// autoReviewFailedRetryLimit bounds retries for the same current PR head.
 	autoReviewFailedRetryLimit = domain.AutoReviewFailedRetryLimit
 )
@@ -50,11 +51,21 @@ type Coordinator struct {
 	store         Store
 	reviews       Trigger
 	clock         func() time.Time
-	idleThreshold time.Duration
+	headSettle    time.Duration
 	sweepInterval time.Duration
 	logger        *slog.Logger
 	defaultBranch reviewcore.DefaultBranchResolver
 	plans         reviewcore.PlanLister
+
+	mu sync.Mutex
+	// heads is when each pull request's current head was first seen. A restart
+	// only makes it wait the pause once more.
+	heads map[string]seenHead
+}
+
+type seenHead struct {
+	sha string
+	at  time.Time
 }
 
 // Config customizes coordinator timing and logging.
@@ -63,21 +74,19 @@ type Config struct {
 	// issue branch can be told apart from PRs into the default branch.
 	DefaultBranch reviewcore.DefaultBranchResolver
 	// Plans names the issue branches whose sub-PRs are never reviewed here.
-	Plans         reviewcore.PlanLister
-	Clock         func() time.Time
-	IdleThreshold time.Duration
+	Plans reviewcore.PlanLister
+	Clock func() time.Time
+	// HeadSettle is the pause after a new head; zero reviews it at once.
+	HeadSettle    time.Duration
 	SweepInterval time.Duration
 	Logger        *slog.Logger
 }
 
 // New constructs an auto-review coordinator.
 func New(store Store, reviews Trigger, cfg Config) *Coordinator {
-	c := &Coordinator{store: store, reviews: reviews, clock: cfg.Clock, idleThreshold: cfg.IdleThreshold, sweepInterval: cfg.SweepInterval, logger: cfg.Logger, defaultBranch: cfg.DefaultBranch, plans: cfg.Plans}
+	c := &Coordinator{store: store, reviews: reviews, clock: cfg.Clock, headSettle: cfg.HeadSettle, heads: map[string]seenHead{}, sweepInterval: cfg.SweepInterval, logger: cfg.Logger, defaultBranch: cfg.DefaultBranch, plans: cfg.Plans}
 	if c.clock == nil {
 		c.clock = time.Now
-	}
-	if c.idleThreshold <= 0 {
-		c.idleThreshold = DefaultIdleThreshold
 	}
 	if c.sweepInterval <= 0 {
 		c.sweepInterval = DefaultSweepInterval
@@ -98,7 +107,7 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 		}
 		return Result{}, err
 	}
-	if reason := sessionGate(session, c.clock(), c.idleThreshold); reason != "" {
+	if reason := sessionGate(session); reason != "" {
 		return Result{Reason: reason}, nil
 	}
 	project, ok, err := c.store.GetProject(ctx, string(session.ProjectID))
@@ -133,6 +142,11 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 		if run.Harness == harness || run.Harness == "" {
 			harnessRuns = append(harnessRuns, run)
 		}
+	}
+	// A head pushed a moment ago waits, even over a review still running on the
+	// one before it: starting now would interrupt that review for every push.
+	if c.headSettling(prs) {
+		return Result{Reason: "head_settling"}, nil
 	}
 	states := reviewcore.PlanAuto(prs, harnessRuns)
 	if len(states) == 0 {
@@ -258,23 +272,43 @@ func ineligibleReason(prs []domain.PullRequest, url string) string {
 	return "planner_ineligible"
 }
 
-func sessionGate(session domain.SessionRecord, now time.Time, threshold time.Duration) string {
+// sessionGate says which sessions are never reviewed automatically. What the
+// worker is doing is not asked: a pull request open and ready is reviewed while
+// CI runs and while its worker still waits on something.
+func sessionGate(session domain.SessionRecord) string {
 	if session.Kind != domain.KindWorker {
 		return "not_worker"
 	}
 	if session.IsTerminated {
 		return "terminated"
 	}
-	if session.Activity.State != domain.ActivityIdle {
-		return "not_idle"
-	}
-	if session.WaitingOnBackgroundTask(now) {
-		return "background_task"
-	}
-	if session.Activity.LastActivityAt.IsZero() || now.Sub(session.IdleSince(now)) < threshold {
-		return "idle_threshold_not_met"
-	}
 	return ""
+}
+
+// headSettling notes the head of every pull request and reports whether one was
+// pushed less than the pause ago.
+func (c *Coordinator) headSettling(prs []domain.PullRequest) bool {
+	if c.headSettle <= 0 {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := c.clock()
+	settling := false
+	for _, pr := range prs {
+		if pr.Draft || pr.Merged || pr.Closed || pr.HeadSHA == "" {
+			continue
+		}
+		seen, ok := c.heads[pr.URL]
+		if !ok || seen.sha != pr.HeadSHA {
+			seen = seenHead{sha: pr.HeadSHA, at: now}
+			c.heads[pr.URL] = seen
+		}
+		if now.Sub(seen.at) < c.headSettle {
+			settling = true
+		}
+	}
+	return settling
 }
 
 // Sweep evaluates every known session, isolating per-session failures.
@@ -284,7 +318,7 @@ func (c *Coordinator) Sweep(ctx context.Context) error {
 		return err
 	}
 	for _, session := range sessions {
-		if reason := sessionGate(session, c.clock(), c.idleThreshold); reason != "" {
+		if reason := sessionGate(session); reason != "" {
 			continue
 		}
 		if _, err := c.EvaluateSession(ctx, session.ID); err != nil {

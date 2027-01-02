@@ -25,6 +25,12 @@ func enrich(intent Intent) (domain.NotificationRecord, error) {
 	}
 	rec.Title = titleForIntent(intent)
 	rec.Body = bodyForIntent(intent)
+	if title := strings.TrimSpace(intent.Title); title != "" {
+		rec.Title = title
+	}
+	if body := strings.TrimSpace(intent.Body); body != "" {
+		rec.Body = body
+	}
 	if err := rec.Validate(); err != nil {
 		return domain.NotificationRecord{}, err
 	}

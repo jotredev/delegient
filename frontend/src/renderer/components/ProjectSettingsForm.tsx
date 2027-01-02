@@ -20,6 +20,7 @@ import { liveOrchestrators } from "../types/workspace";
 import { conversationQueryKey, invalidateConversationProviderCatalogs } from "../hooks/useConversation";
 import { applyOrchestratorSelection } from "../lib/apply-orchestrator-selection";
 import { RequiredAgentField } from "./CreateProjectAgentSheet";
+import { DEFAULT_REVIEW_ROUNDS, DEFAULT_WORKER_LIMIT } from "./settings/ProjectWorkflowSection";
 import { buildIntake } from "./IntakeFields";
 import { ReviewerSelect, reviewerTrustWarning } from "./ReviewerSelect";
 import { ProjectSettingsEditor, type ProjectAgentPickerProps, type ProjectSettingsDraft } from "./ProjectSettingsEditor";
@@ -37,7 +38,7 @@ const DEFAULT_BRANCH_AUTO = "auto";
 
 const projectQueryKey = (id: string, hostId?: string) => hostId ? ["project", hostId, id] as const : ["project", id] as const;
 
-export type ProjectSettingsSection = "general" | "agents";
+export type ProjectSettingsSection = "general" | "agents" | "workflow";
 export type ProjectSettingsSaveState = {
 	phase: "idle" | "pending" | "saving" | "saved" | "failed";
 	dirty?: boolean;
@@ -160,9 +161,10 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		reviewerEffort: config.reviewers?.[0]?.agentConfig?.effort ?? config.agentConfig?.effort ?? "",
 		reviewerPermissions: config.reviewers?.[0]?.agentConfig?.permissions ?? config.agentConfig?.permissions ?? "",
 		autoReview: config.autoReview ?? false,
-		workersRequestReview: config.workersRequestReview ?? false,
 		autoMergeSubPRs: config.autoMergeSubPrs ?? true,
-		maxParallelWorkers: config.maxParallelWorkers == null ? "5" : String(config.maxParallelWorkers),
+		maxParallelWorkers: String(config.maxParallelWorkers ?? DEFAULT_WORKER_LIMIT),
+		reviewRounds: String(config.reviewRounds ?? DEFAULT_REVIEW_ROUNDS),
+		autoMerge: config.autoMerge ?? false,
 		intakeEnabled: intake.enabled ?? false,
 		intakeRepo: intake.repo ?? "",
 		intakeAssignee: intake.assignee ?? "",
@@ -252,10 +254,13 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 						config.trackerIntake,
 					),
 					autoReview: values.autoReview,
-					workersRequestReview: values.workersRequestReview || undefined,
+					// Retired: projects that had it on were moved to automatic review.
+					workersRequestReview: undefined,
 					// On is the default, so only an explicit off is stored.
 					autoMergeSubPrs: values.autoMergeSubPRs === false ? false : undefined,
-					maxParallelWorkers: workerLimitToSave(config.maxParallelWorkers, values.maxParallelWorkers),
+					maxParallelWorkers: limitToSave(config.maxParallelWorkers, values.maxParallelWorkers, DEFAULT_WORKER_LIMIT),
+					reviewRounds: limitToSave(config.reviewRounds, values.reviewRounds, DEFAULT_REVIEW_ROUNDS),
+					autoMerge: values.autoMerge || undefined,
 				};
 		const selectionChanged = values.orchestratorAgent !== baseline.orchestratorAgent || values.orchestratorModel !== baseline.orchestratorModel;
 		if (selectionChanged && (hostId ? remoteProjectQuery.isPending || remoteProjectQuery.error : workspaceQuery.isPending || workspaceQuery.error)) {
@@ -295,7 +300,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		}
 	};
 	return <ProjectSettingsEditor refreshOrchestratorDefaults initialValues={initialValues} section={section} disabled={!hostConnected}
-		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, autoMergeSubPRs: !isScratchProject, workerLimit: !isScratchProject }}
+		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workflowPage: !isScratchProject }}
 		details={[{ label: t("settings.project.path"), value: project.path, href: hostId ? undefined : `file://${encodeURI(project.path)}` }, { label: t("settings.project.repo"), value: project.repo || "—", href: project.repo ? repositoryHref(project.repo) : undefined }]}
 		workspaceRepos={project.kind === "workspace" ? project.workspaceRepos ?? [] : undefined} repository={project.repo}
 		modelScope={() => ""} defaultReviewer={(draft) => WORKER_DEFAULT_REVIEWERS[draft.workerAgent] ?? "claude-code"}
@@ -343,6 +348,8 @@ function scratchSupportedConfig(config: ProjectConfig): ProjectConfig {
 		autoReview: _legacyAutoReview,
 		workersRequestReview: _workersRequestReview,
 		autoMergeSubPrs: _autoMergeSubPrs,
+		reviewRounds: _reviewRounds,
+		autoMerge: _autoMerge,
 		trackerIntake: _trackerIntake,
 		...supported
 	} = config as ProjectConfig;
@@ -372,10 +379,10 @@ function buildRoleAgentConfig(
 	return Object.keys(next).length > 0 ? next : undefined;
 }
 
-/** The worker limit to store: a project that sets none keeps none while it stays at the default 5. */
-function workerLimitToSave(stored: number | null | undefined, chosen: string | undefined): number | undefined {
+/** The limit to store: a project that sets none keeps none while it stays at the default. */
+function limitToSave(stored: number | null | undefined, chosen: string | undefined, fallback: number): number | undefined {
 	if (chosen === undefined) return stored ?? undefined;
 	const limit = Number(chosen);
-	if (stored == null && limit === 5) return undefined;
+	if (stored == null && limit === fallback) return undefined;
 	return limit;
 }

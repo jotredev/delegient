@@ -161,6 +161,17 @@ func (t *lazyTracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, 
 	return creator.CreateIssue(ctx, repo, title, body)
 }
 
+func (t *lazyTracker) LinkSubIssue(ctx context.Context, repo domain.TrackerRepo, parent, child int) error {
+	tracker, err := t.resolve()
+	if err != nil {
+		return err
+	}
+	if linker, ok := tracker.(ports.SubIssueLinker); ok {
+		return linker.LinkSubIssue(ctx, repo, parent, child)
+	}
+	return nil
+}
+
 func (t *lazyTracker) List(ctx context.Context, repo domain.TrackerRepo, filter domain.ListFilter) ([]domain.Issue, error) {
 	tracker, err := t.resolve()
 	if err != nil {

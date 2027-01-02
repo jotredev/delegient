@@ -1,9 +1,10 @@
 import { useState, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { agentReadiness } from "../test/agent-readiness-fixtures";
+import { installReactFlowDomMocks } from "../test/react-flow-test-utils";
 import { TooltipProvider } from "./ui/tooltip";
 
 function render(ui: ReactElement) {
@@ -87,6 +88,9 @@ vi.mock("../lib/api-client", () => ({
 import { ProjectSettingsForm, type ProjectSettingsSaveState, type ProjectSettingsSection } from "./ProjectSettingsForm";
 import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
 import type { WorkspaceSummary } from "../types/workspace";
+
+// The workflow page draws the real map, which jsdom cannot measure by itself.
+installReactFlowDomMocks();
 
 async function beginEdit(label: string) {
 	await userEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
@@ -227,8 +231,8 @@ describe("ProjectSettingsForm", () => {
 			},
 		});
 
-		renderSettings();
-		await userEvent.click(await screen.findByRole("switch", { name: "Auto review PRs" }));
+		renderSettings("proj-1", undefined, "workflow");
+		await userEvent.click(await screen.findByRole("switch", { name: "Automatic review" }));
 		await waitFor(() => expect(putMock).toHaveBeenCalledWith("/api/v1/projects/{id}", expect.objectContaining({
 			body: expect.objectContaining({ config: expect.objectContaining({ autoReview: true }) }),
 		})));
@@ -245,8 +249,8 @@ describe("ProjectSettingsForm", () => {
 			config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" }, autoReview: false },
 		};
 		mockProject(project);
-		renderSettings();
-		const review = await screen.findByRole("switch", { name: "Auto review PRs" });
+		renderSettings("proj-1", undefined, "workflow");
+		const review = await screen.findByRole("switch", { name: "Automatic review" });
 		mockProject({ ...project, config: { ...project.config, env: { A: "1" }, portOverrides: { PORT: "keep" } } });
 		await userEvent.click(review);
 		await waitFor(() => expect(putMock).toHaveBeenCalledWith("/api/v1/projects/{id}", expect.objectContaining({
@@ -1171,9 +1175,9 @@ describe("ProjectSettingsForm", () => {
 			},
 		});
 
-		renderSettings("proj-1", undefined, "general");
+		renderSettings("proj-1", undefined, "workflow");
 
-		const toggle = await screen.findByRole("switch", { name: "Auto review PRs" });
+		const toggle = await screen.findByRole("switch", { name: "Automatic review" });
 		expect(toggle).toBeChecked();
 
 		await userEvent.click(toggle);
@@ -1186,38 +1190,7 @@ describe("ProjectSettingsForm", () => {
 		expect(request?.body.config.autoReview).toBe(false);
 	});
 
-	it("loads and saves whether workers request an Delegient review", async () => {
-		mockProject({
-			id: "proj-1",
-			name: "Project One",
-			kind: "single_repo",
-			path: "/repo/project-one",
-			repo: "git@github.com:acme/project-one.git",
-			defaultBranch: "main",
-			config: {
-				worker: { agent: "codex" },
-				orchestrator: { agent: "claude-code" },
-			},
-		});
-
-		renderSettings("proj-1", undefined, "general");
-
-		const toggle = await screen.findByRole("switch", { name: "Workers request a built-in review" });
-		expect(toggle).not.toBeChecked();
-
-		await userEvent.click(toggle);
-		expect(toggle).toBeChecked();
-
-		submitSettings();
-
-		await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-		const request = putMock.mock.calls[0]?.[1];
-		expect(request?.body.config.workersRequestReview).toBe(true);
-		expect(request?.body.config.reviewers).toBeUndefined();
-	});
-
-	describe("auto-merge sub-PRs", () => {
-		const label = "Automatically merge worker PRs into the issue branch";
+	describe("workflow page", () => {
 		const base = {
 			id: "proj-1",
 			name: "Project One",
@@ -1226,100 +1199,109 @@ describe("ProjectSettingsForm", () => {
 			repo: "git@github.com:acme/project-one.git",
 			defaultBranch: "main",
 		};
-
-		it("is on by default in the Orchestrator block and does not store the default", async () => {
-			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			const toggle = await screen.findByRole("switch", { name: label });
-			expect(toggle).toBeChecked();
-			expect(screen.getAllByRole("switch", { name: label })).toHaveLength(1);
-
-			await userEvent.click(toggle);
-			await userEvent.click(toggle);
+		const agents = { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } };
+		const join = "Join the workers’ work";
+		const workersLabel = "Workers at once";
+		const roundsLabel = "Correction rounds";
+		const saved = async () => {
 			submitSettings();
 			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-			expect(putMock.mock.calls[0]?.[1]?.body.config.autoMergeSubPrs).toBeUndefined();
-		});
-
-		it("saves false when turned off", async () => {
-			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			const toggle = await screen.findByRole("switch", { name: label });
-			await userEvent.click(toggle);
-			expect(toggle).not.toBeChecked();
-			submitSettings();
-			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-			expect(putMock.mock.calls[0]?.[1]?.body.config.autoMergeSubPrs).toBe(false);
-		});
-
-		it("loads a stored false as off", async () => {
-			mockProject({ ...base, config: { autoMergeSubPrs: false, worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			expect(await screen.findByRole("switch", { name: label })).not.toBeChecked();
-		});
-
-		it("is hidden for scratch projects", async () => {
-			mockProject({ id: "proj-s", name: "Scratch", kind: "scratch", path: "/scratch", config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" }, autoMergeSubPrs: false } });
-			renderSettings("proj-s", undefined, "agents");
-			await screen.findAllByText("Codex");
-			expect(screen.queryByRole("switch", { name: label })).not.toBeInTheDocument();
-		});
-	});
-
-	describe("worker limit", () => {
-		const label = "Workers at once";
-		const base = {
-			id: "proj-1",
-			name: "Project One",
-			kind: "single_repo",
-			path: "/repo/project-one",
-			repo: "git@github.com:acme/project-one.git",
-			defaultBranch: "main",
+			return putMock.mock.calls[0]?.[1]?.body.config;
 		};
 
-		it("shows 5 when the project sets none and does not store the default", async () => {
-			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			const trigger = await screen.findByRole("button", { name: label });
-			expect(trigger).toHaveTextContent("5");
-			expect(screen.getByText("Only work that can run in parallel counts: a task that depends on another waits until that one is merged.")).toBeInTheDocument();
-			await userEvent.click(trigger);
+		it("holds the five settings with their defaults", async () => {
+			mockProject({ ...base, config: agents });
+			renderSettings("proj-1", undefined, "workflow");
+			expect(await screen.findByRole("button", { name: workersLabel })).toHaveTextContent("5");
+			expect(screen.getByRole("switch", { name: join })).toBeChecked();
+			expect(screen.getByRole("switch", { name: "Automatic review" })).not.toBeChecked();
+			expect(screen.getByRole("button", { name: roundsLabel })).toHaveTextContent("3");
+			expect(screen.getByRole("switch", { name: "Automatic integration" })).not.toBeChecked();
+			expect(screen.getByTestId("workflow-preview")).toBeInTheDocument();
+		});
+
+		it("are gone from General and Agents", async () => {
+			mockProject({ ...base, config: { ...agents, workersRequestReview: true } });
+			for (const section of ["general", "agents"] as const) {
+				const view = renderSettings("proj-1", undefined, section);
+				await screen.findAllByText(section === "general" ? "Project One" : "Codex");
+				for (const name of [join, "Automatic review", "Auto review PRs", "Automatic integration", "Workers request a built-in review"]) {
+					expect(screen.queryByRole("switch", { name })).not.toBeInTheDocument();
+				}
+				expect(screen.queryByRole("button", { name: workersLabel })).not.toBeInTheDocument();
+				view.clear();
+				cleanup();
+			}
+		});
+
+		it("offers the limits and rewrites the legend with each value", async () => {
+			mockProject({ ...base, config: agents });
+			renderSettings("proj-1", undefined, "workflow");
+			const workers = await screen.findByRole("button", { name: workersLabel });
+			expect(screen.getByText(/split into up to 5 sub-issues/)).toBeInTheDocument();
+			await userEvent.click(workers);
 			expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["1", "3", "5", "10", "20", "Unlimited"]);
-			await userEvent.click(screen.getByRole("menuitem", { name: "3" }));
-			await userEvent.click(screen.getByRole("button", { name: label }));
-			await userEvent.click(screen.getByRole("menuitem", { name: "5" }));
-			submitSettings();
-			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBeUndefined();
+			await userEvent.click(screen.getByRole("menuitem", { name: "1" }));
+			expect(screen.getByText(/A single worker does the whole issue/)).toBeInTheDocument();
+			expect(screen.getByRole("switch", { name: join })).toBeDisabled();
+			await chooseOption(screen.getByRole("button", { name: workersLabel }), "Unlimited");
+			expect(screen.getByText(/as many sub-issues as needed, with no maximum/)).toBeInTheDocument();
+
+			expect(screen.getByRole("button", { name: roundsLabel })).toBeDisabled();
+			await userEvent.click(screen.getByRole("switch", { name: "Automatic review" }));
+			expect(screen.getByText(/After 3 rounds, Delegient stops/)).toBeInTheDocument();
+			await userEvent.click(screen.getByRole("button", { name: roundsLabel }));
+			expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["1", "3", "5", "Unlimited"]);
+			await userEvent.click(screen.getByRole("menuitem", { name: "1" }));
+			expect(screen.getByText(/After 1 round, Delegient stops/)).toBeInTheDocument();
+			await chooseOption(screen.getByRole("button", { name: roundsLabel }), "Unlimited");
+			expect(screen.getByText(/No limit: it repeats until the reviewer approves/)).toBeInTheDocument();
 		});
 
-		it("saves 0 for unlimited", async () => {
-			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			await userEvent.click(await screen.findByRole("button", { name: label }));
-			await userEvent.click(screen.getByRole("menuitem", { name: "Unlimited" }));
-			submitSettings();
-			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBe(0);
+		it("does not store the defaults", async () => {
+			mockProject({ ...base, config: agents });
+			renderSettings("proj-1", undefined, "workflow");
+			await chooseOption(await screen.findByRole("button", { name: workersLabel }), "3");
+			await chooseOption(screen.getByRole("button", { name: workersLabel }), "5");
+			const config = await saved();
+			for (const key of ["maxParallelWorkers", "reviewRounds", "autoMerge", "autoMergeSubPrs", "workersRequestReview"]) {
+				expect(config[key]).toBeUndefined();
+			}
 		});
 
-		it("saves the chosen limit and loads a stored one", async () => {
-			mockProject({ ...base, config: { maxParallelWorkers: 10, worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-1", undefined, "agents");
-			const trigger = await screen.findByRole("button", { name: label });
-			expect(trigger).toHaveTextContent("10");
-			await userEvent.click(trigger);
-			await userEvent.click(screen.getByRole("menuitem", { name: "3" }));
-			submitSettings();
-			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBe(3);
+		it("saves what was chosen and drops the retired setting", async () => {
+			mockProject({ ...base, config: { ...agents, workersRequestReview: true } });
+			renderSettings("proj-1", undefined, "workflow");
+			await chooseOption(await screen.findByRole("button", { name: workersLabel }), "Unlimited");
+			await userEvent.click(screen.getByRole("switch", { name: join }));
+			await userEvent.click(screen.getByRole("switch", { name: "Automatic review" }));
+			await chooseOption(screen.getByRole("button", { name: roundsLabel }), "Unlimited");
+			await userEvent.click(screen.getByRole("switch", { name: "Automatic integration" }));
+			const config = await saved();
+			expect(config).toMatchObject({ maxParallelWorkers: 0, autoMergeSubPrs: false, autoReview: true, reviewRounds: 0, autoMerge: true });
+			expect(config.workersRequestReview).toBeUndefined();
 		});
 
-		it("is hidden for scratch projects", async () => {
-			mockProject({ id: "proj-s", name: "Scratch", kind: "scratch", path: "/scratch", config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
-			renderSettings("proj-s", undefined, "agents");
-			await screen.findAllByText("Codex");
-			expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+		it("loads stored values", async () => {
+			mockProject({ ...base, config: { ...agents, maxParallelWorkers: 10, autoMergeSubPrs: false, autoReview: true, reviewRounds: 5, autoMerge: true } });
+			renderSettings("proj-1", undefined, "workflow");
+			expect(await screen.findByRole("button", { name: workersLabel })).toHaveTextContent("10");
+			expect(screen.getByRole("switch", { name: join })).not.toBeChecked();
+			expect(screen.getByRole("button", { name: roundsLabel })).toHaveTextContent("5");
+			expect(screen.getByRole("switch", { name: "Automatic integration" })).toBeChecked();
+		});
+
+		it("opens and closes the large preview from the keyboard", async () => {
+			mockProject({ ...base, config: agents });
+			renderSettings("proj-1", undefined, "workflow");
+			const expand = await screen.findByRole("button", { name: "Expand" });
+			expand.focus();
+			await userEvent.keyboard("{Enter}");
+			const dialog = await screen.findByRole("dialog");
+			// The map stays hidden until React Flow has measured it, which jsdom never does.
+			expect(dialog.querySelector('[data-workflow-map-pane][aria-label="Preview of the flow with the chosen settings"]')).toBeInTheDocument();
+			await userEvent.keyboard("{Escape}");
+			await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 		});
 	});
 
@@ -1334,7 +1316,7 @@ describe("ProjectSettingsForm", () => {
 			config: { worker: { agent: "agent-a" }, orchestrator: { agent: "agent-b" } },
 		});
 		renderSettings("proj-1", undefined, "general");
-		await screen.findByRole("switch", { name: "Workers request a built-in review" });
+		await screen.findByText("Project One");
 		expect(screen.queryByRole("switch", { name: "Credit Delegient on commits" })).toBeNull();
 		expect(screen.queryByRole("switch", { name: "Sign PRs" })).toBeNull();
 		submitSettings();
@@ -2465,7 +2447,7 @@ describe("ProjectSettingsForm", () => {
 
 		renderSettings("proj-1", undefined, "general");
 
-		expect(await screen.findByText("Pull requests")).toBeInTheDocument();
+		expect(await screen.findByText("Worktrees")).toBeInTheDocument();
 		expect(screen.queryByText("Issues")).not.toBeInTheDocument();
 		expect(screen.queryByLabelText("Enable issue intake")).not.toBeInTheDocument();
 	});
@@ -2493,7 +2475,7 @@ describe("ProjectSettingsForm", () => {
 		});
 
 		renderSettings("proj-1", undefined, "general");
-		expect(await screen.findByText("Pull requests")).toBeInTheDocument();
+		expect(await screen.findByText("Worktrees")).toBeInTheDocument();
 
 		const prefix = await beginEdit("Session prefix");
 		await userEvent.clear(prefix);

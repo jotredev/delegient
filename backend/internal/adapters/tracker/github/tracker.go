@@ -383,6 +383,27 @@ func (t *Tracker) CreateIssue(ctx context.Context, repo domain.TrackerRepo, titl
 
 var _ ports.IssueCreator = (*Tracker)(nil)
 
+// LinkSubIssue files issue child as a native sub-issue of parent.
+func (t *Tracker) LinkSubIssue(ctx context.Context, repo domain.TrackerRepo, parent, child int) error {
+	owner, name, err := parseGitHubRepo(repo.Native)
+	if err != nil {
+		return err
+	}
+	resp, err := t.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, child), nil)
+	if err != nil {
+		return err
+	}
+	// The endpoint takes the issue's database id, not its number.
+	var raw struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(resp, &raw); err != nil || raw.ID == 0 {
+		return fmt.Errorf("github tracker: issue #%d has no id", child)
+	}
+	_, err = t.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/%s/issues/%d/sub_issues", owner, name, parent), map[string]int64{"sub_issue_id": raw.ID})
+	return err
+}
+
 // ---------------------------------------------------------------------------
 // Preflight
 // ---------------------------------------------------------------------------

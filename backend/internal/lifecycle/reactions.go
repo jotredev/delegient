@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -100,7 +101,10 @@ type pendingNudge struct {
 // and sends actionable agent nudges such as rebase, fix-CI, and
 // address-review-feedback prompts.
 func (m *Manager) ApplyPRObservation(ctx context.Context, id domain.SessionID, o ports.PRObservation) error {
-	return m.applyPRObservation(ctx, id, o, nil)
+	if err := m.applyPRObservation(ctx, id, o, nil); !errors.Is(err, ports.ErrReviewDeliveryDeferred) {
+		return err
+	}
+	return nil
 }
 
 // applyPRObservation is ApplyPRObservation given the SCM observation o was
@@ -195,6 +199,12 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	// (the urgentNudgeWaitingInputSafe gate) — so only a provably-idle needs-input
 	// prompt is pasted into unsolicited.
 	needsInput := rec.Activity.State.NeedsInput()
+	var deferred bool
+	// An orchestrator only launches and reports: nothing about its final PR is
+	// sent to it. Delegient launches a worker for the corrections.
+	if rec.Kind == domain.KindOrchestrator {
+		return rearmErr
+	}
 	// A single PR can trip several actionable conditions at once (failing CI,
 	// unresolved review comments, a merge conflict). Queue every applicable nudge
 	// and send them together, so each surfaces independently instead of one
@@ -221,6 +231,10 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		var prAuthor string
 		if pr, ok, err := m.store.GetPR(ctx, o.URL); err == nil && ok {
 			prAuthor = pr.Author
+		}
+		comments, deferred, err = m.withoutHeldReviewComments(ctx, rec, o.URL, comments)
+		if err != nil {
+			return err
 		}
 		o.Comments = prCommentObservations(withoutPRAuthorReplies(comments, prAuthor))
 
@@ -324,9 +338,6 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			blockedCheckErr = err
 		case !skip:
 			msg := "There are merge conflicts on " + ident + ". Rebase onto the base branch and resolve them."
-			if rec.Kind == domain.KindOrchestrator {
-				msg = "There are merge conflicts on your final PR. Do not fix them yourself: run `delegient pr sync`, and if it answers SYNC_CONFLICTS spawn a worker for a sync sub-issue."
-			}
 			if o.URL != "" {
 				msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
 			}
@@ -343,9 +354,6 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		return err
 	}
 	for _, n := range nudges {
-		if rec.Kind == domain.KindOrchestrator {
-			n.msg = forFinalPR(n.msg)
-		}
 		if _, err := m.sendOnce(ctx, id, o.URL, n.key, n.sig, n.msg, n.maxAttempts, n.urgent); err != nil {
 			return err
 		}
@@ -363,6 +371,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	}
 	if blockedCheckErr != nil {
 		return blockedCheckErr
+	}
+	if rearmErr == nil && deferred {
+		return ports.ErrReviewDeliveryDeferred
 	}
 	return rearmErr
 }
@@ -588,8 +599,9 @@ func (m *Manager) ApplySCMObservation(ctx context.Context, id domain.SessionID, 
 	if !o.Fetched {
 		return nil
 	}
-	if err := m.applyPRObservation(ctx, id, scmToPRObservation(o), &o); err != nil {
-		return err
+	applied := m.applyPRObservation(ctx, id, scmToPRObservation(o), &o)
+	if applied != nil && !errors.Is(applied, ports.ErrReviewDeliveryDeferred) {
+		return applied
 	}
 	ready, err := m.scmObservationReadyToMerge(ctx, o)
 	if err != nil {
@@ -601,7 +613,7 @@ func (m *Manager) ApplySCMObservation(ctx context.Context, id domain.SessionID, 
 	}
 	m.emitNotification(ctx, intent)
 	m.resolveNotifications(ctx, readyToMergeResolutions(id, o, ready, m.clock())...)
-	return nil
+	return applied
 }
 
 // readyToMergeResolutions reports the ready-to-merge notification this
@@ -655,6 +667,9 @@ func (m *Manager) notificationIntentForSCM(rec domain.SessionRecord, o ports.SCM
 	// poll's. Ready-to-merge stays on the observation time: it is a state AO
 	// derived from several facts, with no single provider event behind it.
 	if o.PR.Merged {
+		if m.flowIntegrated(prURL) {
+			return nil
+		}
 		base.Type = domain.NotificationPRMerged
 		base.CreatedAt = timeOr(o.PR.MergedAtProvider, base.CreatedAt)
 		return &base
@@ -665,6 +680,11 @@ func (m *Manager) notificationIntentForSCM(rec domain.SessionRecord, o ports.SCM
 		return &base
 	}
 	if rec.IsTerminated || rec.Activity.State.NeedsInput() || !ready {
+		return nil
+	}
+	// Delegient sends the one "ready" notice of a work it drives, once its
+	// review is done too.
+	if m.flowSendsReadyNotice(rec, o.PR.TargetBranch) {
 		return nil
 	}
 	base.Type = domain.NotificationReadyToMerge

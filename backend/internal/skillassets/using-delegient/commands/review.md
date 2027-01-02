@@ -8,6 +8,10 @@ the review commands default to the calling session (`DELEGIENT_SESSION_ID`), so
 `delegient review trigger` reviews your own implementation PR. An orchestrator passes
 the implementation worker's session id.
 
+Delegient requests reviews and delivers corrections itself: when a project has
+automatic review on, do not request one unless the person asks, and never pass
+findings, CI failures or conflicts from the reviewer to a worker by hand.
+
 For a requested review of someone else's PR, spawn a normal worker for that
 review alone with `delegient spawn --claim-pr <pr-ref> --no-takeover --review`.
 A review claim is a normal claim made with the session's automatic CI and

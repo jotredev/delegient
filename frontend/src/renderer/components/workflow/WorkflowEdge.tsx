@@ -1,6 +1,6 @@
 import type { Edge, EdgeProps } from "@xyflow/react";
 import { useRef } from "react";
-import { curvePath, railPath, spinePath } from "../../lib/workflow-edge-paths";
+import { curvePath, lanePath, railPath, spinePath } from "../../lib/workflow-edge-paths";
 import type { MapEdgeData } from "../../lib/workflow-graph";
 import { useWorkflowMap } from "./WorkflowMapContext";
 import { WorkflowPulses } from "./WorkflowPulses";
@@ -13,14 +13,15 @@ const CHANGES = "var(--sb-coral)";
 
 /** One connection: a plain path, dotted handles at both ends (drawn by the cards), no arrowheads. */
 export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge>) {
-	const { orientation, railX, hoveredId, focus } = useWorkflowMap();
+	const { orientation, railX, hoveredId, focus, lanes } = useWorkflowMap();
 	const pathRef = useRef<SVGPathElement>(null);
 	if (!data) return null;
 	const a = { x: sourceX, y: sourceY };
 	const b = { x: targetX, y: targetY };
 	let d: string;
+	const lane = data.kind === "merge" ? lanes?.[source]?.out : data.kind === "plan" ? lanes?.[target]?.in : undefined;
 	if (orientation === "vertical") d = data.kind === "merge" ? railPath(a, b, railX) : spinePath(a, b);
-	else d = curvePath(a, b);
+	else d = lane ? lanePath(a, b, lane) : curvePath(a, b);
 
 	const merged = data.kind === "merge" || data.kind === "review" || data.kind === "tail" ? data.integrated : false;
 	const stroke = data.changes ? CHANGES : merged ? MERGED : NEUTRAL;

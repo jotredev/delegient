@@ -55,6 +55,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/daemon/supervisor"
 	"github.com/aoagents/agent-orchestrator/backend/internal/datadirlock"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/flow"
 	"github.com/aoagents/agent-orchestrator/backend/internal/harnessendpoint"
 	"github.com/aoagents/agent-orchestrator/backend/internal/hostupdate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd"
@@ -102,6 +103,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/terminaltitle"
 	usagesvc "github.com/aoagents/agent-orchestrator/backend/internal/service/usage"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
+	"github.com/aoagents/agent-orchestrator/backend/internal/sessionguard"
 	"github.com/aoagents/agent-orchestrator/backend/internal/skillassets"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/terminal"
@@ -1258,6 +1260,8 @@ func Run(buildVersion string) (retErr error) {
 	lcStack.scmDone = startSCMObserver(ctx, store, lcStack.LCM, sessionSvc, cfg.GitLab, reviewRefresher, log)
 	lcStack.branchCleanupDone = startBranchCleanup(ctx, cfg.DataDir, store, sessMgr, lifecycleMessenger, log)
 	var prActions prsvc.ActionManager
+	// Nil without a usable SCM provider: the work flow then skips PR actions.
+	var flowPRs flow.PRs
 	prReader := newMultiSCMProvider(cfg.GitLab, log)
 	// A nil service leaves the route answering 501, so chat PR links fall
 	// back to their plain chip; an interface holding a nil pointer would not.
@@ -1268,7 +1272,7 @@ func Run(buildVersion string) (retErr error) {
 	prMerger := newMultiSCMMerger(cfg.GitLab, log)
 	if prReader != nil && prMerger != nil {
 		guard := newPRGuard(store, nil)
-		prActions = prsvc.NewActionService(prsvc.ActionDeps{
+		actions := prsvc.NewActionService(prsvc.ActionDeps{
 			Callers:       guard,
 			Projects:      guard,
 			Verdicts:      guard,
@@ -1293,6 +1297,7 @@ func Run(buildVersion string) (retErr error) {
 			Lifecycle:     lcStack.LCM,
 			Logger:        log,
 		})
+		prActions, flowPRs = actions, actions
 	} else {
 		log.Warn("pr action service disabled: no usable SCM provider")
 	}
@@ -1329,8 +1334,19 @@ func Run(buildVersion string) (retErr error) {
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, chatSvc, telemetrySink, log)
 	lcStack.automationDone = automationDone
 	lcStack.backgroundWaitDone = backgroundwait.New(store, chatSvc, backgroundwait.Config{Logger: log}).Start(ctx)
-	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, DefaultBranch: newPRGuard(store, nil).DefaultBranch, Plans: store})
+	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, HeadSettle: autoreview.DefaultHeadSettle, DefaultBranch: newPRGuard(store, nil).DefaultBranch, Plans: store})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
+	lcStack.flowDone = flow.New(flow.Deps{
+		Store:         store,
+		Reviews:       flowReviews{reviews: reviewSvc},
+		PRs:           flowPRs,
+		Issues:        flowIssues{repos: sessionSvc, tracker: tracker, log: log},
+		Workers:       flowWorkers{queue: workerQueue, sessions: sessionSvc},
+		Orchestrators: flowOrchestrators{guard: sessionguard.New(store, lifecycleMessenger, log)},
+		Notifier:      notificationWriter,
+		DefaultBranch: newPRGuard(store, nil).DefaultBranch,
+		Logger:        log,
+	}).Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweep(ctx, 0)
 	// Push-device registry: persisted phones that receive OS push notifications.
 	// A load failure must not block boot — degrade to no push rather than refusing

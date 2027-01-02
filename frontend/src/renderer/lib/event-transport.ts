@@ -594,7 +594,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						// A new or changed PR may be the final one (merged, closed, a new commit), and
 						// no plan event names the orchestrator's own PR.
-						if (decoded.type === "pr_created" || decoded.type === "pr_updated") workflowPlanInvalidationPending = true;
+						// A check changing moves the CI card of the final PR.
+						if (decoded.type === "pr_created" || decoded.type === "pr_updated" || decoded.type === "pr_check_recorded") workflowPlanInvalidationPending = true;
 						// Plan changes name the orchestrator session, but they do not touch its
 						// conversation or the workspace list: refetch only the plan queries.
 						if (payload?.kind === "workflow_plan" && typeof payload.planId === "string") {

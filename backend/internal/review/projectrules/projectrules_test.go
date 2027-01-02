@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -286,5 +287,41 @@ func TestGitReaderReadsFromBaseNotWorkingTree(t *testing.T) {
 	}
 	if _, _, err = read(ctx, "0000000000000000000000000000000000000000", "AGENTS.md"); err == nil {
 		t.Fatal("bogus ref must return an error")
+	}
+}
+
+// GitHub creates the commit that joins the last part, so the workspace has
+// never seen the final head it is asked to review.
+func TestWorkspaceLoaderFetchesCommitsMadeOnTheRemote(t *testing.T) {
+	origin, workspace, other := t.TempDir(), t.TempDir(), t.TempDir()
+	gitRun(t, origin, "init", "--bare", "--initial-branch=main")
+	gitRun(t, other, "clone", origin, ".")
+	if err := os.WriteFile(filepath.Join(other, "AGENTS.md"), []byte("- Keep it small.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, other, "add", ".")
+	gitRun(t, other, "commit", "-m", "base")
+	gitRun(t, other, "push", "origin", "HEAD:main")
+	gitRun(t, workspace, "clone", origin, ".")
+
+	// Both move on the remote after the workspace was cloned.
+	gitRun(t, other, "commit", "--allow-empty", "-m", "new base")
+	gitRun(t, other, "push", "origin", "HEAD:main")
+	base := gitRun(t, other, "rev-parse", "HEAD")
+	gitRun(t, other, "commit", "--allow-empty", "-m", "joined parts")
+	gitRun(t, other, "push", "origin", "HEAD:refs/heads/issue")
+	head := gitRun(t, other, "rev-parse", "HEAD")
+
+	rules, err := NewWorkspaceLoader().Load(context.Background(), workspace, base, head)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !slices.ContainsFunc(rules, func(r domain.ReviewRuleCheck) bool { return strings.Contains(r.Text, "Keep it small") }) {
+		t.Fatalf("rules = %+v, want the project rule", rules)
+	}
+
+	_, err = NewWorkspaceLoader().Load(context.Background(), workspace, base, strings.Repeat("a", 40))
+	if err == nil || !strings.Contains(err.Error(), "not available") {
+		t.Fatalf("Load of a commit the remote lacks = %v, want not available", err)
 	}
 }

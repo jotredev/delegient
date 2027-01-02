@@ -89,6 +89,7 @@ vi.mock("./GlobalSettingsForm", () => ({
 // Cloud projects come from the control plane; none by default, so the
 // local-daemon form stays in play unless a test seeds one.
 vi.mock("../hooks/useWorkspaceQuery", () => ({
+	useRemoteProjectQuery: () => ({ data: undefined }),
 	useCloudProjectsQuery: () => cloudProjectsState,
 	workspaceQueryOptions: {
 		queryKey: ["workspaces"],

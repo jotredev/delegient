@@ -7,10 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -244,11 +246,46 @@ func NewWorkspaceLoader() *WorkspaceLoader { return &WorkspaceLoader{} }
 // Load reads the applicable rules at baseRef inside workspacePath. The PR's
 // changed files (baseRef...headRef) decide whether interface rules apply.
 func (*WorkspaceLoader) Load(ctx context.Context, workspacePath, baseRef, headRef string) ([]domain.ReviewRuleCheck, error) {
+	if err := ensureCommits(ctx, workspacePath, baseRef, headRef); err != nil {
+		return nil, err
+	}
 	changed, err := changedPaths(ctx, workspacePath, baseRef, headRef)
 	if err != nil {
 		return nil, err
 	}
 	return Loader{Read: GitReader(workspacePath)}.Load(ctx, baseRef, changed)
+}
+
+// fetchTimeout bounds the one fetch a review may wait for.
+const fetchTimeout = time.Minute
+
+// ensureCommits fetches when a commit of the PR is not in the workspace yet. A
+// commit made on the host, like the one that joins the last part of an issue,
+// is unknown locally until then.
+func ensureCommits(ctx context.Context, workspacePath string, refs ...string) error {
+	missing := func() string {
+		for _, ref := range refs {
+			if ref != "" && process.CommandContext(ctx, "git", "-C", workspacePath, "cat-file", "-e", ref+"^{commit}").Run() != nil {
+				return ref
+			}
+		}
+		return ""
+	}
+	if missing() == "" {
+		return nil
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	cmd := process.CommandContext(fetchCtx, "git", "-C", workspacePath, "fetch", "--all", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules")
+	// Nobody is there to answer a credential prompt.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	process.ConfigureTreeCancellation(cmd)
+	cmd.WaitDelay = time.Second
+	out, err := cmd.CombinedOutput()
+	if ref := missing(); ref != "" {
+		return fmt.Errorf("commit %s is not available in the review workspace (git fetch: %s)", ref, strings.TrimSpace(fmt.Sprint(err, " ", string(out))))
+	}
+	return nil
 }
 
 // changedPaths lists the files the PR changes relative to its merge base.

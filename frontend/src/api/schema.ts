@@ -9918,6 +9918,7 @@ export interface components {
             agentRulesFile?: string;
             autoInjectCI?: null | boolean;
             autoInjectReview?: null | boolean;
+            autoMerge?: boolean;
             autoMergeSubPrs?: null | boolean;
             autoReview?: boolean;
             canonicalRepoURL?: string;
@@ -9935,6 +9936,7 @@ export interface components {
             };
             postCreate?: string[];
             preRemove?: string[];
+            reviewRounds?: null | number;
             reviewers?: components["schemas"]["DomainReviewerConfig"][];
             sessionPrefix?: string;
             symlinks?: string[];
@@ -12096,6 +12098,8 @@ export interface components {
         WorkflowFinalPR: {
             changes?: components["schemas"]["WorkflowChanges"];
             checks?: components["schemas"]["WorkflowCheck"][];
+            /** Format: date-time */
+            checksObservedAt?: null | string;
             /** @enum {string} */
             ci: "unknown" | "pending" | "passing" | "failing";
             mergeability: string;
@@ -12187,6 +12191,8 @@ export interface components {
             workSeconds: number;
         };
         WorkflowPlan: {
+            autoMerge: boolean;
+            autoReview: boolean;
             defaultBranch: string;
             estimateSeconds: null | number;
             finalPr: null | components["schemas"]["WorkflowFinalPR"];
@@ -12222,6 +12228,8 @@ export interface components {
         };
         WorkflowReviewerResponse: {
             agent: string;
+            correctionLimit: number;
+            correctionRound: number;
             failedAttempts: number;
             lastFailure?: components["schemas"]["WorkflowReviewerFailureResponse"];
             plannedAgent?: string;

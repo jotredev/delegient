@@ -130,8 +130,8 @@ describe("WorkflowMap", () => {
 	it("renders one node per map node from a plan", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
-		// issue + 4 workers + final + one reviewer + sync + end
-		expect(container.querySelectorAll("[data-workflow-node]")).toHaveLength(9);
+		// issue + 4 workers + final + one reviewer + its CI + sync + end
+		expect(container.querySelectorAll("[data-workflow-node]")).toHaveLength(10);
 	});
 
 	it("hides the canvas until the first layout", async () => {
@@ -303,6 +303,9 @@ describe("WorkflowMap", () => {
 		fireEvent.keyDown(button("worker:node-41"), { key: "ArrowRight" });
 		expect(button("final")).toHaveFocus();
 		fireEvent.keyDown(button("final"), { key: "ArrowRight" });
+		// The review and the CI are the next column, one above the other.
+		expect(button("ci")).toHaveFocus();
+		fireEvent.keyDown(button("ci"), { key: "ArrowUp" });
 		expect(button("review")).toHaveFocus();
 		fireEvent.keyDown(button("review"), { key: "ArrowLeft" });
 		fireEvent.keyDown(button("final"), { key: "ArrowLeft" });

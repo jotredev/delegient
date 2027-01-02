@@ -355,7 +355,7 @@ func TestBuildSystemPrompt_OrchestratorRoutesOwnedAndExternalReviews(t *testing.
 		Project: promptProject{ID: "mer", Name: "Mercury"},
 	})
 	for _, want := range []string{
-		"To review implementation owned by a worker, use Delegient's native reviewer",
+		"Only when the human asks for a review",
 		"`delegient review trigger <worker-session-id>`",
 		"`delegient review ls <worker-session-id>`",
 		"When asked to review someone else's PR, spawn one normal worker session for that review alone with `delegient spawn --claim-pr <pr-ref> --no-takeover --review`",
@@ -390,7 +390,7 @@ func TestBuildSystemPrompt_WorkerNativeReviewFollowsProjectPolicy(t *testing.T) 
 	build := func(requestReview, orchestrated bool) string {
 		cfg := systemPromptConfig{
 			Role:    sessionPromptRoleWorker,
-			Project: promptProject{ID: "mer", Name: "Mercury", Repo: "https://github.com/acme/mercury", WorkersRequestReview: requestReview},
+			Project: promptProject{ID: "mer", Name: "Mercury", Repo: "https://github.com/acme/mercury", AutoReview: requestReview},
 		}
 		if orchestrated {
 			cfg.OrchestratorSessionID = "mer-orchestrator"
@@ -408,13 +408,13 @@ func TestBuildSystemPrompt_WorkerNativeReviewFollowsProjectPolicy(t *testing.T) 
 	}
 
 	on := build(true, true)
-	for _, want := range append(common, "This project asks workers to request it", "run `delegient review trigger` again for the new head", "findings arrive in this session as PR review comments", "one \"Delegient review done\" message with the verdict", "`delegient review trigger --pr <url>`", "sends the requesting session") {
+	for _, want := range append(common, "reviews pull requests on its own", "do not run `delegient review trigger` unless the user or the orchestrator asks", "findings arrive in this session as PR review comments") {
 		if !strings.Contains(on, want) {
-			t.Fatalf("opted-in worker prompt missing %q:\n%s", want, on)
+			t.Fatalf("automatic review worker prompt missing %q:\n%s", want, on)
 		}
 	}
 	if strings.Contains(on, "leaves starting a review to people") {
-		t.Fatalf("opted-in worker prompt still asks before reviewing:\n%s", on)
+		t.Fatalf("automatic review worker prompt still asks before reviewing:\n%s", on)
 	}
 
 	off := build(false, true)
@@ -423,8 +423,8 @@ func TestBuildSystemPrompt_WorkerNativeReviewFollowsProjectPolicy(t *testing.T) 
 			t.Fatalf("default worker prompt missing %q:\n%s", want, off)
 		}
 	}
-	if strings.Contains(off, "This project asks workers to request it") {
-		t.Fatalf("default worker prompt requests review without the opt-in:\n%s", off)
+	if strings.Contains(off, "reviews pull requests on its own") {
+		t.Fatalf("default worker prompt claims automatic review:\n%s", off)
 	}
 	if solo := build(false, false); !strings.Contains(solo, "ask the user whether to start a built-in review") {
 		t.Fatalf("worker prompt without an orchestrator should only ask the user:\n%s", solo)
@@ -458,10 +458,11 @@ func TestBuildSystemPrompt_BackgroundWorkEndsWithTheReport(t *testing.T) {
 	})
 	for _, want := range []string{
 		"## Background Work and Monitoring",
-		"You may watch CI or a long job with a Monitor",
+		"Do not wait for CI on a pull request",
+		"You may watch a long job of your own with a Monitor",
 		"Never end a turn promising future work",
-		"When CI passes and your task is complete, always send your final report (`delegient report --done`)",
-		"If CI fails, fix it and push again instead.",
+		"Once your work is pushed and nothing else is left for you to do, always send your final report (`delegient report --done`)",
+		"If Delegient then sends you a CI failure, fix it and push again.",
 		"when the orchestrator asks, and on your own after your final report",
 	} {
 		if !strings.Contains(worker, want) {

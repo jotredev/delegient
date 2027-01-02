@@ -37,21 +37,21 @@ WHERE id = ?;
 UPDATE workflow_plans SET started_at = ?, finished_at = ?, status = ?, updated_at = ? WHERE id = ?;
 
 -- name: ListWorkflowNodesByPlan :many
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE plan_id = ? ORDER BY position, sub_issue_number;
 
 -- name: ListWorkflowNodesByProject :many
-SELECT n.id, n.plan_id, n.kind, n.position, n.sub_issue_number, n.sub_issue_url, n.sub_issue_title, n.branch, n.worker_session_id, n.estimate_seconds, n.fingerprint, n.created_at, n.updated_at
+SELECT n.id, n.plan_id, n.kind, n.position, n.sub_issue_number, n.sub_issue_url, n.sub_issue_title, n.branch, n.worker_session_id, n.estimate_seconds, n.fingerprint, n.created_at, n.updated_at, n.added_by_delegient
 FROM workflow_nodes n JOIN workflow_plans p ON p.id = n.plan_id
 WHERE p.project_id = ? AND p.status NOT IN ('integrated', 'abandoned')
 ORDER BY p.created_at, n.position, n.sub_issue_number;
 
 -- name: GetWorkflowNode :one
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE id = ?;
 
 -- name: FindWorkflowNodeByWorker :one
-SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
+SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at, added_by_delegient
 FROM workflow_nodes WHERE worker_session_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1;
 
 -- name: InsertWorkflowNode :exec

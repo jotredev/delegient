@@ -14,20 +14,23 @@ describe("buildWorkflowGraph", () => {
 			expect(buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), "horizontal").nodes.some((n) => n.type === "sync")).toBe(true);
 		}
 		const empty = { ...workflowDemoPlan("created", "s1"), nodes: [] };
-		expect(buildWorkflowGraph(empty, "vertical").nodes.map((n) => n.type)).toEqual(["issue", "final", "reviewer", "sync", "end"]);
+		expect(buildWorkflowGraph(empty, "vertical").nodes.map((n) => n.type)).toEqual(["issue", "final", "reviewer", "ci", "sync", "end"]);
 	});
 
 	it("draws issue, workers, final PR, one reviewer after it, sync and end, in that order, in both orientations", () => {
 		for (const orientation of ["horizontal", "vertical"] as const) {
 			for (const scenario of ["created", "midflight", "done"] as const) {
 				const graph = buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), orientation);
-				expect(graph.nodes.map((n) => n.type)).toEqual(["issue", "worker", "worker", "worker", "worker", "final", "reviewer", "sync", "end"]);
+				expect(graph.nodes.map((n) => n.type)).toEqual(["issue", "worker", "worker", "worker", "worker", "final", "reviewer", "ci", "sync", "end"]);
 				expect(graph.nodes.filter((n) => n.type === "reviewer").map((n) => n.id)).toEqual([mapId.review]);
 				for (const worker of graph.nodes.filter((n) => n.type === "worker")) {
 					expect(graph.edges.filter((e) => e.source === worker.id).map((e) => e.target)).toEqual(["final"]);
 				}
 				expect(edge(graph.edges, "final", mapId.review)?.data.kind).toBe("review");
 				expect(edge(graph.edges, mapId.review, "sync")?.data.kind).toBe("tail");
+				// The CI runs beside the review, between the same two cards.
+				expect(edge(graph.edges, "final", mapId.ci)?.data.kind).toBe("review");
+				expect(edge(graph.edges, mapId.ci, "sync")?.data.kind).toBe("tail");
 			}
 		}
 	});

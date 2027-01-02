@@ -28819,6 +28819,8 @@ components:
           type:
           - "null"
           - boolean
+        autoMerge:
+          type: boolean
         autoMergeSubPrs:
           type:
           - "null"
@@ -28857,6 +28859,10 @@ components:
           items:
             type: string
           type: array
+        reviewRounds:
+          type:
+          - "null"
+          - integer
         reviewers:
           items:
             $ref: '#/components/schemas/DomainReviewerConfig'
@@ -34336,6 +34342,11 @@ components:
           items:
             $ref: '#/components/schemas/WorkflowCheck'
           type: array
+        checksObservedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
         ci:
           enum:
           - unknown
@@ -34610,6 +34621,10 @@ components:
       type: object
     WorkflowPlan:
       properties:
+        autoMerge:
+          type: boolean
+        autoReview:
+          type: boolean
         defaultBranch:
           type: string
         estimateSeconds:
@@ -34684,6 +34699,8 @@ components:
       - nodes
       - orchestratorWaiting
       - totals
+      - autoReview
+      - autoMerge
       type: object
     WorkflowPlanResponse:
       properties:
@@ -34724,6 +34741,10 @@ components:
       properties:
         agent:
           type: string
+        correctionLimit:
+          type: integer
+        correctionRound:
+          type: integer
         failedAttempts:
           type: integer
         lastFailure:
@@ -34766,6 +34787,8 @@ components:
       - rounds
       - ruleChecksAvailable
       - failedAttempts
+      - correctionRound
+      - correctionLimit
       type: object
     WorkflowRoundResponse:
       properties:

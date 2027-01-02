@@ -10,6 +10,8 @@ type ReviewStanding struct {
 	// ChangesRequested is true while the latest verdict of any reviewer on the
 	// head asks for changes: one reviewer's approval does not lift another's.
 	ChangesRequested bool
+	// RunningOnHead is true when one of them is reading this head.
+	RunningOnHead bool
 	// Approved is true when some reviewer reached a verdict on the head and
 	// none of them asks for changes.
 	Approved bool
@@ -27,6 +29,7 @@ func StandingReview(runs []ReviewRun, prURL, headSHA string) ReviewStanding {
 		}
 		if run.Status.IsActive() {
 			out.Running = true
+			out.RunningOnHead = out.RunningOnHead || headSHA == "" || run.TargetSHA == headSHA
 		}
 		if run.Verdict != VerdictApproved && run.Verdict != VerdictChangesRequested {
 			continue

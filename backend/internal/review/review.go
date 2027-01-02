@@ -404,7 +404,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	}
 	var autoProject domain.ProjectRecord
 	if source == domain.ReviewTriggerAuto {
-		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
+		if reason := autoReviewSessionReason(worker); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
 		}
 		project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
@@ -549,6 +549,23 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			return TriggerResult{SkipReason: "reviewer_stopping"}, nil
 		}
 		return TriggerResult{}, fmt.Errorf("%w: %s is still stopping its previous review; try again in a few seconds", ErrReviewAlreadyRunning, harness)
+	}
+	// A new head replaces the review still reading the old one, so two never
+	// run at once. A person's own request keeps queuing behind it.
+	if source != domain.ReviewTriggerManual {
+		stopped, err := e.interruptOutdatedReview(ctx, workerID, harness, reviewRow, prs, runs)
+		if err != nil {
+			if source == domain.ReviewTriggerAuto {
+				e.logInterruptFailure(ctx, workerID, err)
+				return TriggerResult{SkipReason: "reviewer_stopping"}, nil
+			}
+			return TriggerResult{}, err
+		}
+		if stopped {
+			if runs, err = e.store.ListReviewRunsBySession(ctx, workerID); err != nil {
+				return TriggerResult{}, err
+			}
+		}
 	}
 	hadRunningReviewer := HasRunningRun(runs, harness)
 	reviews := Plan(prs, runs)
@@ -778,7 +795,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	})
 	queueRuns := append([]domain.ReviewRun{}, restarted...)
 	queueRuns = append(queueRuns, created...)
-	queue := reviewQueue(queueRuns)
+	queue := reviewQueue(queueRuns, runs...)
 	launchRun := queueRuns[0]
 	freshReviewer := hasConfigOverride || deniedRetry || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
@@ -971,18 +988,53 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	return TriggerResult{Run: resultRun, ReviewerHandleID: legacyReviewerHandle(reviewRow), Created: createdFlag, Reviews: reviews, Runs: triggerRuns, CreatedRuns: created, ReviewerSurface: reviewerSurface(reviewRow)}, nil
 }
 
-func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string {
+// interruptOutdatedReview stops the reviewer when everything it is reading
+// has since been pushed over, and supersedes those passes: they end without a
+// verdict, so they spend no correction round.
+func (e *Engine) interruptOutdatedReview(ctx stdctx.Context, workerID domain.SessionID, harness domain.ReviewerHarness, reviewRow domain.Review, prs []domain.PullRequest, runs []domain.ReviewRun) (bool, error) {
+	var outdated []domain.PullRequest
+	for _, run := range reviewRunsForHarness(runs, harness) {
+		if !reviewRunInFlight(run.Status) {
+			continue
+		}
+		i := slices.IndexFunc(prs, func(pr domain.PullRequest) bool { return pr.URL == run.PRURL })
+		if i < 0 || prs[i].Draft || prs[i].Merged || prs[i].Closed || prs[i].HeadSHA == "" || prs[i].HeadSHA == run.TargetSHA {
+			return false, nil
+		}
+		outdated = append(outdated, prs[i])
+	}
+	if len(outdated) == 0 {
+		return false, nil
+	}
+	if reviewRow.ReviewerHandleID != "" {
+		if err := e.launcher.Cancel(ctx, reviewRow.ReviewerHandleID, harness); err != nil {
+			alive, aliveErr := e.launcher.Alive(ctx, reviewRow.ReviewerHandleID, reviewRow.ReviewerLaunchID)
+			if aliveErr != nil || alive {
+				return false, fmt.Errorf("interrupt the outdated review: %w", err)
+			}
+		}
+	}
+	for _, pr := range outdated {
+		if err := e.supersedeOlderRuns(ctx, workerID, pr.URL, pr.HeadSHA); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (e *Engine) logInterruptFailure(ctx stdctx.Context, workerID domain.SessionID, err error) {
+	slog.Default().WarnContext(ctx, "outdated review not interrupted yet", "session", workerID, "err", err)
+}
+
+// autoReviewSessionReason says which sessions are never reviewed
+// automatically. An active worker, or one waiting on CI or a background task,
+// is reviewed all the same.
+func autoReviewSessionReason(worker domain.SessionRecord) string {
 	switch {
 	case worker.Kind != domain.KindWorker:
 		return "not_worker"
 	case worker.IsTerminated:
 		return "terminated"
-	case worker.Activity.State != domain.ActivityIdle:
-		return "not_idle"
-	case worker.WaitingOnBackgroundTask(now):
-		return "background_task"
-	case worker.Activity.LastActivityAt.IsZero() || now.Sub(worker.IdleSince(now)) < time.Minute:
-		return "idle_threshold_not_met"
 	default:
 		return ""
 	}
@@ -1730,15 +1782,26 @@ func (e *Engine) loadRuleChecks(ctx stdctx.Context, worker domain.SessionRecord,
 	return rules, nil
 }
 
-func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
+func reviewQueue(runs []domain.ReviewRun, history ...domain.ReviewRun) []ports.ReviewTask {
 	queue := make([]ports.ReviewTask, 0, len(runs))
 	for _, run := range runs {
-		queue = append(queue, ports.ReviewTask{
+		task := ports.ReviewTask{
 			RunID:     run.ID,
 			PRURL:     run.PRURL,
 			TargetSHA: run.TargetSHA,
 			Rules:     run.RuleChecks,
-		})
+		}
+		// A person's pass is a full one; an automatic one after the first only
+		// checks the corrections.
+		if previous, ok := latestCompletedRunForOtherSHA(history, run.PRURL, run.TargetSHA); ok && run.TriggerSource != domain.ReviewTriggerManual {
+			task.SinceSHA = previous.TargetSHA
+			// Every reviewer's errors on that commit are still open, also when
+			// another one approved it later.
+			for _, finding := range domain.HeadFindings(history, run.PRURL, previous.TargetSHA) {
+				task.PreviousErrors = append(task.PreviousErrors, finding.Text)
+			}
+		}
+		queue = append(queue, task)
 	}
 	return queue
 }

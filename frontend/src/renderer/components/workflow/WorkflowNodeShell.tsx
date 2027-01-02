@@ -2,7 +2,7 @@ import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { MapNodeKind, MapOrientation } from "../../lib/workflow-graph";
-import { LINK_Y, NODE_WIDTH } from "../../lib/workflow-layout";
+import { NODE_WIDTH } from "../../lib/workflow-layout";
 import { useWorkflowMap } from "./WorkflowMapContext";
 
 export type HandleSpec = {
@@ -27,9 +27,10 @@ export function handlesFor(kind: MapNodeKind, orientation: MapOrientation): Hand
 					{ id: "in", type: "target", position: Position.Left },
 					...(kind === "end" ? [] : [{ id: "out", type: "source", position: Position.Right } as const]),
 				];
-	if (orientation === "horizontal") {
-		// Side lines meet every card at the same depth, so they stay straight whatever its height.
-		for (const spec of specs) if (spec.id === "in" || spec.id === "out") spec.style = { top: LINK_Y };
+	// Side lines meet a card at its middle, which is React Flow's default. The end node is a circle
+	// with a label under it, so its line meets the circle.
+	if (orientation === "horizontal" && kind === "end") {
+		for (const spec of specs) spec.style = { top: NODE_WIDTH.end / 2 };
 	}
 	return specs;
 }

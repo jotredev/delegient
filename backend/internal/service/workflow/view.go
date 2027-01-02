@@ -31,6 +31,10 @@ type PlanView struct {
 	// question or permission request for the person.
 	OrchestratorWaiting bool       `json:"orchestratorWaiting"`
 	Totals              TotalsView `json:"totals"`
+	// AutoReview and AutoMerge are the project's workflow settings: whether the
+	// review starts on its own and whether Delegient integrates the final PR.
+	AutoReview bool `json:"autoReview"`
+	AutoMerge  bool `json:"autoMerge"`
 }
 
 // IssueView names the parent issue.
@@ -99,6 +103,10 @@ type FinalPRView struct {
 	OpenedAt *time.Time `json:"openedAt,omitempty"`
 	// Checks lists the PR's CI checks as last observed. Absent when none.
 	Checks []CheckView `json:"checks,omitempty"`
+	// ChecksObservedAt is when the CI of the current commit was last seen to
+	// change, which tells "no check yet" from "nothing checks it". Absent when
+	// unknown.
+	ChecksObservedAt *time.Time `json:"checksObservedAt,omitempty"`
 	// Changes is the PR's accumulated change size, absent until observed.
 	Changes *ChangesView `json:"changes,omitempty"`
 }
@@ -209,6 +217,11 @@ type ReviewerView struct {
 	FailedAttempts int `json:"failedAttempts"`
 	// LastFailure is the newest of those failed passes. Absent when there are none.
 	LastFailure *ReviewerFailureView `json:"lastFailure,omitempty"`
+	// CorrectionRound is the correction round the PR is on: how many commits a
+	// reviewer asked changes for, capped at CorrectionLimit. 0 before the first.
+	CorrectionRound int `json:"correctionRound"`
+	// CorrectionLimit is the project's maximum number of rounds; 0 is unlimited.
+	CorrectionLimit int `json:"correctionLimit"`
 }
 
 // TimingView is the counted time of one node.

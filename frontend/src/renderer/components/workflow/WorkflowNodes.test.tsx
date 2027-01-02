@@ -8,6 +8,7 @@ import es from "../../i18n/es.json";
 import { buildWorkflowGraph, mapId } from "../../lib/workflow-graph";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 import { TooltipProvider } from "../ui/tooltip";
+import { CiNode } from "./CiNode";
 import { EndNode } from "./EndNode";
 import { FinalPrNode } from "./FinalPrNode";
 import { IssueNode } from "./IssueNode";
@@ -240,7 +241,7 @@ describe("worker and reviewer cards", () => {
 	const review = (plan: WorkflowPlan, context: Partial<WorkflowMapContextValue> = {}) => renderNode(ReviewerNode, plan, mapId.review, context);
 
 	it.each([
-		["no_pr", [], "Not requested", "The orchestrator asks for it when the final PR is ready"],
+		["no_pr", [], "Not requested", "Delegient asks for it when the work is ready"],
 		["scheduled", [], "Scheduled", "Starts shortly"],
 		["reviewing", [], "Reviewing", "Reviewing round 1"],
 		["reviewing", ["changes_requested"], "Reviewing", "Reviewing round 2"],
@@ -615,5 +616,64 @@ describe("short map labels", () => {
 	] as const)("%s is «%s» in Spanish and «%s» in English", (key, spanish, english) => {
 		expect(es[key]).toBe(spanish);
 		expect(en[key]).toBe(english);
+	});
+});
+
+describe("texts from the project's workflow settings", () => {
+	const finalPlan = (over: Partial<WorkflowPlan>, review: Record<string, unknown> = {}) => {
+		const plan = mid();
+		return { ...plan, ...over, finalReview: { ...plan.finalReview!, ...review } } as WorkflowPlan;
+	};
+	const rounds = [{ round: 1, commit: "9b21d4e00", verdict: "changes_requested" }];
+
+	it.each([
+		[3, "Round 1 of 3 · 9b21d4e"],
+		[0, "Round 1 · no limit · 9b21d4e"],
+	])("a correction round with limit %i reads %s", (correctionLimit, text) => {
+		renderNode(ReviewerNode, finalPlan({}, { status: "changes_requested", rounds, correctionRound: 1, correctionLimit }), mapId.review);
+		expect(screen.getByText(text)).toBeInTheDocument();
+	});
+
+	it("a review nobody asked for yet says who asks for it", () => {
+		renderNode(ReviewerNode, finalPlan({ autoReview: false }, { status: "no_pr", rounds: [] }), mapId.review);
+		expect(screen.getByText("You ask for it")).toBeInTheDocument();
+	});
+
+	it.each([
+		[true, "Delegient integrates it"],
+		[false, "You integrate it"],
+	])("the final PR with automatic integration %s says %s", (autoMerge, text) => {
+		renderNode(FinalPrNode, finalPlan({ autoMerge }), "final");
+		expect(screen.getByText(text)).toBeInTheDocument();
+	});
+});
+
+describe("CI card", () => {
+	const ciPlan = (statuses: string[]) => {
+		const plan = mid();
+		const checks = statuses.map((status, i) => ({ name: `job ${i}`, status, conclusion: "", url: "", commit: "c" }));
+		return { ...plan, finalPr: { ...plan.finalPr!, ci: "pending", checks } } as unknown as WorkflowPlan;
+	};
+	const rows = () => [...document.querySelectorAll("[data-workflow-checks] li")];
+
+	it("with no check says it waits and lists nothing", () => {
+		renderNode(CiNode, ciPlan([]), "ci");
+		expect(rows()).toHaveLength(0);
+	});
+
+	it("with three checks shows them all and how many passed", () => {
+		renderNode(CiNode, ciPlan(["passed", "in_progress", "queued"]), "ci");
+		expect(rows()).toHaveLength(3);
+		expect(screen.getByText("1 of 3 green")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /CI of the final PR for #40, Running/ })).toBeInTheDocument();
+		expect(screen.queryByText(/more$/)).toBeNull();
+	});
+
+	it("with more than twenty shows the failing and running ones and counts the rest", () => {
+		const statuses = [...Array<string>(20).fill("passed"), "in_progress", "failed", "failed"];
+		renderNode(CiNode, ciPlan(statuses), "ci");
+		expect(rows().map((row) => row.getAttribute("data-check-status"))).toEqual(["failed", "failed", "in_progress", "passed", "passed"]);
+		expect(screen.getByText("and 18 more")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /Failing/ })).toBeInTheDocument();
 	});
 });

@@ -117,8 +117,11 @@ type WorkflowNode struct {
 	PlannedAgent  string
 	PlannedModel  string
 	PlannedEffort string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// AddedByDelegient marks a correction sub-issue the daemon opened itself: a
+	// later replacement of the plan keeps it.
+	AddedByDelegient bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // WorkflowPlanInput is a full replacement of a plan's definition.

@@ -266,3 +266,21 @@ func TestOneWorkerPlanFindsTheFinalPRButNeverIntegratesItsNode(t *testing.T) {
 	}
 	t.Logf("node state = %s", snap.State())
 }
+
+func TestFinalPRDetailsShowOnlyTheLatestCommitsChecks(t *testing.T) {
+	observed := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	src := &srcFake{
+		stored: map[string]domain.PullRequest{"pr": {URL: "pr", HeadSHA: "new", CIObservedAt: observed}},
+		checks: map[string][]domain.PullRequestCheck{"pr": {
+			{Name: "build", CommitHash: "old", Status: domain.PRCheckFailed},
+			{Name: "build", CommitHash: "new", Status: domain.PRCheckPassed},
+		}},
+	}
+	details, found, err := NewSnapshotReader(src).FinalPRDetails(context.Background(), domain.PRFacts{URL: "pr"})
+	if err != nil || !found {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+	if len(details.Checks) != 1 || details.Checks[0].CommitHash != "new" || !details.ChecksObservedAt.Equal(observed) {
+		t.Fatalf("details = %+v", details)
+	}
+}

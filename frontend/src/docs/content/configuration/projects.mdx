@@ -31,6 +31,8 @@ delegient project rm <project-id>
 
 ## Project settings
 
+The desktop groups the five settings that decide how work moves from an issue to the default branch under **Workflow**, with a preview of the resulting flow.
+
 <span id="local-reference" />
 
 ### Configuration fields
@@ -40,8 +42,11 @@ delegient project rm <project-id>
 | Field | Purpose |
 | --- | --- |
 | `canonicalRepoURL` | Trusted upstream for numeric PR claims. It does not change where Delegient checks out or pushes. |
-| `autoReview` | Default automatic-review setting copied to new worker sessions. |
-| `workersRequestReview` | When `true`, new workers request an Delegient review of their own PR once it is ready, and again after each fix. When unset, workers ask the user or orchestrator before starting one. |
+| `autoReview` | **Automatic review**: the reviewer reads finished work without being asked. Also the default automatic-review setting copied to new worker sessions. |
+| `maxParallelWorkers` | **Workers at once**: `1`, `3`, `5`, `10`, `20`, or `0` for no limit. Unset is `5`. |
+| `autoMergeSubPrs` | **Join the workers’ work**: Delegient merges each sub-issue into the issue branch. On when unset. |
+| `reviewRounds` | **Correction rounds**: `1`, `3`, `5`, or `0` for no limit. Unset is `3`. |
+| `autoMerge` | **Automatic integration**: Delegient merges its own finished work into the default branch once the review approved it and CI passed. Off when unset. It never lets an agent merge. |
 | `defaultBranch` | Base branch for new Git worktrees. Defaults to `auto`. |
 | `sessionPrefix` | Prefix for generated session identifiers. |
 | `env` | Extra environment variables passed, with their values, to agent runtimes. The agent can see everything you put here, so do not put secrets in `env`. |
@@ -161,7 +166,7 @@ These configuration fields choose a reviewer and enable automatic review for new
 }
 ```
 
-`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review waits for an eligible PR head and an idle worker. It does not merge the pull request.
+`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review starts about 30 seconds after the latest push to an open, ready pull request, without waiting for CI or the worker. It does not merge the pull request.
 
 ```bash
 delegient review trigger <worker-session-id>

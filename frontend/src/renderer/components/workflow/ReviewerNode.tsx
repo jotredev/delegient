@@ -16,11 +16,11 @@ import { WorkflowRounds } from "./WorkflowRounds";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 /** What the card says in words when the rounds alone do not tell it. */
-function reviewerNote(status: ReviewerCardStatus, rounds: WorkflowReviewer["rounds"]) {
+function reviewerNote(status: ReviewerCardStatus, rounds: WorkflowReviewer["rounds"], autoReview: boolean) {
 	const last = rounds[rounds.length - 1];
 	switch (status) {
 		case "not_requested":
-			return { key: "workflow.reviewer.askedByOrchestrator" } as const;
+			return { key: autoReview ? "workflow.reviewer.askedByDelegient" : "workflow.reviewer.askedByYou" } as const;
 		case "no_review":
 			return { key: "workflow.reviewer.notReviewed" } as const;
 		case "scheduled":
@@ -53,7 +53,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const stuck = status === "failed";
 	const retrying = status === "retrying";
 	const failure = stuck || retrying ? reviewerFailureView(reviewer) : null;
-	const note = reviewerNote(status, reviewer.rounds);
+	const note = reviewerNote(status, reviewer.rounds, plan.autoReview);
 	const noteText = note ? t(note.key, "values" in note ? note.values : undefined) : "";
 	const summary = failure
 		? t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })
@@ -76,7 +76,12 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							<TooltipContent>{name}</TooltipContent>
 						</Tooltip>
 					</CardTitle>
-					<WorkflowRounds onOpen={open} rounds={reviewer.rounds} running={status === "reviewing"} />
+					<WorkflowRounds
+						correction={{ round: reviewer.correctionRound ?? 0, limit: reviewer.correctionLimit ?? 0 }}
+						onOpen={open}
+						rounds={reviewer.rounds}
+						running={status === "reviewing"}
+					/>
 					{note ? (
 						<div className="break-words text-xs text-muted-foreground" data-workflow-reviewer-note="" id={noteId}>
 							{noteText}

@@ -3,7 +3,6 @@ import { workflowDemoPlan, type WorkflowPlan } from "../dev/workflow-demo-fixtur
 import { buildWorkflowGraph, mapId, type MapOrientation, type WorkflowGraph } from "./workflow-graph";
 import {
 	COLUMN_GAP,
-	LINK_Y,
 	NODE_WIDTH,
 	PAD,
 	ROW_GAP,
@@ -48,13 +47,29 @@ describe("layoutWorkflow horizontal", () => {
 		expect(ys[2] - ys[1]).toBe(100 + ROW_GAP);
 	});
 
-	it("centres the single cards on the worker stack, sharing one top", () => {
+	it("centres the single cards on the worker stack, sharing one middle line", () => {
 		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", { end: 52 });
 		const top = result.positions[mapId.worker("node-41")].y;
 		const bottom = result.positions[mapId.worker("node-44")].y + 100;
 		const mid = (top + bottom) / 2;
-		for (const id of ["issue", "final", mapId.review, "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
-		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBe(result.positions.sync.y + LINK_Y);
+		for (const id of ["issue", "final", "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
+		// The review and the CI share a column, stacked around that line.
+		expect(result.positions.ci.x).toBe(result.positions.review.x);
+		expect(result.positions.review.y + 100 + ROW_GAP).toBe(result.positions.ci.y);
+		expect((result.positions.review.y + result.positions.ci.y + 100) / 2).toBeCloseTo(mid);
+		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBeCloseTo(mid);
+	});
+
+	it("keeps the links level at the middle of each card when one changes height", () => {
+		const plan = workflowDemoPlan("created", "s1");
+		const heights: Partial<Record<string, number>> = { issue: 160, final: 90, [mapId.review]: 210, sync: 130, end: 70 };
+		const { result } = layout(plan, "horizontal", heights);
+		const middle = (id: string, height: number) => result.positions[id].y + height / 2;
+		const level = middle("issue", 160);
+		expect(middle("final", 90)).toBeCloseTo(level);
+		expect((result.positions.review.y + result.positions.ci.y + 100) / 2).toBeCloseTo(level);
+		expect(middle("sync", 130)).toBeCloseTo(level);
+		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBeCloseTo(level);
 	});
 
 	it("moves everything down when a single card is taller than the stack", () => {

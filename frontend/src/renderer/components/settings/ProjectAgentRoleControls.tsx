@@ -296,24 +296,6 @@ export function ProjectAutoReviewToggle({ checked, onCheckedChange, description 
 	return <ProjectToggleRow id="project-auto-review" label={t("settings.project.autoReviewToggle")} description={description ?? t("settings.project.autoReviewDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
 }
 
-export function ProjectAutoMergeSubPRsToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
-	const { t } = useTranslation();
-	return <ProjectToggleRow id="project-auto-merge-sub-prs" label={t("settings.project.autoMergeSubPRsToggle")} description={t("settings.project.autoMergeSubPRsDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
-}
-
-/** The worker limits a project can choose; "0" is unlimited. */
-export const WORKER_LIMIT_OPTIONS = ["1", "3", "5", "10", "20", "0"] as const;
-
-/** How many workers of the project run at once. The daemon queues the orchestrator's spawns past it. */
-export function ProjectWorkerLimitField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-	const { t } = useTranslation();
-	const label = t("settings.project.workerLimit.label");
-	const options = WORKER_LIMIT_OPTIONS.map((option) => ({ value: option, label: option === "0" ? t("settings.project.workerLimit.unlimited") : option }));
-	return <SettingsRow label={label} description={t("settings.project.workerLimit.hint")}>
-		<SettingsOptionMenu aria-label={label} value={value} options={options} triggerClassName="w-fit" onChange={onChange} />
-	</SettingsRow>;
-}
-
 export function ProjectWorkersRequestReviewToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
 	const { t } = useTranslation();
 	return <ProjectToggleRow id="project-workers-request-review" label={t("settings.project.workersRequestReviewToggle")} description={t("settings.project.workersRequestReviewDescription")} checked={checked} onCheckedChange={onCheckedChange} />;

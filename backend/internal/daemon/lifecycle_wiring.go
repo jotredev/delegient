@@ -69,6 +69,7 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
+	flowDone         <-chan struct{}
 	// backgroundWaitDone closes when the background task monitor stops.
 	backgroundWaitDone <-chan struct{}
 	reviewDoneDone     <-chan struct{}
@@ -250,6 +251,9 @@ func (l *lifecycleStack) Stop() {
 	}
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
+	}
+	if l.flowDone != nil {
+		<-l.flowDone
 	}
 	if l.backgroundWaitDone != nil {
 		<-l.backgroundWaitDone

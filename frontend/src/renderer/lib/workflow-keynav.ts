@@ -1,14 +1,14 @@
-import { LINK_Y, NODE_WIDTH, type Point, type Size } from "./workflow-layout";
+import { NODE_WIDTH, type Point, type Size } from "./workflow-layout";
 
 export type NavDirection = "left" | "right" | "up" | "down";
 
 /**
- * The point a card is aimed at: its horizontal centre, at the height its side lines meet it, so
- * cards of one row count as level however tall each one is. The end circle meets them at its middle.
+ * The point a card is aimed at: its middle, where its side lines meet it. The end node's is the
+ * centre of its circle, above the label.
  */
 const anchor = (p: Point, s: Size | undefined): Point => {
 	const height = s?.height ?? 0;
-	return { x: p.x + (s?.width ?? 0) / 2, y: p.y + (height > NODE_WIDTH.end ? LINK_Y : height / 2) };
+	return { x: p.x + (s?.width ?? 0) / 2, y: p.y + Math.min(height / 2, s?.width === NODE_WIDTH.end ? NODE_WIDTH.end / 2 : height / 2) };
 };
 
 /**

@@ -61,6 +61,8 @@ type PRDetails struct {
 	// OpenedAt is the provider's creation time; zero when unknown.
 	OpenedAt time.Time
 	Checks   []domain.PullRequestCheck
+	// ChecksObservedAt is when the head's CI last changed; zero when unknown.
+	ChecksObservedAt time.Time
 	// HasChanges says Files, Additions and Deletions were observed.
 	HasChanges bool
 	Files      int

@@ -24,14 +24,8 @@ func TestOrchestratorPrompt_IssueFlowSectionForGitHubProject(t *testing.T) {
 		"--issue <sub-issue> --base <issue-branch>",
 		"tests of its own part",
 		"end-to-end",
-		"delegient pr merge-sub",
-		"merge commit",
 		"never merge into `main`",
-		"SUB_PR_NO_CHECKS",
 		"tell the person",
-		"delegient pr sync",
-		"never rebase",
-		"sync sub-issue",
 		"Never add AI attribution",
 		"never merge the final PR",
 		"independent bug",
@@ -99,8 +93,8 @@ func TestOrchestratorPrompt_SubIssueBodyHeadingsAndPlanRegistration(t *testing.T
 	got := orchestratorPromptFor(promptProject{ID: "mer", Name: "Mercury", Repo: "https://github.com/o/r", DefaultBranch: "main"})
 	for _, want := range []string{
 		"- One sub-issue per part and worker, created as a native GitHub sub-issue of the parent. Write its body with exactly these headings, in this order: `## Goal`, `## Context`, `## May touch` (one file or folder per bullet), `## Must not touch` (one per bullet, with the reason), `## Acceptance criteria` (one per bullet, each followed by ` — checked by: <how>`), `## Delivery` (one bullet per thing to hand over). Write the content in the person's language.\n" +
-			"- Before spawning the first worker, register the plan with each sub-issue, its agent, model and effort, and register it again whenever it changes.\n" +
-			"- Launch each worker with `delegient spawn",
+			"- Before spawning the first worker, register the plan with each sub-issue, its agent, model, effort and `dependsOn`, and register it again whenever it changes.\n" +
+			"- Launch every worker at once with `delegient spawn",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
@@ -111,37 +105,27 @@ func TestOrchestratorPrompt_SubIssueBodyHeadingsAndPlanRegistration(t *testing.T
 	}
 }
 
-func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
+func TestOrchestratorPrompt_DelegientFollowsTheSplitIssue(t *testing.T) {
 	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
 	for _, want := range []string{
-		"### One review, at the end",
-		"merged into the issue branch once its CI passed and it has no conflicts, with no reviewer",
-		"With every piece merged and the branch in sync",
-		"git fetch origin",
-		"delegient review trigger --pr <final-pr-url>",
-		"delegient session restore <worker-session-id>",
-		"once per batch",
-		"sync and mark the final PR ready",
-		"Only if no CI runs them",
+		"Delegient joins the parts into the issue branch",
+		"reviews the final PR once",
+		"sends corrections to a new worker with its own sub-issue",
+		"`Closes #<parent>, #<sub-issue>, ...`",
 		"`finalPrUrl`",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
 		}
 	}
-	for _, unwanted := range []string{"the reviewer approved the current head", "its reviewer rejects the PR without them"} {
-		if strings.Contains(got, unwanted) {
-			t.Fatalf("orchestrator prompt still asks for a reviewer per part: %q", unwanted)
-		}
-	}
 }
 
-// One worker and one PR is the normal case and comes first; splitting is the
-// exception, with at most 3 independent parts.
+// One worker and one PR is the normal case and comes first; splitting comes
+// after, into independent parts only.
 func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
 	normal := strings.Index(got, "### One worker, one PR (the normal case)")
-	split := strings.Index(got, "### Splitting into parts (the exception)")
+	split := strings.Index(got, "### Splitting into parts")
 	if normal < 0 || split < normal {
 		t.Fatalf("the normal case must come before the split (%d, %d):\n%s", normal, split, got)
 	}
@@ -154,13 +138,9 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 		"--issue <n>`, without `--base`",
 		"`Closes #<n>`",
 		"An issue of another repository is `owner/repo#<n>` (or its URL) in `--issue` and `Closes`, with its text in the node's `brief.body`",
-		"If the project has no CI",
-		"saying no CI ran",
-		"Pending checks are still waited for",
-		"one review, requested as soon as the PR is ready, without waiting for CI",
-		"delegient review trigger <worker-session-id>",
-		"a CI failure also goes to its worker",
-		"review approved and CI is green, tell the person",
+		"automatic review off",
+		"go straight to that worker",
+		"tell the person the PR is ready",
 	} {
 		if !strings.Contains(got[normal:split], want) {
 			t.Fatalf("normal case missing %q:\n%s", want, got[normal:split])
@@ -169,12 +149,12 @@ func TestOrchestratorPrompt_OneWorkerOnePRComesFirst(t *testing.T) {
 	if want := "A bug that the work of an issue in progress caused or left out goes to the worker of that work"; !strings.Contains(got, want) {
 		t.Fatalf("prompt missing %q:\n%s", want, got)
 	}
-	for _, want := range []string{"full references for another repository", "tell the person no CI ran", "3 at most", "none depending on another", "end-to-end tests included"} {
+	for _, want := range []string{"full references for another repository", "only into independent parts", "end-to-end tests included", "declare that with `dependsOn`"} {
 		if !strings.Contains(got[split:], want) {
 			t.Fatalf("split rules missing %q:\n%s", want, got[split:])
 		}
 	}
-	for _, unwanted := range []string{"Depends on #", "A dependent sub-issue", "separate test worker", "there is no separate command to create them. Never"} {
+	for _, unwanted := range []string{"Depends on #", "separate test worker", "there is no separate command to create them. Never"} {
 		if strings.Contains(got, unwanted) {
 			t.Fatalf("orchestrator prompt still has %q", unwanted)
 		}
@@ -199,7 +179,7 @@ func TestOrchestratorPrompt_DoesNotStopToAskWhileWorkCanAdvance(t *testing.T) {
 }
 
 func TestWorkerPrompt_RunsOnlyTheTestsOfWhatItTouched(t *testing.T) {
-	got := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: promptProject{ID: "mer", Repo: "https://github.com/o/r", WorkersRequestReview: true}})
+	got := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: promptProject{ID: "mer", Repo: "https://github.com/o/r", AutoReview: true}})
 	for _, want := range []string{
 		"only the tests of the packages and files you touched",
 		"the linter on what you touched",
@@ -208,7 +188,6 @@ func TestWorkerPrompt_RunsOnlyTheTestsOfWhatItTouched(t *testing.T) {
 		"Project rules and the person override",
 		"`Closes #<n>`",
 		"`Closes owner/repo#<n>` if the issue is in another repository",
-		"do not wait for CI",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("worker prompt missing %q:\n%s", want, got)
@@ -232,11 +211,64 @@ func TestBuildTaskPrompt_BaseBranchAsksForNoReviewOfThePart(t *testing.T) {
 	}
 }
 
+func TestOrchestratorPrompt_OnlyLaunchesAndTellsThePersonAtTheEnd(t *testing.T) {
+	for _, autoReview := range []bool{true, false} {
+		got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", AutoReview: autoReview})
+		for _, want := range []string{
+			"You have two moments: launching the workers, and telling the human at the end",
+			"never pass review findings, CI failures or conflicts to a worker",
+			"Delegient sends you one message when the work is ready",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("autoReview=%v: missing %q", autoReview, want)
+			}
+		}
+		for _, gone := range []string{
+			"Route CI failures and review comments",
+			"send the failing output to the responsible worker",
+			"send the review findings to that implementation worker",
+			"Hand each finding to the worker",
+			"pr merge-sub",
+			"pr sync",
+			"gh pr ready",
+			"requested as soon as the PR is ready",
+		} {
+			if strings.Contains(got, gone) {
+				t.Errorf("autoReview=%v: still says %q", autoReview, gone)
+			}
+		}
+	}
+}
+
+func TestOrchestratorPrompt_SplitsUpToTheWorkerLimit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		project promptProject
+		want    string
+		split   bool
+	}{
+		"one":       {promptProject{WorkerLimit: 1}, "never split an issue", false},
+		"five":      {promptProject{WorkerLimit: 5}, "Split into at most 5 parts", true},
+		"default":   {promptProject{}, "Split into at most 5 parts", true},
+		"unlimited": {promptProject{WorkerLimitUnlimited: true}, "Split into as many parts as the work really has", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.project.ID, tc.project.Repo = "mer", "https://github.com/o/r"
+			got := orchestratorPromptFor(tc.project)
+			if !strings.Contains(got, tc.want) || strings.Contains(got, "only into independent parts") != tc.split {
+				t.Fatalf("split rule, want %q:\n%s", tc.want, got)
+			}
+			if strings.Contains(got, "3 at most") || strings.Contains(got, "%!") || strings.Contains(got, "{{") {
+				t.Fatalf("template left something behind:\n%s", got)
+			}
+		})
+	}
+}
+
 // The templates are raw strings, where an escape is printed as written.
 func TestPrompts_HaveNoLiteralEscapedNewline(t *testing.T) {
 	for _, project := range []promptProject{
 		{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"},
-		{ID: "mer", Repo: "https://github.com/o/r", WorkersRequestReview: true, WorkerLimitUnlimited: true},
+		{ID: "mer", Repo: "https://github.com/o/r", AutoReview: true, WorkerLimitUnlimited: true},
 		{ID: "mer"},
 	} {
 		for _, role := range []sessionPromptRole{sessionPromptRoleOrchestrator, sessionPromptRoleWorker} {

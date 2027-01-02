@@ -585,7 +585,7 @@
 	--size-settings-row-value-max: 20rem;
 	--size-settings-row-value-max-percent: 55%;
 	--size-settings-dialog: 575px;
-	--size-settings-dialog-wide: 920px;
+	--size-settings-dialog-wide: min(1024px, calc(100vw - 2rem));
 	--size-settings-dialog-height: 680px;
 	--size-settings-dialog-max-h: 680px;
 	--color-border-settings-dialog: var(--color-border-overlay);

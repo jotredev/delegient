@@ -17,7 +17,18 @@ type Round = WorkflowReviewer["rounds"][number];
  * One numbered square per round, newest last, and the newest round's commit beside them. Rounds
  * that do not fit collapse into a leading +N, listed in its tooltip.
  */
-export function WorkflowRounds({ rounds, running, onOpen }: { rounds: readonly Round[]; running: boolean; onOpen: () => void }) {
+export function WorkflowRounds({
+	rounds,
+	running,
+	onOpen,
+	correction,
+}: {
+	rounds: readonly Round[];
+	running: boolean;
+	onOpen: () => void;
+	/** The correction round the PR is on and its limit (0 is unlimited); round 0 before the first. */
+	correction?: { round: number; limit: number };
+}) {
 	const { t } = useTranslation();
 	const last = rounds[rounds.length - 1];
 	if (!last) return null;
@@ -69,7 +80,9 @@ export function WorkflowRounds({ rounds, running, onOpen }: { rounds: readonly R
 				);
 			})}
 			<span className="ml-1 whitespace-nowrap tabular-nums">
-				{t("workflow.reviewer.roundLabel", { round: last.round, commit: last.commit.slice(0, SHORT_COMMIT) })}
+				{correction && correction.round > 0
+					? `${t(correction.limit > 0 ? "workflow.reviewer.correctionRound" : "workflow.reviewer.correctionRoundUnlimited", correction)} · ${last.commit.slice(0, SHORT_COMMIT)}`
+					: t("workflow.reviewer.roundLabel", { round: last.round, commit: last.commit.slice(0, SHORT_COMMIT) })}
 			</span>
 		</div>
 	);

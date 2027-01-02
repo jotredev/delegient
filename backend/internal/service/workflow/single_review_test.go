@@ -169,3 +169,44 @@ func TestFinalReviewRunsAreTheFinalPRsOnly(t *testing.T) {
 		t.Fatalf("runs = %+v err=%v", runs, err)
 	}
 }
+
+// The real Workflow says which round the correction is on and who integrates.
+func TestPlanViewCarriesTheWorkflowSettings(t *testing.T) {
+	run := func(id, sha string, verdict domain.ReviewVerdict, trigger domain.ReviewTriggerSource) domain.ReviewRun {
+		return domain.ReviewRun{ID: id, ReviewID: "rev", PRURL: finalURL, TargetSHA: sha, TriggerSource: trigger, Status: domain.ReviewRunCompleted, Verdict: verdict}
+	}
+	rejected := domain.VerdictChangesRequested
+	one := 1
+	cases := []struct {
+		name         string
+		cfg          domain.ProjectConfig
+		runs         []domain.ReviewRun
+		round, limit int
+	}{
+		{name: "no review yet", limit: 3},
+		{name: "first rejection", runs: []domain.ReviewRun{run("r1", "a", rejected, domain.ReviewTriggerAuto)}, round: 1, limit: 3},
+		{name: "a person's pass spends no round", runs: []domain.ReviewRun{run("r1", "a", rejected, domain.ReviewTriggerManual)}, limit: 3},
+		{name: "capped at the limit", cfg: domain.ProjectConfig{ReviewRounds: &one, AutoReview: true, AutoMerge: true},
+			runs: []domain.ReviewRun{run("r2", "b", rejected, domain.ReviewTriggerAuto), run("r1", "a", rejected, domain.ReviewTriggerAuto)}, round: 1, limit: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st, ff := planOf106()
+			st.plan.ProjectID = "p"
+			ff.finalPR, ff.hasFinal = domain.PRFacts{URL: finalURL, Number: 115, HeadSHA: "a"}, true
+			ff.finalRuns = tc.runs
+			svc := newService(st, ff, nil)
+			svc.d.Projects = projectConfigs{"p": tc.cfg}
+			view, err := svc.PlanByID(context.Background(), "plan1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.AutoReview != tc.cfg.AutoReview || view.AutoMerge != tc.cfg.AutoMerge {
+				t.Fatalf("settings = review %v, merge %v", view.AutoReview, view.AutoMerge)
+			}
+			if rv := view.FinalReview; rv.CorrectionRound != tc.round || rv.CorrectionLimit != tc.limit {
+				t.Fatalf("round %d of %d, want %d of %d", rv.CorrectionRound, rv.CorrectionLimit, tc.round, tc.limit)
+			}
+		})
+	}
+}
