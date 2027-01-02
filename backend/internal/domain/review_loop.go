@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -73,9 +75,10 @@ func HeadFindings(runs []ReviewRun, prURL, headSHA string) []ReviewFinding {
 			latest[run.Harness] = run
 		}
 	}
-	var out []ReviewFinding
-	for _, run := range latest {
-		out = append(out, ReviewFindings(run)...)
+	// Sorted so that the same runs always read the same.
+	out := make([]ReviewFinding, 0, len(latest))
+	for _, harness := range slices.Sorted(maps.Keys(latest)) {
+		out = append(out, ReviewFindings(latest[harness])...)
 	}
 	return out
 }
