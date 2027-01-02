@@ -304,6 +304,15 @@ func TestClosingAFailedPlanWorkerAndSwitchingItsAgentExcludeEachOther(t *testing
 		if err != nil || len(all) != 1 || all[0].IsTerminated {
 			t.Fatalf("sessions = %+v, %v; want only the first, still open", all, err)
 		}
+		// Nothing recorded or admitted for the refused request.
+		launches, err := h.Store.ListPlanningProjectLaunches(ctx, h.Project)
+		if err != nil || len(launches) != 1 || launches[0].RequestID != "r1" {
+			t.Fatalf("launches = %+v, %v; want only the first", launches, err)
+		}
+		queued, err := h.Store.ListQueuedSpawns(ctx, h.Project)
+		if err != nil || len(queued) != 0 {
+			t.Fatalf("queue = %+v, %v; want empty", queued, err)
+		}
 	})
 	t.Run("the session was closed first", func(t *testing.T) {
 		h := newPlanHarness(t)
