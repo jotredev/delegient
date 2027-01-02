@@ -7117,6 +7117,7 @@
 	"planning.launch.lostAnswer": "No answer arrived. Try again. It will not open twice or create duplicates.",
 	"planning.launch.stillStarting": "The plan is still starting. Try again in a moment.",
 	"planning.launch.startFailed": "The previous start did not finish. Launch the plan again.",
+	"planning.launch.failedSessionOpen": "The session whose start failed could not be closed, so nothing was launched. Close it and try again.",
 	"planning.launch.pendingTitle": "There is still something to decide",
 	"planning.launch.pendingBody": "You can launch it like this, but this is still open:",
 	"planning.launch.openAnyway": "Open anyway",

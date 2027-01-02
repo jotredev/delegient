@@ -7119,6 +7119,7 @@
 	"planning.launch.lostAnswer": "未收到回复。请重试：不会重复打开或创建。",
 	"planning.launch.stillStarting": "计划仍在启动中。请稍后再试。",
 	"planning.launch.startFailed": "上一次启动未完成。请重新启动计划。",
+	"planning.launch.failedSessionOpen": "无法关闭启动失败的会话，因此未启动任何内容。请关闭该会话后重试。",
 	"planning.launch.pendingTitle": "还有待决定的事项",
 	"planning.launch.pendingBody": "可以这样启动，但以下事项仍未决定：",
 	"planning.launch.openAnyway": "仍然打开",

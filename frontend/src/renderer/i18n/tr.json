@@ -7117,6 +7117,7 @@
 	"planning.launch.lostAnswer": "Yanıt gelmedi. Yeniden deneyin: iki kez açılmaz veya oluşturulmaz.",
 	"planning.launch.stillStarting": "Plan hâlâ başlıyor. Birazdan tekrar deneyin.",
 	"planning.launch.startFailed": "Önceki başlatma tamamlanmadı. Planı yeniden başlatın.",
+	"planning.launch.failedSessionOpen": "Başlatılamayan oturum kapatılamadı, bu yüzden hiçbir şey başlatılmadı. Onu kapatıp tekrar deneyin.",
 	"planning.launch.pendingTitle": "Hâlâ karar bekleyenler var",
 	"planning.launch.pendingBody": "Bu haliyle başlatabilirsiniz, ama şunlar açık:",
 	"planning.launch.openAnyway": "Yine de aç",

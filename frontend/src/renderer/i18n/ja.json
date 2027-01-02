@@ -7137,6 +7137,7 @@
 	"planning.launch.lostAnswer": "応答がありません。もう一度お試しください。二重に開いたり作成したりしません。",
 	"planning.launch.stillStarting": "プランはまだ開始中です。少し待ってからもう一度お試しください。",
 	"planning.launch.startFailed": "前回の開始は完了しませんでした。プランをもう一度開始してください。",
+	"planning.launch.failedSessionOpen": "開始に失敗したセッションを閉じられなかったため、何も開始していません。そのセッションを閉じてから、もう一度お試しください。",
 	"planning.launch.pendingTitle": "未決定の項目があります",
 	"planning.launch.pendingBody": "このまま起動できますが、次が未決定です:",
 	"planning.launch.openAnyway": "このまま開く",

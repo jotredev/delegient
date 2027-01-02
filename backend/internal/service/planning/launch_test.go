@@ -25,6 +25,7 @@ type launchWorld struct {
 	// whileSpawning runs while the queue is still starting a worker, and
 	// unconfirmed leaves a started session's request open.
 	whileSpawning func()
+	killErr       error
 	unconfirmed   bool
 	f             *fixture
 	l             *planning.Launcher
@@ -77,6 +78,14 @@ func (w *launchWorld) build() {
 		Store: w.f.store, Sessions: w, Queue: w.queue, Tracker: w, PullRequests: w,
 		Run: func(fn func()) { fn() },
 	})
+}
+
+func (w *launchWorld) Kill(_ context.Context, id domain.SessionID) (bool, error) {
+	if w.killErr != nil {
+		return false, w.killErr
+	}
+	w.end(id)
+	return true, nil
 }
 
 func (w *launchWorld) SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error) {

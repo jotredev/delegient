@@ -39,6 +39,8 @@ type LaunchStore interface {
 // LaunchSessions starts orchestrators and workers and says where a project's
 // issues live.
 type LaunchSessions interface {
+	// Kill closes a session whose start failed, freeing its worker place.
+	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error)
 	Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Session, int, int, error)
 	ProjectTrackerRepo(ctx context.Context, project domain.ProjectID) (domain.TrackerRepo, error)
@@ -72,10 +74,9 @@ type Launcher struct {
 	prs      PullRequests
 	run      func(func())
 
-	// launchMu and issueMu make a repeated request wait for the first one and
-	// see what it did.
-	launchMu sync.Mutex
-	issueMu  sync.Mutex
+	// issueMu makes a repeated request wait for the first one and see what it
+	// did, as launchMu does for launches.
+	issueMu sync.Mutex
 	// sweepMu guards the completion ledger.
 	sweepMu sync.Mutex
 
@@ -169,7 +170,7 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 		return none, errRequestReused
 	}
 	// Repeating this request can never succeed, so the next one needs a new id.
-	if known && !spawned.ClientRequestCommitted && !l.atWork(spawned) {
+	if known && !l.started(spawned) && !l.atWork(spawned) {
 		return none, apierr.Conflict("PLANNING_START_FAILED", "The previous start did not finish. Launch the plan again", nil)
 	}
 	all, err := l.store.ListPlanningProjectLaunches(ctx, project)
@@ -211,6 +212,9 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 	}
 	prompt, err := l.launchPrompt(ctx, idea, target)
 	if err != nil {
+		return none, err
+	}
+	if err := l.closeFailed(ctx, launches); err != nil {
 		return none, err
 	}
 	if launchID == "" {
@@ -311,11 +315,88 @@ func (l *Launcher) projectIdeas(ctx context.Context, project domain.ProjectID, i
 // running is the launch that still works on the idea, or waits to, if any.
 func (l *Launcher) running(ctx context.Context, idea domain.PlanningIdea, launches []domain.PlanningLaunch) (*domain.PlanningLaunch, error) {
 	latest := latestLaunch(launches)
-	if latest == nil || latest.IntegratedAt != nil || sinceLaunch(idea.DoneAt, latest) != nil ||
+	if latest == nil || integrated(launches) || sinceLaunch(idea.DoneAt, latest) != nil ||
 		(idea.Issue != nil && sinceLaunch(idea.Issue.ClosedAt, latest) != nil) {
 		return nil, nil
 	}
 	return l.liveLaunch(ctx, launches)
+}
+
+// integrated says whether any of the launches, its session still there or not,
+// was integrated after the newest one was made. An older success does not count
+// against a plan launched again.
+func integrated(launches []domain.PlanningLaunch) bool {
+	latest := latestLaunch(launches)
+	return latest != nil && slices.ContainsFunc(launches, func(x domain.PlanningLaunch) bool {
+		return x.IntegratedAt != nil && (x.ID == latest.ID || x.IntegratedAt.After(latest.CreatedAt))
+	})
+}
+
+// closeFailed ends the plan's sessions whose start failed, before another takes
+// their place. Their records stay.
+func (l *Launcher) closeFailed(ctx context.Context, launches []domain.PlanningLaunch) error {
+	for _, launch := range launches {
+		if launch.SessionID == "" {
+			continue
+		}
+		rec, ok, err := l.store.GetSession(ctx, launch.SessionID)
+		if err != nil {
+			return err
+		}
+		if !ok || rec.IsTerminated || rec.ProvisionState != domain.SessionProvisionFailed {
+			continue
+		}
+		if _, err := l.sessions.Kill(ctx, rec.ID); err != nil {
+			l.log.Warn("planning: close a failed start", "session", rec.ID, "error", err)
+			return apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "The session whose start failed could not be closed, so nothing was launched. Close it and try again", nil)
+		}
+	}
+	return nil
+}
+
+// HoldLaunch is asked before a session is resumed or restored. One of a plan's
+// that no longer works stays that way while another launch of the plan does.
+// The caller releases once the session is back.
+func (s *Service) HoldLaunch(ctx context.Context, id domain.SessionID) (func(), error) {
+	none := func() {}
+	rec, ok, err := s.store.GetSession(ctx, id)
+	if err != nil || !ok || !domain.IsPlanningRequestID(rec.ClientRequestID) {
+		return none, err
+	}
+	s.launchMu.Lock()
+	if err := s.requireOnlyLaunch(ctx, id); err != nil {
+		s.launchMu.Unlock()
+		return none, err
+	}
+	return s.launchMu.Unlock, nil
+}
+
+func (s *Service) requireOnlyLaunch(ctx context.Context, id domain.SessionID) error {
+	rec, ok, err := s.store.GetSession(ctx, id)
+	if err != nil || !ok || s.atWork(rec) {
+		return err
+	}
+	all, err := s.store.ListPlanningProjectLaunches(ctx, rec.ProjectID)
+	if err != nil {
+		return err
+	}
+	own := slices.IndexFunc(all, func(x domain.PlanningLaunch) bool {
+		return domain.PlanningClientRequestID(rec.ProjectID, x.RequestID) == rec.ClientRequestID
+	})
+	if own < 0 {
+		return nil
+	}
+	idea := all[own].IdeaID
+	others := slices.DeleteFunc(all, func(x domain.PlanningLaunch) bool {
+		return x.IdeaID != idea || domain.PlanningClientRequestID(rec.ProjectID, x.RequestID) == rec.ClientRequestID
+	})
+	if others, err = s.resolveLaunches(ctx, rec.ProjectID, others); err != nil {
+		return err
+	}
+	if live, err := s.liveLaunch(ctx, others); err != nil || live == nil {
+		return err
+	}
+	return apierr.Conflict("PLANNING_LAUNCH_REPLACED", "This plan was launched again. Continue in its newer session", nil)
 }
 
 // liveLaunch is the newest launch that is queued or whose session is at work.
@@ -338,17 +419,31 @@ func (s *Service) liveLaunch(ctx context.Context, launches []domain.PlanningLaun
 }
 
 // atWork says whether a launch's session can still do the work. One whose
-// asynchronous start failed stays open but never will, and neither does one
-// left unconfirmed by an earlier run of the daemon.
+// asynchronous start failed stays open but never will, and neither does one an
+// earlier run of the daemon left with no sign of having started.
 func (s *Service) atWork(rec domain.SessionRecord) bool {
-	abandoned := rec.ClientRequestID != "" && !rec.ClientRequestCommitted && rec.CreatedAt.Before(s.startedAt)
-	return !rec.IsTerminated && rec.ProvisionState != domain.SessionProvisionFailed && !abandoned
+	if rec.IsTerminated || rec.ProvisionState == domain.SessionProvisionFailed {
+		return false
+	}
+	// Provisioning is a start still being finished, or one startup has yet to
+	// mark as failed.
+	return s.started(rec) || !rec.CreatedAt.Before(s.startedAt) || rec.ProvisionState.IsProvisioning()
+}
+
+// started says whether a session's start is settled: its request was confirmed,
+// or an earlier run of the daemon got its agent going and could not record it.
+func (s *Service) started(rec domain.SessionRecord) bool {
+	if rec.ClientRequestID == "" || rec.ClientRequestCommitted {
+		return true
+	}
+	return rec.CreatedAt.Before(s.startedAt) && rec.ProvisionState.WithDefault() == domain.SessionProvisionReady &&
+		(rec.Metadata.ProviderConversationID != "" || rec.Metadata.RuntimeHandleID != "")
 }
 
 // resolveLaunches finds the session of each launch recorded without one, or its
 // place in the queue. A launch with neither started nothing, because its worker
 // left the queue or failed to start, and is left out. A session is recorded only
-// once its request is confirmed: until then a failed start removes it.
+// once its start is settled: until then a failed one removes it.
 func (s *Service) resolveLaunches(ctx context.Context, project domain.ProjectID, launches []domain.PlanningLaunch) ([]domain.PlanningLaunch, error) {
 	if !slices.ContainsFunc(launches, func(x domain.PlanningLaunch) bool { return x.SessionID == "" }) {
 		return launches, nil
@@ -369,7 +464,7 @@ func (s *Service) resolveLaunches(ctx context.Context, project domain.ProjectID,
 			switch {
 			case ok:
 				launch.SessionID = rec.ID
-				if !rec.ClientRequestCommitted {
+				if !s.started(rec) {
 					launch.Starting = s.atWork(rec)
 				} else if err := s.store.BindPlanningLaunch(ctx, launch.ID, rec.ID); err != nil {
 					return nil, err

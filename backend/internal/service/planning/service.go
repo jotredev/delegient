@@ -108,6 +108,10 @@ type Service struct {
 	startedAt time.Time
 
 	// deliverMu keeps one answer from being delivered twice at once.
+	// launchMu makes a repeated launch wait for the first one and see what it
+	// did. Reopening a launched session takes it too, so that a plan never gets
+	// two agents.
+	launchMu  sync.Mutex
 	deliverMu sync.Mutex
 	// fileMu keeps an older document from replacing a newer file.
 	fileMu sync.Mutex
@@ -567,6 +571,7 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 	if err != nil {
 		return IdeaView{}, err
 	}
+	done := integrated(launches)
 	// The one still at work stands for the idea, even if a later one failed. It
 	// goes last, which is where the app looks for the session to open.
 	current := latest
@@ -582,7 +587,7 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 	}
 	if current != nil {
 		facts.HasLaunch = true
-		facts.LaunchIntegrated = latest.IntegratedAt != nil || current.IntegratedAt != nil
+		facts.LaunchIntegrated = done
 		facts.LaunchQueued = current.Queued
 		facts.SessionLive = live != nil && !current.Queued
 		// Only an orchestrator has a workflow plan.

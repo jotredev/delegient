@@ -1683,7 +1683,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		if err == nil {
 			releaseHarness = nil // background start now owns the installer guard
 			if cfg.ClientRequestID != "" {
-				if commitErr := m.store.CommitClientRequestSession(ctx, started.ID); commitErr != nil {
+				if commitErr := m.commitClientRequest(ctx, started.ID); commitErr != nil {
 					return domain.SessionRecord{}, 0, 0, wrapSpawnStage(started.ID, ErrSpawnCommit, commitErr)
 				}
 			}
@@ -1789,7 +1789,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			}
 		}
 		if cfg.ClientRequestID != "" {
-			if err := m.store.CommitClientRequestSession(ctx, id); err != nil {
+			if err := m.commitClientRequest(ctx, id); err != nil {
 				return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCommit, err)
 			}
 		}
@@ -2025,7 +2025,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 	if cfg.ClientRequestID != "" {
-		if err := m.store.CommitClientRequestSession(ctx, id); err != nil {
+		if err := m.commitClientRequest(ctx, id); err != nil {
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCommit, err)
 		}
 	}
@@ -3365,6 +3365,12 @@ func (m *Manager) rollbackSpawnSeedRow(ctx context.Context, id domain.SessionID)
 		return
 	}
 	m.markSpawnFailedTerminated(ctx, id)
+}
+
+// commitClientRequest records that a client request's session started. By now
+// it has, so a caller that stopped waiting must not lose the record.
+func (m *Manager) commitClientRequest(ctx context.Context, id domain.SessionID) error {
+	return m.store.CommitClientRequestSession(context.WithoutCancel(ctx), id)
 }
 
 // rollbackSpawn deletes a session row when it is still in seed state — used

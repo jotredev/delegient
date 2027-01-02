@@ -1499,3 +1499,27 @@ func TestSpawnAsyncTelemetryRequiresAcceptedBackgroundStart(t *testing.T) {
 		})
 	}
 }
+
+// The start runs on after the caller goes away, so its request is recorded too.
+func TestAsyncChatSpawnConfirmsItsRequestAfterTheCallerLeaves(t *testing.T) {
+	m, st, _ := newChatManager(&recordingLauncher{})
+	m.browserCapabilities = browsersvc.NewAuthority()
+	request, leave := context.WithCancel(context.Background())
+	defer leave()
+	var start func()
+	m.runBackground = func(work func()) {
+		start = work
+		leave()
+	}
+	cfg := asyncChatSpawnConfig("do the thing")
+	cfg.ClientRequestID, cfg.ClientRequestHash = "draft-1", "v1:brief"
+
+	rec, _, _, err := m.Spawn(request, cfg)
+	if err != nil {
+		t.Fatalf("spawn: %v", err)
+	}
+	if !st.sessions[rec.ID].ClientRequestCommitted {
+		t.Fatal("the request was left unconfirmed")
+	}
+	start()
+}

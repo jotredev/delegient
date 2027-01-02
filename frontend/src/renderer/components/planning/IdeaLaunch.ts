@@ -25,6 +25,8 @@ export function useLaunchErrorText() {
 				return t("planning.launch.noTracker");
 			case "CLIENT_REQUEST_INCOMPLETE":
 				return t("planning.launch.stillStarting");
+			case "PLANNING_FAILED_SESSION_OPEN":
+				return t("planning.launch.failedSessionOpen");
 			case "PLANNING_START_FAILED":
 				return t("planning.launch.startFailed");
 			case undefined:

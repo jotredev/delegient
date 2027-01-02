@@ -13,6 +13,10 @@ import (
 
 type launchInto struct{ id domain.SessionID }
 
+func (launchInto) Kill(context.Context, domain.SessionID) (bool, error) {
+	return false, nil
+}
+
 func (l launchInto) SpawnOrchestrator(context.Context, sessionsvc.SpawnOrchestratorInput) (domain.Session, error) {
 	return domain.Session{SessionRecord: domain.SessionRecord{ID: l.id}}, nil
 }

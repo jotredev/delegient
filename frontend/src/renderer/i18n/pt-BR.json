@@ -7357,6 +7357,7 @@
 	"planning.launch.lostAnswer": "A resposta não chegou. Tente de novo: nada será aberto nem criado em duplicidade.",
 	"planning.launch.stillStarting": "O plano ainda está iniciando. Tente novamente em instantes.",
 	"planning.launch.startFailed": "O início anterior não terminou. Lance o plano novamente.",
+	"planning.launch.failedSessionOpen": "Não foi possível fechar a sessão cujo início falhou, então nada foi lançado. Feche-a e tente novamente.",
 	"planning.launch.pendingTitle": "Ainda falta decidir",
 	"planning.launch.pendingBody": "Você pode lançar assim, mas isto continua em aberto:",
 	"planning.launch.openAnyway": "Abrir mesmo assim",

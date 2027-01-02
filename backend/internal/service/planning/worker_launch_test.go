@@ -382,38 +382,20 @@ func TestAPlanWhoseStartFailedAfterwardsCanBeLaunchedAgain(t *testing.T) {
 
 func TestRetryingAFailedStartKeepsThePlanWithThatSession(t *testing.T) {
 	ctx := context.Background()
-	for name, replaced := range map[string]bool{"before launching again": false, "after a later launch ended": true} {
-		t.Run(name, func(t *testing.T) {
-			w := newLaunchWorld(t)
-			a := w.readyForWorker()
-			first := w.started(a)
-			provision := func(state domain.SessionProvisionState) {
-				t.Helper()
-				if _, err := w.f.store.SetSessionProvisionState(ctx, first, state, "", w.f.now); err != nil {
-					t.Fatal(err)
-				}
-			}
-			provision(domain.SessionProvisionFailed)
-			if replaced {
-				w.f.now = w.f.now.Add(time.Minute)
-				second, err := w.launchWorker("r2", a)
-				if err != nil {
-					t.Fatal(err)
-				}
-				w.end(second.SessionID)
-			}
-			// The person retries it from the session itself.
-			provision(domain.SessionProvisionReady)
-			started := len(w.workers)
-			v := w.view(a)
-			if v.Status != "running" || v.Launches[len(v.Launches)-1].SessionID != string(first) {
-				t.Fatalf("idea = %+v", v.IdeaView)
-			}
-			out, err := w.launchWorker("r3", a)
-			if err != nil || out.SessionID != first || len(w.workers) != started {
-				t.Fatalf("launch = %+v, %v, workers = %d", out, err, len(w.workers))
-			}
-		})
+	w := newLaunchWorld(t)
+	a := w.readyForWorker()
+	first := w.started(a)
+	// It fails, and the person retries it from the session itself.
+	for _, state := range []domain.SessionProvisionState{domain.SessionProvisionFailed, domain.SessionProvisionReady} {
+		if _, err := w.f.store.SetSessionProvisionState(ctx, first, state, "", w.f.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v := w.view(a); v.Status != "running" || v.Launches[0].SessionID != string(first) {
+		t.Fatalf("idea = %+v", v.IdeaView)
+	}
+	if out, err := w.launchWorker("r2", a); err != nil || out.SessionID != first || len(w.workers) != 1 {
+		t.Fatalf("launch = %+v, %v, workers = %d", out, err, len(w.workers))
 	}
 }
 
@@ -507,6 +489,50 @@ func TestAnUnconfirmedStartKeepsThePlanReserved(t *testing.T) {
 			if out, err := launch("r1"); err != nil || out.SessionID != session {
 				t.Fatalf("retry = %+v, %v", out, err)
 			}
+		})
+		// The daemon stopped before it could confirm a start that had happened.
+		for name, agent := range map[string]domain.SessionMetadata{
+			"chat":     {ProviderConversationID: "thread-1"},
+			"terminal": {RuntimeHandleID: "pane-1"},
+		} {
+			t.Run(string(target)+" started as a "+name+" before a restart", func(t *testing.T) {
+				w, a, _, session := pending(t)
+				rec, _, err := w.f.store.GetSession(ctx, session)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rec.Metadata = agent
+				if err := w.f.store.UpdateSession(ctx, rec); err != nil {
+					t.Fatal(err)
+				}
+				w.f.now = w.f.now.Add(time.Minute)
+				w.f.restart()
+				w.build()
+				w.unconfirmed = false
+				if v := w.view(a); v.Status != "running" || v.Launches[0].SessionID != string(session) {
+					t.Fatalf("idea = %+v", v.IdeaView)
+				}
+				for _, id := range []string{"r1", "r2"} {
+					out, err := w.l.Launch(ctx, "p", planning.LaunchInput{IdeaIDs: []string{a}, RequestID: id, Target: target})
+					if err != nil || out.SessionID != session || len(w.workers)+len(w.spawns) != 1 {
+						t.Fatalf("%s = %+v, %v", id, out, err)
+					}
+				}
+				launches, err := w.f.store.ListPlanningIdeaLaunches(ctx, a)
+				if err != nil || len(launches) != 1 || launches[0].SessionID != session {
+					t.Fatalf("recorded = %+v, %v", launches, err)
+				}
+			})
+		}
+		t.Run(string(target)+" still finishing after a restart", func(t *testing.T) {
+			w, a, launch, session := pending(t)
+			if _, err := w.f.store.SetSessionProvisionState(ctx, session, domain.SessionProvisionProvisioning, "", w.f.now); err != nil {
+				t.Fatal(err)
+			}
+			w.f.now = w.f.now.Add(time.Minute)
+			w.f.restart()
+			w.build()
+			reserved(t, w, a, launch)
 		})
 		t.Run(string(target)+" left by a restart", func(t *testing.T) {
 			w, a, launch, session := pending(t)

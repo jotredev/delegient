@@ -7357,6 +7357,7 @@
 	"planning.launch.lostAnswer": "No llegó la respuesta. Vuelve a intentarlo: no se abrirá dos veces ni se duplicará.",
 	"planning.launch.stillStarting": "El plan todavía está arrancando. Vuelve a intentarlo en un momento.",
 	"planning.launch.startFailed": "El arranque anterior no terminó. Lanza el plan otra vez.",
+	"planning.launch.failedSessionOpen": "No se pudo cerrar la sesión cuyo arranque falló, así que no se lanzó nada. Ciérrala y vuelve a intentarlo.",
 	"planning.launch.pendingTitle": "Todavía falta decidir",
 	"planning.launch.pendingBody": "Puedes lanzarlo así, pero falta esto:",
 	"planning.launch.openAnyway": "Abrir de todos modos",

@@ -1386,6 +1386,11 @@ func (s *Service) Restore(ctx context.Context, id domain.SessionID) (RestoreOutc
 	if err := s.requireOpenChat(ctx, id); err != nil {
 		return RestoreOutcome{}, err
 	}
+	release, err := s.holdLaunch(ctx, id)
+	if err != nil {
+		return RestoreOutcome{}, err
+	}
+	defer release()
 	res, err := s.manager.RestoreWithMode(ctx, id)
 	if err != nil {
 		apiErr := toAPIError(err)
@@ -1426,6 +1431,11 @@ func (s *Service) ResumeAgent(ctx context.Context, id domain.SessionID) (ResumeA
 	if err := s.requireOpenChat(ctx, id); err != nil {
 		return ResumeAgentOutcome{}, err
 	}
+	release, err := s.holdLaunch(ctx, id)
+	if err != nil {
+		return ResumeAgentOutcome{}, err
+	}
+	defer release()
 	res, err := s.manager.ResumeAgentWithMode(ctx, id)
 	if err != nil {
 		// Known conditions (open elsewhere, resume in progress, terminated) keep
