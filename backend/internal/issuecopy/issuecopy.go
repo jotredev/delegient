@@ -31,8 +31,8 @@ const (
 	rootName = "issue-copies"
 	// refPrefix holds, per installation and orchestrator, the tips last read
 	// (branch-*, pull-*), what to compare with (base), whose content it
-	// holds (issue/*), whether it is still shown (inactive), the one the checkout was put on (head) and the mark of
-	// one being created. None is a branch.
+	// holds (issue/*), whether it is still shown (inactive), the one the checkout was put on (head), the one it was
+	// last being moved to (next) and the mark of one being created. None is a branch.
 	refPrefix = "refs/delegient/issue-copy/"
 
 	// UpdateInterval is how often a copy is brought up to date.
@@ -821,6 +821,15 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 		}
 		return false, dirty, err
 	}
+	// A move cut short between the checkout and its ref is still ours. Recorded
+	// before another move replaces what it was going to.
+	next := c.ref(id, "next")
+	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current && placed != current {
+		if _, err := git(ctx, repo, "update-ref", head, current); err != nil {
+			return false, true, err
+		}
+		placed = current
+	}
 	// A commit or checkout the person made there is theirs to keep, too.
 	if dirty || placed != current {
 		return false, true, nil
@@ -831,6 +840,9 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 		if err != nil || older {
 			return false, false, err
 		}
+	}
+	if _, err := git(ctx, repo, "update-ref", next, sha); err != nil {
+		return false, true, err
 	}
 	// Ignored files stay: a checkout that would write over one does not happen.
 	if _, err := git(ctx, path, "-c", "core.hooksPath="+os.DevNull, "checkout", "--detach", "--no-overwrite-ignore", sha); err != nil {

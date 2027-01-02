@@ -1408,3 +1408,32 @@ func TestStopWaitsForTheBackgroundUpdate(t *testing.T) {
 	}
 	wantNoFile(t, path, "third.txt")
 }
+
+// A stop between the checkout and the write of its head ref leaves a clean copy
+// that is still ours, also when the branch has moved on by the next start.
+func TestInterruptedMoveIsNotTakenForThePersonsChanges(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	// A lock left on the head ref makes its write fail after the checkout.
+	lock := filepath.Join(f.repo, ".git", filepath.FromSlash(f.copies.ref(orchA, "head"))+".lock")
+	write(t, filepath.Dir(lock), filepath.Base(lock), "")
+	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+	f.sync(orchA)
+	wantFile(t, path, "second.txt", "two\n")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+
+	f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
+	restarted := f.newCopies()
+	restarted.Sync(context.Background(), orchA)
+
+	wantFile(t, path, "third.txt", "three\n")
+	if restarted.Held(orchA) {
+		t.Fatal("held")
+	}
+}
