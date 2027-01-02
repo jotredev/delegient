@@ -7118,6 +7118,7 @@
 	"planning.launch.stillStarting": "Plan hâlâ başlıyor. Birazdan tekrar deneyin.",
 	"planning.launch.startFailed": "Önceki başlatma tamamlanmadı. Planı yeniden başlatın.",
 	"planning.launch.failedSessionOpen": "Başlatılması tamamlanmayan önceki oturum kapatılamadı, bu yüzden hiçbir şey başlatılmadı. Onu kapatıp tekrar deneyin.",
+	"planning.launch.stateUnknown": "Delegient önceki bir oturumun ajanının hâlâ çalışıp çalışmadığını belirleyemedi, bu yüzden hiçbir şey başlatılmadı. Tekrar deneyin.",
 	"planning.launch.replaced": "Bu plan yeniden başlatıldı. Daha yeni oturumunda devam edin.",
 	"planning.launch.pendingTitle": "Hâlâ karar bekleyenler var",
 	"planning.launch.pendingBody": "Bu haliyle başlatabilirsiniz, ama şunlar açık:",

@@ -7118,6 +7118,7 @@
 	"planning.launch.stillStarting": "The plan is still starting. Try again in a moment.",
 	"planning.launch.startFailed": "The previous start did not finish. Launch the plan again.",
 	"planning.launch.failedSessionOpen": "An earlier session whose start did not finish could not be closed, so nothing was launched. Close it and try again.",
+	"planning.launch.stateUnknown": "Delegient could not tell whether an earlier session's agent is still running, so nothing was launched. Try again.",
 	"planning.launch.replaced": "This plan was launched again. Continue in its newer session.",
 	"planning.launch.pendingTitle": "There is still something to decide",
 	"planning.launch.pendingBody": "You can launch it like this, but this is still open:",

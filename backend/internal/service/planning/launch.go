@@ -1,9 +1,11 @@
 package planning
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -170,8 +172,14 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 		return none, errRequestReused
 	}
 	// Repeating this request can never succeed, so the next one needs a new id.
-	if known && !l.started(spawned) && !l.atWork(spawned) {
-		return none, apierr.Conflict("PLANNING_START_FAILED", "The previous start did not finish. Launch the plan again", nil)
+	if known && !l.started(spawned) {
+		working, err := l.atWork(ctx, spawned)
+		if err != nil {
+			return none, err
+		}
+		if !working {
+			return none, apierr.Conflict("PLANNING_START_FAILED", "The previous start did not finish. Launch the plan again", nil)
+		}
 	}
 	all, err := l.store.ListPlanningProjectLaunches(ctx, project)
 	if err != nil {
@@ -344,7 +352,12 @@ func (l *Launcher) closeDead(ctx context.Context, launches []domain.PlanningLaun
 		if err != nil {
 			return err
 		}
-		if !ok || rec.IsTerminated || l.atWork(rec) {
+		if !ok || rec.IsTerminated {
+			continue
+		}
+		if working, err := l.atWork(ctx, rec); err != nil {
+			return err
+		} else if working {
 			continue
 		}
 		if _, err := l.sessions.Kill(ctx, rec.ID); err != nil {
@@ -374,8 +387,12 @@ func (s *Service) HoldLaunch(ctx context.Context, id domain.SessionID) (func(), 
 
 func (s *Service) requireOnlyLaunch(ctx context.Context, id domain.SessionID) error {
 	rec, ok, err := s.store.GetSession(ctx, id)
-	if err != nil || !ok || s.atWork(rec) {
+	if err != nil || !ok {
 		return err
+	}
+	// Bringing back a session that cannot be checked is how it gets checked.
+	if working, _ := s.atWork(ctx, rec); working {
+		return nil
 	}
 	all, err := s.store.ListPlanningProjectLaunches(ctx, rec.ProjectID)
 	if err != nil {
@@ -407,29 +424,61 @@ func (s *Service) requireOnlyLaunch(ctx context.Context, id domain.SessionID) er
 }
 
 // liveLaunch is the newest launch that is queued or whose session is at work.
-// It is what both the shown status and a new launch go by.
+// It is what both the shown status and a new launch go by. With an error of
+// isStateUnknown the launch is still returned.
 func (s *Service) liveLaunch(ctx context.Context, launches []domain.PlanningLaunch) (*domain.PlanningLaunch, error) {
 	var live []domain.PlanningLaunch
+	var unknown error
 	for _, launch := range launches {
 		if !launch.Queued {
 			rec, ok, err := s.store.GetSession(ctx, launch.SessionID)
 			if err != nil {
 				return nil, err
 			}
-			if !ok || !s.atWork(rec) {
+			if !ok {
 				continue
 			}
+			working, err := s.atWork(ctx, rec)
+			if !working {
+				continue
+			}
+			unknown = cmp.Or(err, unknown)
 		}
 		live = append(live, launch)
 	}
-	return latestLaunch(live), nil
+	return latestLaunch(live), unknown
 }
 
-// atWork says whether a launch's session can still do the work. One whose
-// asynchronous start failed stays open but never will, and neither does one an
-// earlier run of the daemon left with no sign of having started.
-func (s *Service) atWork(rec domain.SessionRecord) bool {
-	if rec.IsTerminated || rec.ProvisionState == domain.SessionProvisionFailed {
+const stateUnknownCode = "PLANNING_SESSION_STATE_UNKNOWN"
+
+func isStateUnknown(err error) bool {
+	var apiErr *apierr.Error
+	return errors.As(err, &apiErr) && apiErr.Code == stateUnknownCode
+}
+
+// atWork says whether a launch's session can still do the work. One that looks
+// dead but has an agent running on it is at work. When that cannot be told it
+// counts as at work too, and the error says so.
+func (s *Service) atWork(ctx context.Context, rec domain.SessionRecord) (bool, error) {
+	if rec.IsTerminated {
+		return false, nil
+	}
+	if s.usable(rec) {
+		return true, nil
+	}
+	running, err := s.sessions.AgentRunning(ctx, rec.ID)
+	if err != nil {
+		s.log.Warn("planning: check the agent of a session", "session", rec.ID, "error", err)
+		return true, apierr.Conflict(stateUnknownCode, "Delegient could not tell whether an earlier session's agent is still running, so nothing was launched. Try again", nil)
+	}
+	return running, nil
+}
+
+// usable says whether the stored state of an open session lets it work. One
+// whose asynchronous start failed stays open but never will, and neither does
+// one an earlier run of the daemon left with no sign of having started.
+func (s *Service) usable(rec domain.SessionRecord) bool {
+	if rec.ProvisionState == domain.SessionProvisionFailed {
 		return false
 	}
 	// Provisioning is a start still being finished, or one startup has yet to
@@ -472,7 +521,8 @@ func (s *Service) resolveLaunches(ctx context.Context, project domain.ProjectID,
 			case ok:
 				launch.SessionID = rec.ID
 				if !s.started(rec) {
-					launch.Starting = s.atWork(rec)
+					// Unchecked counts as still starting.
+					launch.Starting, _ = s.atWork(ctx, rec)
 				} else if err := s.store.BindPlanningLaunch(ctx, launch.ID, rec.ID); err != nil {
 					return nil, err
 				}

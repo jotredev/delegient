@@ -7358,6 +7358,7 @@
 	"planning.launch.stillStarting": "El plan todavía está arrancando. Vuelve a intentarlo en un momento.",
 	"planning.launch.startFailed": "El arranque anterior no terminó. Lanza el plan otra vez.",
 	"planning.launch.failedSessionOpen": "No se pudo cerrar una sesión anterior cuyo arranque no terminó, así que no se lanzó nada. Ciérrala y vuelve a intentarlo.",
+	"planning.launch.stateUnknown": "Delegient no pudo saber si el agente de una sesión anterior sigue en marcha, así que no se lanzó nada. Vuelve a intentarlo.",
 	"planning.launch.replaced": "Este plan se volvió a lanzar. Continúa en su sesión más reciente.",
 	"planning.launch.pendingTitle": "Todavía falta decidir",
 	"planning.launch.pendingBody": "Puedes lanzarlo así, pero falta esto:",

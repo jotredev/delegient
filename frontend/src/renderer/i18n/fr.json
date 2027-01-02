@@ -7358,6 +7358,7 @@
 	"planning.launch.stillStarting": "Le plan est encore en cours de démarrage. Réessayez dans un instant.",
 	"planning.launch.startFailed": "Le démarrage précédent n’a pas abouti. Relancez le plan.",
 	"planning.launch.failedSessionOpen": "Impossible de fermer une session précédente dont le démarrage n’a pas abouti : rien n’a été lancé. Fermez-la et réessayez.",
+	"planning.launch.stateUnknown": "Delegient n’a pas pu déterminer si l’agent d’une session précédente tourne encore : rien n’a été lancé. Réessayez.",
 	"planning.launch.replaced": "Ce plan a été relancé. Continuez dans sa session la plus récente.",
 	"planning.launch.pendingTitle": "Il reste des points à décider",
 	"planning.launch.pendingBody": "Vous pouvez lancer ainsi, mais ceci reste ouvert :",

@@ -7138,6 +7138,7 @@
 	"planning.launch.stillStarting": "Der Plan wird noch gestartet. Versuche es gleich noch einmal.",
 	"planning.launch.startFailed": "Der vorherige Start wurde nicht abgeschlossen. Starte den Plan erneut.",
 	"planning.launch.failedSessionOpen": "Eine frühere Sitzung, deren Start nicht abgeschlossen wurde, ließ sich nicht schließen, daher wurde nichts gestartet. Schließe sie und versuche es erneut.",
+	"planning.launch.stateUnknown": "Delegient konnte nicht feststellen, ob der Agent einer früheren Sitzung noch läuft, daher wurde nichts gestartet. Versuche es erneut.",
 	"planning.launch.replaced": "Dieser Plan wurde erneut gestartet. Mach in seiner neuesten Sitzung weiter.",
 	"planning.launch.pendingTitle": "Es ist noch etwas offen",
 	"planning.launch.pendingBody": "Du kannst so starten, aber Folgendes ist noch offen:",

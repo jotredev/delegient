@@ -2,6 +2,7 @@ package sessionmanager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync/atomic"
@@ -28,6 +29,9 @@ type StartHarness struct {
 	// RejectTurns makes the provider refuse the opening prompt, which fails the
 	// start.
 	RejectTurns *atomic.Bool
+	// RefuseResume makes the Codex provider unable to start again.
+	RefuseResume *atomic.Bool
+	Chat         *chatsvc.Service
 }
 
 func NewStartHarness(t *testing.T) StartHarness {
@@ -40,7 +44,7 @@ func NewStartHarness(t *testing.T) StartHarness {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reject := &atomic.Bool{}
+	reject, refuseResume := &atomic.Bool{}, &atomic.Bool{}
 	var threads, ids atomic.Int64
 	conversation := func() ports.ChatConversation {
 		c := newIntegrationChatConversation(fmt.Sprintf("thread-%d", threads.Add(1)))
@@ -54,7 +58,8 @@ func NewStartHarness(t *testing.T) StartHarness {
 		Drivers: integrationChatRegistry{domain.HarnessCodex: sameThreadDriver{
 			integrationChatDriver: integrationChatDriver{harness: domain.HarnessCodex, start: conversation},
 			reject:                reject,
-		}},
+			refuse:                refuseResume,
+		}, domain.HarnessClaudeCode: integrationChatDriver{harness: domain.HarnessClaudeCode, start: conversation}},
 		Log:   slog.New(slog.DiscardHandler),
 		NewID: func() string { return fmt.Sprintf("harness-%d", ids.Add(1)) },
 	})
@@ -69,7 +74,12 @@ func NewStartHarness(t *testing.T) StartHarness {
 	m.browserCapabilities = browsersvc.NewAuthority()
 	m.defaults = chatByDefault{}
 	m.runBackground = func(work func()) { work() }
-	return StartHarness{Manager: m, Store: st, Project: chatTestProject, DataDir: dataDir, RejectTurns: reject}
+	chat.SetResumeAgentCallback(func(ctx context.Context, id domain.SessionID) error {
+		_, err := m.ResumeAgentWithMode(ctx, id)
+		return err
+	})
+	chat.SetColdSwitchLauncher(m.LaunchColdChatSwitch)
+	return StartHarness{RefuseResume: refuseResume, Chat: chat, Manager: m, Store: st, Project: chatTestProject, DataDir: dataDir, RejectTurns: reject}
 }
 
 type chatByDefault struct{}
@@ -81,10 +91,13 @@ func (chatByDefault) DefaultSessionMode(context.Context) domain.SessionMode {
 // sameThreadDriver resumes the thread it is asked for, as a provider does.
 type sameThreadDriver struct {
 	integrationChatDriver
-	reject *atomic.Bool
+	reject, refuse *atomic.Bool
 }
 
 func (d sameThreadDriver) Resume(_ context.Context, cfg ports.ChatResumeConfig) (ports.ChatConversation, error) {
+	if d.refuse.Load() {
+		return nil, errors.New("provider cannot resume this thread")
+	}
 	c := newIntegrationChatConversation(cfg.ProviderConversationID)
 	if d.reject.Load() {
 		return &rejectingQueuedConversation{c}, nil

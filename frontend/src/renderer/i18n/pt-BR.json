@@ -7358,6 +7358,7 @@
 	"planning.launch.stillStarting": "O plano ainda está iniciando. Tente novamente em instantes.",
 	"planning.launch.startFailed": "O início anterior não terminou. Lance o plano novamente.",
 	"planning.launch.failedSessionOpen": "Não foi possível fechar uma sessão anterior cujo início não terminou, então nada foi lançado. Feche-a e tente novamente.",
+	"planning.launch.stateUnknown": "O Delegient não conseguiu saber se o agente de uma sessão anterior ainda está em execução, então nada foi lançado. Tente novamente.",
 	"planning.launch.replaced": "Este plano foi lançado novamente. Continue na sessão mais recente.",
 	"planning.launch.pendingTitle": "Ainda falta decidir",
 	"planning.launch.pendingBody": "Você pode lançar assim, mas isto continua em aberto:",

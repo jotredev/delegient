@@ -70,6 +70,7 @@ type Sessions interface {
 	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	ResumeAgent(ctx context.Context, id domain.SessionID) (sessionsvc.ResumeAgentOutcome, error)
 	ProjectIssue(ctx context.Context, project domain.ProjectID, number int) (domain.Issue, error)
+	AgentRunning(ctx context.Context, id domain.SessionID) (bool, error)
 }
 
 // Messenger writes a person's answer into a chat, once per message ID.
@@ -567,8 +568,9 @@ func (s *Service) ideaView(ctx context.Context, idea domain.PlanningIdea, questi
 			URL: idea.Issue.URL, ClosedAt: idea.Issue.ClosedAt,
 		}
 	}
+	// A session that cannot be checked is shown as still working.
 	live, err := s.liveLaunch(ctx, launches)
-	if err != nil {
+	if err != nil && !isStateUnknown(err) {
 		return IdeaView{}, err
 	}
 	done := integrated(launches)

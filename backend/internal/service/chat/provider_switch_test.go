@@ -53,6 +53,10 @@ func TestProviderSwitchPublishesApproximateBranch(t *testing.T) {
 	if source, found, err := h.st.GetSession(ctx, testSession); err != nil || !found || source.Harness != domain.HarnessCodex {
 		t.Fatalf("source session = %+v found=%v err=%v, want a Codex session", source, found, err)
 	}
+	// The session still says its start failed.
+	if _, err := h.st.SetSessionProvisionState(ctx, testSession, domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if err := h.svc.SwitchProvider(ctx, testSession, domain.ProviderSwitchRequest{
 		TargetHarness:     domain.HarnessClaudeCode,
 		Model:             "claude-target-model",
@@ -60,6 +64,10 @@ func TestProviderSwitchPublishesApproximateBranch(t *testing.T) {
 		AutoCompactWindow: "1m",
 	}); err != nil {
 		t.Fatalf("SwitchProvider: %v", err)
+	}
+
+	if rec, _, err := h.st.GetSession(ctx, testSession); err != nil || rec.ProvisionState != domain.SessionProvisionReady || rec.ProvisionError != "" {
+		t.Fatalf("after the switch = %q %q, %v; want ready", rec.ProvisionState, rec.ProvisionError, err)
 	}
 
 	targetConfig := lastStart(driver)
@@ -1117,8 +1125,15 @@ func TestSwitchFromAnAgentThatCannotStartHandsOverFromTheStoredTranscript(t *tes
 		})
 	})
 
+	// The session still says its start failed.
+	if _, err := h.st.SetSessionProvisionState(ctx, testSession, domain.SessionProvisionFailed, "start failed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.svc.SwitchProviderReport(ctx, testSession, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessClaudeCode}); err != nil {
 		t.Fatalf("switch from an agent that cannot start: %v", err)
+	}
+	if rec, _, err := h.st.GetSession(ctx, testSession); err != nil || rec.ProvisionState != domain.SessionProvisionReady || rec.ProvisionError != "" {
+		t.Fatalf("after the switch = %q %q, %v; want ready", rec.ProvisionState, rec.ProvisionError, err)
 	}
 	if !slices.Equal(launched, []domain.AgentHarness{domain.HarnessClaudeCode}) {
 		t.Fatalf("cold launches = %v, want one for the target", launched)

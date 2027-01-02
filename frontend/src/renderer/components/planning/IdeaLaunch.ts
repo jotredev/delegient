@@ -27,6 +27,8 @@ export function useLaunchErrorText() {
 				return t("planning.launch.stillStarting");
 			case "PLANNING_FAILED_SESSION_OPEN":
 				return t("planning.launch.failedSessionOpen");
+			case "PLANNING_SESSION_STATE_UNKNOWN":
+				return t("planning.launch.stateUnknown");
 			case "PLANNING_START_FAILED":
 				return t("planning.launch.startFailed");
 			case undefined:

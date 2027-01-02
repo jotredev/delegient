@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 )
@@ -599,4 +600,50 @@ func TestAQueuedWorkerOfAPlanImplementedMeanwhileDoesNotStart(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestASessionWithAnAgentIsNotClosedWhateverItsStateSays(t *testing.T) {
+	ctx := context.Background()
+	failedWorker := func(t *testing.T) (*launchWorld, string, domain.SessionID) {
+		w := newLaunchWorld(t)
+		a := w.readyForWorker()
+		session := w.started(a)
+		if _, err := w.f.store.SetSessionProvisionState(ctx, session, domain.SessionProvisionFailed, "start failed", w.f.now); err != nil {
+			t.Fatal(err)
+		}
+		return w, a, session
+	}
+	open := func(w *launchWorld, id domain.SessionID) bool {
+		rec, _, err := w.f.store.GetSession(ctx, id)
+		if err != nil {
+			w.f.t.Fatal(err)
+		}
+		return !rec.IsTerminated
+	}
+	t.Run("an agent runs", func(t *testing.T) {
+		w, a, session := failedWorker(t)
+		w.f.agents.running = map[domain.SessionID]bool{session: true}
+		if got := w.view(a).Status; got != "running" {
+			t.Fatalf("status = %s, want running", got)
+		}
+		out, err := w.launchWorker("r2", a)
+		if err != nil || out.SessionID != session || len(w.workers) != 1 || !open(w, session) {
+			t.Fatalf("launch = %+v, %v; workers = %d", out, err, len(w.workers))
+		}
+	})
+	t.Run("it cannot be told", func(t *testing.T) {
+		w, a, session := failedWorker(t)
+		w.f.agents.probeErr = errors.New("tmux did not answer")
+		if got := w.view(a).Status; got != "running" {
+			t.Fatalf("status = %s, want running", got)
+		}
+		_, err := w.launchWorker("r2", a)
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "PLANNING_SESSION_STATE_UNKNOWN" {
+			t.Fatalf("launch = %v, want the state to be unknown", err)
+		}
+		if len(w.workers) != 1 || !open(w, session) {
+			t.Fatalf("workers = %d, open = %v; want nothing closed or started", len(w.workers), open(w, session))
+		}
+	})
 }
