@@ -35,3 +35,14 @@ func (s *Service) holdLaunch(ctx context.Context, id domain.SessionID) (func(), 
 	}
 	return s.planningChats.HoldLaunch(ctx, id)
 }
+
+// ResumeHoldingLaunch runs a resume that does not go through ResumeAgent, under
+// the same refusal for a plan's replaced session.
+func (s *Service) ResumeHoldingLaunch(ctx context.Context, id domain.SessionID, resume func(context.Context) error) error {
+	release, err := s.holdLaunch(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return resume(ctx)
+}

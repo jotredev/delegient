@@ -867,14 +867,16 @@ func Run(buildVersion string) (retErr error) {
 			WakeHibernatedChat(context.Context, domain.SessionID) error
 		})
 		chatSvc.SetResumeAgentCallback(func(ctx context.Context, id domain.SessionID) error {
-			if joins {
-				// Waits for a resume the user already started (Resume clicked while
-				// the switch runs) and resumes only if that left no controller, so
-				// the two never refuse each other as "already in progress".
-				return join.WakeHibernatedChat(ctx, id)
-			}
-			_, err := resume.ResumeAgentWithMode(ctx, id)
-			return err
+			return sessionSvc.ResumeHoldingLaunch(ctx, id, func(ctx context.Context) error {
+				if joins {
+					// Waits for a resume the user already started (Resume clicked while
+					// the switch runs) and resumes only if that left no controller, so
+					// the two never refuse each other as "already in progress".
+					return join.WakeHibernatedChat(ctx, id)
+				}
+				_, err := resume.ResumeAgentWithMode(ctx, id)
+				return err
+			})
 		})
 	}
 	if cold, ok := sessMgr.(interface {

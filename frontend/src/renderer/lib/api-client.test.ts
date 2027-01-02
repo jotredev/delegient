@@ -574,6 +574,12 @@ describe("api error telemetry", () => {
 });
 
 describe("apiErrorMessage", () => {
+	it("says in the app's words why a replaced plan session cannot come back", () => {
+		expect(apiErrorMessage({ code: "PLANNING_LAUNCH_REPLACED", message: "daemon text" })).toBe(
+			"This plan was launched again. Continue in its newer session.",
+		);
+	});
+
 	it("shows the human daemon message without technical error codes", () => {
 		expect(apiErrorMessage({ code: "AGENT_BINARY_NOT_FOUND", message: "agent binary not found on PATH" })).toBe(
 			"agent binary not found on PATH",

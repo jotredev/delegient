@@ -107,11 +107,11 @@ type Service struct {
 	// older than that has nobody left to finish starting it.
 	startedAt time.Time
 
-	// deliverMu keeps one answer from being delivered twice at once.
 	// launchMu makes a repeated launch wait for the first one and see what it
 	// did. Reopening a launched session takes it too, so that a plan never gets
 	// two agents.
-	launchMu  sync.Mutex
+	launchMu sync.Mutex
+	// deliverMu keeps one answer from being delivered twice at once.
 	deliverMu sync.Mutex
 	// fileMu keeps an older document from replacing a newer file.
 	fileMu sync.Mutex

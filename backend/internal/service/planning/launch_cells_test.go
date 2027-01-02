@@ -113,7 +113,6 @@ func TestEveryStateOfTheLatestLaunch(t *testing.T) {
 	const (
 		same    = "the same"
 		another = "another"
-		waiting = "another, waiting for the place"
 		none    = ""
 		refused = "PLANNING_LAUNCH_REPLACED"
 	)
@@ -159,16 +158,11 @@ func TestEveryStateOfTheLatestLaunch(t *testing.T) {
 			},
 			status: "running", again: same, resume: "-",
 		},
-		// The leftover still holds the only worker place until it is closed.
+		// The leftover is closed, so it does not keep the only worker place.
 		"unconfirmed, restarted, nothing had started": {
-			targets: []domain.PlanningLaunchTarget{orchestrator},
+			targets: both,
 			arrange: func(a *attempt) { a.startUnconfirmed(); a.leftover = a.first; a.restartDaemon() },
 			status:  "idea", again: another, resume: refused,
-		},
-		"unconfirmed, restarted, nothing had started, worker": {
-			targets: []domain.PlanningLaunchTarget{worker},
-			arrange: func(a *attempt) { a.startUnconfirmed(); a.leftover = a.first; a.restartDaemon() },
-			status:  "idea", again: waiting, resume: refused,
 		},
 		"failed to start": {
 			targets: both,
@@ -232,8 +226,6 @@ func TestEveryStateOfTheLatestLaunch(t *testing.T) {
 					ok = ok && out.SessionID == a.first && spawned <= 1
 				case another:
 					ok = ok && out.SessionID != "" && spawned == 2
-				case waiting:
-					ok = ok && out.Queued
 				}
 				if !ok {
 					t.Fatalf("launch again = %+v, %v, spawned %d, want %s", out, err, spawned, cell.again)
@@ -384,5 +376,39 @@ func TestAnotherTaskWaitingForTheIssueIsNotAdopted(t *testing.T) {
 	}
 	if v := a.view(a.idea); v.Status == "queued" || len(v.Launches) != 0 {
 		t.Fatalf("idea = %+v", v.IdeaView)
+	}
+}
+
+// Plans launched together before one plan at a time kept one orchestrator.
+func TestAnOrchestratorOfSeveralPlansIsResumedAsBefore(t *testing.T) {
+	ctx := context.Background()
+	for name, order := range map[string][2]int{"the relaunched plan first": {0, 1}, "the other plan first": {1, 0}} {
+		t.Run(name, func(t *testing.T) {
+			a := newAttempt(t, domain.PlanningTargetOrchestrator)
+			ideas := []string{a.idea, a.newIdea("Beta", "b")}
+			shared := a.f.session(domain.KindOrchestrator, "")
+			rec, _, err := a.f.store.GetSession(ctx, shared)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec.ClientRequestID, rec.IsTerminated = "planning:p:both", true
+			if err := a.f.store.UpdateSession(ctx, rec); err != nil {
+				t.Fatal(err)
+			}
+			for _, i := range order {
+				if err := a.f.store.AddPlanningLaunch(ctx, domain.PlanningLaunch{
+					ID: name + ideas[i], IdeaID: ideas[i], Target: a.target, SessionID: shared, RequestID: "both", CreatedAt: a.f.now,
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a.f.now = a.f.now.Add(time.Minute)
+			if _, err := a.launch("r2"); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.resume(shared); err != nil {
+				t.Fatalf("resume = %v", err)
+			}
+		})
 	}
 }

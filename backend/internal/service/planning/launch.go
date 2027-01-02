@@ -214,7 +214,7 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 	if err != nil {
 		return none, err
 	}
-	if err := l.closeFailed(ctx, launches); err != nil {
+	if err := l.closeDead(ctx, launches); err != nil {
 		return none, err
 	}
 	if launchID == "" {
@@ -332,9 +332,10 @@ func integrated(launches []domain.PlanningLaunch) bool {
 	})
 }
 
-// closeFailed ends the plan's sessions whose start failed, before another takes
-// their place. Their records stay.
-func (l *Launcher) closeFailed(ctx context.Context, launches []domain.PlanningLaunch) error {
+// closeDead ends the plan's open sessions that will never work, before another
+// takes their place: a start that failed, or one an earlier run of the daemon
+// left with no sign of having happened. Their records stay.
+func (l *Launcher) closeDead(ctx context.Context, launches []domain.PlanningLaunch) error {
 	for _, launch := range launches {
 		if launch.SessionID == "" {
 			continue
@@ -343,12 +344,12 @@ func (l *Launcher) closeFailed(ctx context.Context, launches []domain.PlanningLa
 		if err != nil {
 			return err
 		}
-		if !ok || rec.IsTerminated || rec.ProvisionState != domain.SessionProvisionFailed {
+		if !ok || rec.IsTerminated || l.atWork(rec) {
 			continue
 		}
 		if _, err := l.sessions.Kill(ctx, rec.ID); err != nil {
-			l.log.Warn("planning: close a failed start", "session", rec.ID, "error", err)
-			return apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "The session whose start failed could not be closed, so nothing was launched. Close it and try again", nil)
+			l.log.Warn("planning: close a start that did not finish", "session", rec.ID, "error", err)
+			return apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "An earlier session whose start did not finish could not be closed, so nothing was launched. Close it and try again", nil)
 		}
 	}
 	return nil
@@ -380,15 +381,21 @@ func (s *Service) requireOnlyLaunch(ctx context.Context, id domain.SessionID) er
 	if err != nil {
 		return err
 	}
-	own := slices.IndexFunc(all, func(x domain.PlanningLaunch) bool {
-		return domain.PlanningClientRequestID(rec.ProjectID, x.RequestID) == rec.ClientRequestID
-	})
-	if own < 0 {
+	ofSession := func(x domain.PlanningLaunch) bool {
+		return x.SessionID == id || domain.PlanningClientRequestID(rec.ProjectID, x.RequestID) == rec.ClientRequestID
+	}
+	var ideas []string
+	for _, launch := range all {
+		if ofSession(launch) && !slices.Contains(ideas, launch.IdeaID) {
+			ideas = append(ideas, launch.IdeaID)
+		}
+	}
+	// An orchestrator launched for several plans at once keeps them.
+	if len(ideas) != 1 {
 		return nil
 	}
-	idea := all[own].IdeaID
 	others := slices.DeleteFunc(all, func(x domain.PlanningLaunch) bool {
-		return x.IdeaID != idea || domain.PlanningClientRequestID(rec.ProjectID, x.RequestID) == rec.ClientRequestID
+		return x.IdeaID != ideas[0] || ofSession(x)
 	})
 	if others, err = s.resolveLaunches(ctx, rec.ProjectID, others); err != nil {
 		return err

@@ -76,4 +76,10 @@ func TestAReplacedPlanSessionIsNotRestoredOrResumed(t *testing.T) {
 	if _, err := svc.ResumeAgent(ctx, "w-1"); !errors.Is(err, errLaunchReplaced) {
 		t.Errorf("resume = %v", err)
 	}
+	if err := svc.ResumeHoldingLaunch(ctx, "w-1", func(context.Context) error {
+		t.Error("resumed a replaced session")
+		return nil
+	}); !errors.Is(err, errLaunchReplaced) {
+		t.Errorf("resume while switching = %v", err)
+	}
 }
