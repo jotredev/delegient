@@ -28,8 +28,6 @@ func (s *Service) requireOpenChat(ctx context.Context, id domain.SessionID) erro
 	return s.planningChats.RequireOpenChat(ctx, id)
 }
 
-// holdLaunch refuses to bring back a plan's session that was replaced, and keeps
-// the plan from being launched until the returned func is called.
 // AgentRunning reports whether an agent runs on the session now. An error means
 // that it could not be told.
 func (s *Service) AgentRunning(ctx context.Context, id domain.SessionID) (bool, error) {
@@ -42,6 +40,8 @@ func (s *Service) AgentRunning(ctx context.Context, id domain.SessionID) (bool, 
 	return probe.AgentRunning(ctx, id)
 }
 
+// holdLaunch refuses to bring back a plan's session that was replaced, and keeps
+// the plan from being launched until the returned func is called.
 func (s *Service) holdLaunch(ctx context.Context, id domain.SessionID) (func(), error) {
 	if s.planningChats == nil {
 		return func() {}, nil
