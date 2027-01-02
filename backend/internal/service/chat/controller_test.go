@@ -3391,6 +3391,20 @@ func (h *harness) awaitSnapshot(t *testing.T, pred func(store.ConversationSnapsh
 	return last
 }
 
+// awaitSent waits for the nth message to reach the provider. A queued turn reads
+// as running before its SendTurn returns, so the snapshot alone does not say it
+// was delivered. On timeout it returns what did arrive, for the caller to report.
+func (h *harness) awaitSent(n int) []string {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got := h.conv.sentTexts()
+		if len(got) >= n || time.Now().After(deadline) {
+			return got
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestStaleControllerEventsDoNotReachTheTimeline(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -4684,7 +4698,7 @@ func TestSendWhileBusyQueuesUntilTheTurnEnds(t *testing.T) {
 	if states["first"] != domain.TurnStateCompleted {
 		t.Errorf("first turn = %q, want completed", states["first"])
 	}
-	if got := h.conv.sentTexts(); len(got) != 2 || got[1] != "second" {
+	if got := h.awaitSent(2); len(got) != 2 || got[1] != "second" {
 		t.Fatalf("provider received %v, want the queued message dispatched second", got)
 	}
 }
@@ -4769,7 +4783,7 @@ func TestNestedTurnCompletionDoesNotDrainQueueWhilePrimaryTurnRuns(t *testing.T)
 	h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool {
 		return turnStateByText(t, s)["queued automation"] == domain.TurnStateRunning
 	})
-	if got := h.conv.sentTexts(); len(got) != 2 || got[1] != "queued automation" {
+	if got := h.awaitSent(2); len(got) != 2 || got[1] != "queued automation" {
 		t.Fatalf("provider received %v, want automation only after root completion", got)
 	}
 	idleReported := false
@@ -6003,7 +6017,7 @@ func TestMessageTypedAfterStopIsStillDelivered(t *testing.T) {
 	if states["before stop"] != domain.TurnStateInterrupted {
 		t.Errorf("pre-stop message = %q, want interrupted", states["before stop"])
 	}
-	if got := h.conv.sentTexts(); len(got) != 2 || got[1] != "after stop" {
+	if got := h.awaitSent(2); len(got) != 2 || got[1] != "after stop" {
 		t.Fatalf("provider received %v, want the post-stop message delivered", got)
 	}
 }
