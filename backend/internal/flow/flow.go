@@ -109,6 +109,9 @@ type Coordinator struct {
 	d Deps
 	// mu makes passes sequential: two at once could both act on a fact.
 	mu sync.Mutex
+	// unstarted counts the review requests in a row that failed before a pass
+	// existed, by pull request and head. Guarded by mu.
+	unstarted map[string]int
 }
 
 // New returns a Coordinator.
@@ -122,7 +125,7 @@ func New(d Deps) *Coordinator {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Coordinator{d: d}
+	return &Coordinator{d: d, unstarted: map[string]int{}}
 }
 
 // Start reconciles on the configured cadence until ctx is cancelled.

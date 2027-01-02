@@ -124,7 +124,21 @@ func (c *Coordinator) requestReview(ctx context.Context, w *work) error {
 	if failed >= domain.AutoReviewFailedRetryLimit {
 		return c.stop(ctx, w, "review-failed:"+w.pr.HeadSHA, "the review could not run. Request it again once the reviewer works.")
 	}
-	return c.d.Reviews.RequestFinalReview(ctx, w.session.ID, w.pr.URL)
+	err := c.d.Reviews.RequestFinalReview(ctx, w.session.ID, w.pr.URL)
+	key := w.pr.URL + "@" + w.pr.HeadSHA
+	if err == nil {
+		delete(c.unstarted, key)
+		return nil
+	}
+	// A request that fails this early leaves no run behind, so the limit above
+	// never sees it. Keep trying, but say so once.
+	c.unstarted[key]++
+	if c.unstarted[key] >= domain.AutoReviewFailedRetryLimit {
+		if serr := c.stop(ctx, w, "review-unstarted:"+w.pr.HeadSHA, "the review could not start. Delegient keeps trying; check that the repository can be reached."); serr != nil {
+			return serr
+		}
+	}
+	return err
 }
 
 // pendingParts reports whether some part of the issue is not in the issue

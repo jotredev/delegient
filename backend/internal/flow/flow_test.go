@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -19,16 +20,17 @@ const (
 
 // world is every stored fact and outside effect of one project.
 type world struct {
-	now      time.Time
-	project  domain.ProjectRecord
-	sessions []domain.SessionRecord
-	prs      map[domain.SessionID][]domain.PullRequest
-	checks   []domain.PullRequestCheck
-	runs     []domain.ReviewRun
-	plans    []domain.WorkflowPlan
-	queued   []domain.QueuedSpawn
-	reports  map[domain.SessionID]domain.ReportRecord
-	flows    map[string]domain.WorkFlow
+	reviewErr error
+	now       time.Time
+	project   domain.ProjectRecord
+	sessions  []domain.SessionRecord
+	prs       map[domain.SessionID][]domain.PullRequest
+	checks    []domain.PullRequestCheck
+	runs      []domain.ReviewRun
+	plans     []domain.WorkflowPlan
+	queued    []domain.QueuedSpawn
+	reports   map[domain.SessionID]domain.ReportRecord
+	flows     map[string]domain.WorkFlow
 
 	reviews  []string
 	launched []ports.SpawnConfig
@@ -135,7 +137,7 @@ func (w *world) AddDelegientWorkflowNode(_ context.Context, plan domain.Workflow
 
 func (w *world) RequestFinalReview(_ context.Context, _ domain.SessionID, url string) error {
 	w.reviews = append(w.reviews, url)
-	return nil
+	return w.reviewErr
 }
 
 func (w *world) MergeIssuePart(_ context.Context, r prsvc.SubPRMergeRequest) (prsvc.MergeResult, error) {
@@ -204,14 +206,22 @@ func (w *world) AutoIntegrate(_ context.Context, r prsvc.AutoIntegrateRequest) e
 // pass runs one reconcile with a fresh coordinator, as after a restart.
 func (w *world) pass(t *testing.T) {
 	t.Helper()
-	c := New(Deps{
+	reconcile(t, w.coordinator())
+}
+
+func reconcile(t *testing.T, c *Coordinator) {
+	t.Helper()
+	if err := c.Reconcile(context.Background()); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+}
+
+func (w *world) coordinator() *Coordinator {
+	return New(Deps{
 		Store: w, Reviews: w, PRs: w, Issues: w, Workers: w, Orchestrators: w, Notifier: w,
 		DefaultBranch: func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil },
 		Clock:         func() time.Time { return w.now },
 	})
-	if err := c.Reconcile(context.Background()); err != nil {
-		t.Fatalf("reconcile: %v", err)
-	}
 }
 
 // newSplit is a two-part issue with both parts joined and a final PR open.
@@ -286,6 +296,24 @@ func TestFinalReviewIsRequestedOnceThePartsAreJoined(t *testing.T) {
 	w.pass(t)
 	if !slices.Equal(w.reviews, []string{finalURL}) {
 		t.Fatalf("reviews = %v", w.reviews)
+	}
+}
+
+func TestAReviewThatCannotStartIsReportedOnceAndStillRetried(t *testing.T) {
+	w := newSplit(3)
+	w.prs["b"][0] = domain.PullRequest{URL: "part-b", Number: 3, HeadSHA: "x", TargetBranch: issueBranch, Merged: true}
+	w.reviewErr = errors.New("commit not available")
+	c := w.coordinator()
+	for range 2 {
+		reconcile(t, c)
+	}
+	w.wantCounts(t, 0, 0)
+	for range 3 {
+		reconcile(t, c)
+	}
+	w.wantCounts(t, 0, 1)
+	if len(w.reviews) != 5 || !strings.Contains(w.told[0], "the review could not start") {
+		t.Fatalf("reviews %d, told %q", len(w.reviews), w.told)
 	}
 }
 
