@@ -73,6 +73,7 @@ type recordingLauncher struct {
 	preflightErr     error
 	startErr         error
 	liveWork         bool
+	liveWorkErr      error
 	turnErr          error
 	live             bool
 	beforeStart      func(ChatStart)
@@ -235,7 +236,7 @@ func (l *recordingLauncher) RelaySessionChatTurn(_ context.Context, _ domain.Ses
 }
 
 func (l *recordingLauncher) HasLiveWork(context.Context, domain.SessionID) (bool, error) {
-	return l.liveWork, nil
+	return l.liveWork, l.liveWorkErr
 }
 
 func (l *recordingLauncher) StopChat(_ context.Context, id domain.SessionID) error { //nolint:unparam

@@ -670,6 +670,9 @@ func TestAnAgentComingUpDuringALaunchIsNotDoubled(t *testing.T) {
 			continue // nothing saw it: the session was dead for this launch
 		}
 		seen++
+		if launches, err := w.f.store.ListPlanningIdeaLaunches(ctx, a); err != nil || len(launches) != 1 {
+			t.Fatalf("up from probe %d: recorded launches = %d, %v; want only the first", upFrom, len(launches), err)
+		}
 		rec, _, err := w.f.store.GetSession(ctx, session)
 		if err != nil || rec.IsTerminated || out.SessionID != session || len(w.workers) != 1 {
 			t.Fatalf("up from probe %d: launch = %+v, workers = %d, closed = %v, %v", upFrom, out, len(w.workers), rec.IsTerminated, err)

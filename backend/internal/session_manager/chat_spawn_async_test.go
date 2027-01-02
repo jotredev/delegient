@@ -1559,11 +1559,20 @@ func TestRestoringAFailedStartLeavesItReady(t *testing.T) {
 	}
 }
 
-// A turn the person started themselves keeps the controller.
+// A turn the person started themselves keeps the controller, and so does not
+// being able to tell whether one runs.
 func TestARetryKeepsAControllerWithATurnRunning(t *testing.T) {
-	for name, busy := range map[string]bool{"idle": false, "a turn running": true} {
+	for name, tc := range map[string]struct {
+		busy     bool
+		probeErr error
+		closed   bool
+	}{
+		"idle":           {closed: true},
+		"a turn running": {busy: true},
+		"cannot be told": {probeErr: errors.New("database is busy")},
+	} {
 		t.Run(name, func(t *testing.T) {
-			launcher := &recordingLauncher{drainErr: errors.New("delivery failed"), live: true, liveWork: busy}
+			launcher := &recordingLauncher{drainErr: errors.New("delivery failed"), live: true, liveWork: tc.busy, liveWorkErr: tc.probeErr}
 			m, st, _ := newChatManager(launcher)
 			rec := mkLive("mer-1")
 			rec.Mode, rec.Kind, rec.ProvisionState = domain.SessionModeChat, domain.KindWorker, domain.SessionProvisionFailed
@@ -1571,8 +1580,8 @@ func TestARetryKeepsAControllerWithATurnRunning(t *testing.T) {
 			if _, err := m.ResumeAgentWithMode(context.Background(), rec.ID); err == nil {
 				t.Fatal("retry succeeded with a delivery that fails")
 			}
-			if closed := len(launcher.stopped) > 0; closed == busy {
-				t.Fatalf("controller closed = %v with a turn running = %v", closed, busy)
+			if closed := len(launcher.stopped) > 0; closed != tc.closed {
+				t.Fatalf("controller closed = %v, want %v", closed, tc.closed)
 			}
 		})
 	}

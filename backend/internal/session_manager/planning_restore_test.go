@@ -2,11 +2,13 @@ package sessionmanager_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/planning"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
@@ -25,8 +27,9 @@ type planHarness struct {
 	sessionmanager.StartHarness
 	sessions *sessionsvc.Service
 	// launch launches the one plan as a worker; status is what the plan shows.
-	launch func(requestID string) planning.LaunchResult
-	status func() string
+	launch    func(requestID string) planning.LaunchResult
+	tryLaunch func(requestID string) (planning.LaunchResult, error)
+	status    func() string
 }
 
 func newPlanHarness(t *testing.T) planHarness {
@@ -50,11 +53,14 @@ func newPlanHarness(t *testing.T) planHarness {
 	if err := h.Store.SetPlanningIdeaIssue(ctx, idea.ID, issue, idea.CreatedAt); err != nil {
 		t.Fatal(err)
 	}
-	launch := func(requestID string) planning.LaunchResult {
-		t.Helper()
-		out, err := launcher.Launch(ctx, h.Project, planning.LaunchInput{
+	tryLaunch := func(requestID string) (planning.LaunchResult, error) {
+		return launcher.Launch(ctx, h.Project, planning.LaunchInput{
 			IdeaIDs: []string{idea.ID}, RequestID: requestID, Target: domain.PlanningTargetWorker,
 		})
+	}
+	launch := func(requestID string) planning.LaunchResult {
+		t.Helper()
+		out, err := tryLaunch(requestID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +75,7 @@ func newPlanHarness(t *testing.T) planHarness {
 		return view.Status
 	}
 
-	return planHarness{StartHarness: h, sessions: sessions, launch: launch, status: status}
+	return planHarness{StartHarness: h, sessions: sessions, launch: launch, tryLaunch: tryLaunch, status: status}
 }
 
 // A worker launched from a plan fails to start, is closed and is restored: its
@@ -268,4 +274,49 @@ func waitFor(t *testing.T, done func() bool) {
 			t.Fatal("timed out")
 		}
 	}
+}
+
+// Closing a dead session and handing it to another agent exclude each other, in
+// either order.
+func TestClosingAFailedPlanWorkerAndSwitchingItsAgentExcludeEachOther(t *testing.T) {
+	ctx := context.Background()
+	t.Run("the switch is under way", func(t *testing.T) {
+		h := newPlanHarness(t)
+		session := failedStart(t, h, false)
+		entered, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+		go func() {
+			done <- h.Manager.LaunchColdChatSwitch(ctx, session, domain.HarnessClaudeCode,
+				func(context.Context, sessionmanager.ChatStart) error {
+					close(entered)
+					<-release
+					return errors.New("target did not start")
+				})
+		}()
+		<-entered
+		_, err := h.tryLaunch("r2")
+		close(release)
+		<-done
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "PLANNING_FAILED_SESSION_OPEN" {
+			t.Fatalf("launch during the switch = %v", err)
+		}
+		all, err := h.Store.ListSessions(ctx, h.Project)
+		if err != nil || len(all) != 1 || all[0].IsTerminated {
+			t.Fatalf("sessions = %+v, %v; want only the first, still open", all, err)
+		}
+	})
+	t.Run("the session was closed first", func(t *testing.T) {
+		h := newPlanHarness(t)
+		session := failedStart(t, h, false)
+		h.FailDrain.Store(false)
+		h.launch("r2")
+		err := h.Manager.LaunchColdChatSwitch(ctx, session, domain.HarnessClaudeCode,
+			func(context.Context, sessionmanager.ChatStart) error {
+				t.Fatal("started an agent on a closed session")
+				return nil
+			})
+		if !errors.Is(err, sessionmanager.ErrTerminated) {
+			t.Fatalf("switch after the close = %v", err)
+		}
+	})
 }
