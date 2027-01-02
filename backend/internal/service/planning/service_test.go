@@ -42,10 +42,13 @@ type fakeAgents struct {
 	// impossible to tell.
 	running  map[domain.SessionID]bool
 	probeErr error
+	// upFrom, when set, brings the agents up at that probe and keeps them up.
+	upFrom, probes int
 }
 
 func (f *fakeAgents) AgentRunning(_ context.Context, id domain.SessionID) (bool, error) {
-	return f.running[id], f.probeErr
+	f.probes++
+	return f.running[id] || (f.upFrom > 0 && f.probes >= f.upFrom), f.probeErr
 }
 
 func (f *fakeAgents) Spawn(context.Context, ports.SpawnConfig) (domain.Session, int, int, error) {

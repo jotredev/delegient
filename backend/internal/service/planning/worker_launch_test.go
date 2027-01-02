@@ -647,3 +647,35 @@ func TestASessionWithAnAgentIsNotClosedWhateverItsStateSays(t *testing.T) {
 		}
 	})
 }
+
+// The agent can come up at any point of a launch, between two looks included.
+// From the moment one look sees it, no second worker starts.
+func TestAnAgentComingUpDuringALaunchIsNotDoubled(t *testing.T) {
+	ctx := context.Background()
+	seen := 0
+	for upFrom := 1; upFrom <= 6; upFrom++ {
+		w := newLaunchWorld(t)
+		a := w.readyForWorker()
+		session := w.started(a)
+		if _, err := w.f.store.SetSessionProvisionState(ctx, session, domain.SessionProvisionFailed, "start failed", w.f.now); err != nil {
+			t.Fatal(err)
+		}
+		w.f.agents.probes, w.f.agents.upFrom = 0, upFrom
+
+		out, err := w.launchWorker("r2", a)
+		if err != nil {
+			t.Fatalf("up from probe %d: %v", upFrom, err)
+		}
+		if w.f.agents.probes < upFrom {
+			continue // nothing saw it: the session was dead for this launch
+		}
+		seen++
+		rec, _, err := w.f.store.GetSession(ctx, session)
+		if err != nil || rec.IsTerminated || out.SessionID != session || len(w.workers) != 1 {
+			t.Fatalf("up from probe %d: launch = %+v, workers = %d, closed = %v, %v", upFrom, out, len(w.workers), rec.IsTerminated, err)
+		}
+	}
+	if seen < 3 {
+		t.Fatalf("only %d probes saw the agent; the second look is not covered", seen)
+	}
+}

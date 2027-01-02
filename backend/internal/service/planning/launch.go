@@ -222,8 +222,12 @@ func (l *Launcher) Launch(ctx context.Context, project domain.ProjectID, in Laun
 	if err != nil {
 		return none, err
 	}
-	if err := l.closeDead(ctx, launches); err != nil {
+	// An agent can come up on a session after running looked, by a provider
+	// switch for one: that launch is the plan's, and nothing else is started.
+	if back, err := l.closeDead(ctx, launches); err != nil {
 		return none, err
+	} else if back != nil {
+		return resultOf(*back)
 	}
 	if launchID == "" {
 		launchID = uuid.NewString()
@@ -342,30 +346,31 @@ func integrated(launches []domain.PlanningLaunch) bool {
 
 // closeDead ends the plan's open sessions that will never work, before another
 // takes their place: a start that failed, or one an earlier run of the daemon
-// left with no sign of having happened. Their records stay.
-func (l *Launcher) closeDead(ctx context.Context, launches []domain.PlanningLaunch) error {
+// left with no sign of having happened. Their records stay. It stops at one it
+// finds at work and returns it.
+func (l *Launcher) closeDead(ctx context.Context, launches []domain.PlanningLaunch) (*domain.PlanningLaunch, error) {
 	for _, launch := range launches {
 		if launch.SessionID == "" {
 			continue
 		}
 		rec, ok, err := l.store.GetSession(ctx, launch.SessionID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !ok || rec.IsTerminated {
 			continue
 		}
 		if working, err := l.atWork(ctx, rec); err != nil {
-			return err
+			return nil, err
 		} else if working {
-			continue
+			return &launch, nil
 		}
 		if _, err := l.sessions.Kill(ctx, rec.ID); err != nil {
 			l.log.Warn("planning: close a start that did not finish", "session", rec.ID, "error", err)
-			return apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "An earlier session whose start did not finish could not be closed, so nothing was launched. Close it and try again", nil)
+			return nil, apierr.Conflict("PLANNING_FAILED_SESSION_OPEN", "An earlier session whose start did not finish could not be closed, so nothing was launched. Close it and try again", nil)
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // HoldLaunch is asked before a session is resumed or restored. One of a plan's
