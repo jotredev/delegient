@@ -746,7 +746,9 @@ func Run(buildVersion string) (retErr error) {
 		defer stopCancel()
 		if err := issueCopies.Stop(stopCtx); err != nil {
 			log.Warn("issue copy shutdown", "err", err)
+			return
 		}
+		log.Info("issue copy updates stopped")
 	}()
 	lcStack.StartActivityObserver(wiredSessMgr.SessionRuntimeEnv)
 	// The runtime reaper also observes reviewers serving an in-progress review

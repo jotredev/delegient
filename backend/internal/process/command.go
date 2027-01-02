@@ -30,6 +30,15 @@ func ConfigureTreeCancellation(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return killProcessTree(cmd) }
 }
 
+// TerminateTreeOnCancel is ConfigureTreeCancellation for a child that has
+// files to clean up: on Unix its process group gets SIGTERM and is killed only
+// after grace. Windows kills it at once. Call before Start; the command must be
+// created with CommandContext.
+func TerminateTreeOnCancel(cmd *exec.Cmd, grace time.Duration) {
+	configureProcessGroup(cmd)
+	cmd.Cancel = func() error { return terminateProcessTree(cmd, grace) }
+}
+
 // InterruptOnCancel makes a context cancellation send os.Interrupt and kill
 // only after grace, so the child can run exit handlers such as releasing lock
 // files. Windows cannot deliver os.Interrupt and kills immediately. Call

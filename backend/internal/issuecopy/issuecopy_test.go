@@ -3,6 +3,7 @@ package issuecopy
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
 const (
@@ -1361,79 +1363,301 @@ func TestIssueMergedIntoMain(t *testing.T) {
 	}
 }
 
-// Stop is what a fixture and the daemon wait on: it outlasts the update started
-// behind a request, gives up with its context and lets no other one start.
-func TestStopWaitsForTheBackgroundUpdate(t *testing.T) {
-	f := newFixture(t)
-	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
-	path, ok := f.dir(orchA)
-	if !ok {
-		t.Fatal("no copy")
+// Stop is what a fixture and the daemon wait on, however the update started: it
+// outlasts it, gives up with its context and lets it move nothing afterwards.
+func TestStopWaitsForRunningUpdates(t *testing.T) {
+	starts := map[string]func(f *fixture, rec domain.SessionRecord){
+		"behind a request": func(f *fixture, rec domain.SessionRecord) {
+			f.clock = f.clock.Add(time.Minute)
+			f.copies.Dir(context.Background(), rec)
+		},
+		"direct sync": func(f *fixture, rec domain.SessionRecord) { go f.copies.Sync(context.Background(), rec.ID) },
+		"update all":  func(f *fixture, _ domain.SessionRecord) { go f.copies.UpdateAll(context.Background()) },
 	}
-	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
-	rec := f.rec(orchA)
-	entered, release := make(chan struct{}), make(chan struct{})
-	finish := sync.OnceFunc(func() { close(release) })
-	defer finish()
-	f.store.set(func() {
-		f.store.hold = func() {
-			entered <- struct{}{}
-			<-release
-		}
-	})
-	f.clock = f.clock.Add(time.Minute)
-	f.copies.Dir(context.Background(), rec)
-	<-entered
-	f.store.set(func() { f.store.hold = nil })
+	for name, start := range starts {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+			path, ok := f.dir(orchA)
+			if !ok {
+				t.Fatal("no copy")
+			}
+			f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
+			rec := f.rec(orchA)
+			entered, release := make(chan struct{}), make(chan struct{})
+			finish := sync.OnceFunc(func() { close(release) })
+			defer finish()
+			f.store.set(func() {
+				f.store.hold = func() {
+					entered <- struct{}{}
+					<-release
+				}
+			})
+			start(f, rec)
+			<-entered
+			f.store.set(func() { f.store.hold = nil })
 
-	expired, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := f.copies.Stop(expired); !errors.Is(err, context.Canceled) {
-		t.Fatalf("stop with an update running = %v", err)
+			bounded, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			defer cancel()
+			if err := f.copies.Stop(bounded); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("stop with an update running = %v", err)
+			}
+			finish()
+			if err := f.copies.Stop(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			f.sync(orchA)
+			wantNoFile(t, path, "second.txt")
+		})
 	}
-	wantNoFile(t, path, "second.txt")
-
-	finish()
-	if err := f.copies.Stop(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	wantFile(t, path, "second.txt", "two\n")
-
-	f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
-	f.sync(orchA)
-	f.clock = f.clock.Add(time.Minute)
-	f.copies.Dir(context.Background(), rec)
-	if err := f.copies.Stop(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	wantNoFile(t, path, "third.txt")
 }
 
-// A stop between the checkout and the write of its head ref leaves a clean copy
-// that is still ours, also when the branch has moved on by the next start.
-func TestInterruptedMoveIsNotTakenForThePersonsChanges(t *testing.T) {
+// pipes makes the two named pipes a held git command uses: it writes to entered
+// once it is running and then reads release.
+func pipes(t *testing.T) (entered, release string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell and named pipes")
+	}
+	dir := t.TempDir()
+	entered, release = filepath.Join(dir, "entered"), filepath.Join(dir, "release")
+	if out, err := exec.Command("mkfifo", entered, release).CombinedOutput(); err != nil {
+		t.Fatalf("mkfifo: %v: %s", err, out)
+	}
+	return entered, release
+}
+
+// running waits for the held command to say it is there.
+func running(t *testing.T, entered string) {
+	t.Helper()
+	got := make(chan error, 1)
+	go func() {
+		_, err := os.ReadFile(entered)
+		got <- err
+	}()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the held command never ran")
+	}
+}
+
+// holdCheckout makes the checkout of any *.slow file wait for release.
+func (f *fixture) holdCheckout() (entered, release string) {
+	f.t.Helper()
+	entered, release = pipes(f.t)
+	run(f.t, f.repo, "config", "filter.hold.smudge", "echo > '"+entered+"'; cat '"+release+"' >/dev/null; cat")
+	write(f.t, filepath.Join(f.repo, ".git", "info"), "attributes", "*.slow filter=hold\n")
+	return entered, release
+}
+
+// A download is not worth waiting for, and nothing is written after cutting it.
+func TestStopCutsADownload(t *testing.T) {
 	f := newFixture(t)
 	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
 	path, ok := f.dir(orchA)
 	if !ok {
 		t.Fatal("no copy")
 	}
-	// A lock left on the head ref makes its write fail after the checkout.
-	lock := filepath.Join(f.repo, ".git", filepath.FromSlash(f.copies.ref(orchA, "head"))+".lock")
-	write(t, filepath.Dir(lock), filepath.Base(lock), "")
 	f.push("feat/1", "", map[string]string{"second.txt": "two\n"})
-	f.sync(orchA)
-	wantFile(t, path, "second.txt", "two\n")
-	if err := os.Remove(lock); err != nil {
+	entered, release := pipes(t)
+	script := filepath.Join(t.TempDir(), "upload-pack")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho > '"+entered+"'\nexec cat '"+release+"'\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	run(t, f.repo, "config", "remote.origin.uploadpack", script)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.sync(orchA)
+	}()
+	running(t, entered)
 
-	f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
-	restarted := f.newCopies()
-	restarted.Sync(context.Background(), orchA)
-
-	wantFile(t, path, "third.txt", "three\n")
-	if restarted.Held(orchA) {
-		t.Fatal("held")
+	// Far less than the download would be given on its own.
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout/3)
+	defer cancel()
+	if err := f.copies.Stop(ctx); err != nil {
+		t.Fatalf("stop = %v", err)
 	}
+	<-done
+	wantNoFile(t, path, "second.txt")
+}
+
+// What is already writing the checkout is waited for, and ends up recorded.
+func TestStopWaitsForACheckoutUnderWay(t *testing.T) {
+	f := newFixture(t)
+	f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+	path, ok := f.dir(orchA)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	entered, release := f.holdCheckout()
+	next := f.push("feat/1", "", map[string]string{"z.slow": "slow\n"})
+	go f.sync(orchA)
+	running(t, entered)
+
+	bounded, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := f.copies.Stop(bounded); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("stop during a checkout = %v", err)
+	}
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.copies.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, path, "z.slow", "slow\n")
+	if got := run(t, f.repo, "rev-parse", f.copies.ref(orchA, "head")); got != next {
+		t.Fatalf("head = %s, want %s", got, next)
+	}
+}
+
+// A move to target cut at each point, as a stop or a crash leaves it, then the
+// branch moves again. Only a clean copy sitting at either end carries on; what
+// holds anything else, the person's or half written, is left exactly as it is.
+func TestCutMove(t *testing.T) {
+	// beforeCheckout: next is written and nothing else happened.
+	beforeCheckout := func(t *testing.T, f *fixture, path, old, target string) {
+		run(t, f.repo, "fetch", "origin", "feat/1")
+		run(t, f.repo, "update-ref", f.copies.ref(orchA, "next"), target)
+	}
+	// beforeRecording: the checkout is done and head still names the old commit.
+	beforeRecording := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		run(t, path, "checkout", "--detach", target)
+	}
+	// beforeHead: files and index are at target, HEAD is not.
+	beforeHead := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		run(t, path, "read-tree", "-u", "-m", "HEAD", target)
+	}
+	// midCheckout kills a real git while it writes: some files are new, HEAD and
+	// the index are old and index.lock stays behind.
+	midCheckout := func(t *testing.T, f *fixture, path, old, target string) {
+		beforeCheckout(t, f, path, old, target)
+		entered, _ := f.holdCheckout()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		cmd := process.CommandContext(ctx, "git", "-C", path, "checkout", "--detach", target)
+		process.ConfigureTreeCancellation(cmd)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		running(t, entered)
+		cancel()
+		_ = cmd.Wait()
+		run(t, f.repo, "config", "--unset", "filter.hold.smudge")
+		wantFile(t, path, "a.txt", "two\n")
+	}
+	person := map[string]func(t *testing.T, path string){
+		"untouched": nil,
+		"edited":    func(t *testing.T, path string) { write(t, path, "base.txt", "mine\n") },
+		"new file":  func(t *testing.T, path string) { write(t, path, "note.txt", "mine\n") },
+		"committed": func(t *testing.T, path string) {
+			write(t, path, "base.txt", "mine\n")
+			run(t, path, "commit", "-m", "mine", "--", "base.txt")
+		},
+	}
+	cuts := []struct {
+		name string
+		cut  func(t *testing.T, f *fixture, path, old, target string)
+		// carries says an untouched copy goes on being updated.
+		carries bool
+		// lock is the abandoned index.lock a killed git leaves.
+		lock bool
+	}{
+		{name: "before the checkout", cut: beforeCheckout, carries: true},
+		{name: "before the checkout, lock left", cut: beforeCheckout, lock: true},
+		{name: "during the checkout", cut: midCheckout},
+		{name: "before HEAD moves", cut: beforeHead},
+		{name: "before it is recorded", cut: beforeRecording, carries: true},
+	}
+	for _, cut := range cuts {
+		for name, change := range person {
+			t.Run(cut.name+"/"+name, func(t *testing.T) {
+				if runtime.GOOS == "windows" && cut.name == "during the checkout" {
+					t.Skip("shell and named pipes")
+				}
+				// A commit over a half written index is not something git offers.
+				if name == "committed" && (cut.name == "during the checkout" || cut.name == "before HEAD moves" || cut.lock) {
+					t.Skip("git refuses, or it would commit the move itself")
+				}
+				f := newFixture(t)
+				f.issuePlan(orchA, workerA, "feat/1", "a.txt")
+				path, ok := f.dir(orchA)
+				if !ok {
+					t.Fatal("no copy")
+				}
+				old := run(t, path, "rev-parse", "HEAD")
+				target := f.push("feat/1", "", map[string]string{"a.txt": "two\n", "z.slow": "slow\n"})
+				cut.cut(t, f, path, old, target)
+				lock := run(t, path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+				if cut.lock {
+					write(t, filepath.Dir(lock), filepath.Base(lock), "")
+				}
+				if change != nil {
+					change(t, path)
+				}
+				before := snapshot(t, path)
+
+				f.push("feat/1", "", map[string]string{"third.txt": "three\n"})
+				restarted := f.newCopies()
+				restarted.Sync(context.Background(), orchA)
+
+				if cut.carries && change == nil {
+					wantFile(t, path, "third.txt", "three\n")
+					if restarted.Held(orchA) {
+						t.Fatal("held")
+					}
+					if got := run(t, f.repo, "for-each-ref", restarted.ref(orchA, "next")); got != "" {
+						t.Fatalf("next left: %s", got)
+					}
+				} else {
+					if got := snapshot(t, path); got != before {
+						t.Fatalf("copy changed:\n%s\nwas:\n%s", got, before)
+					}
+					if !restarted.Held(orchA) {
+						t.Fatal("not held")
+					}
+				}
+				// Once the person clears the lock, nothing else stands in the way.
+				if cut.lock && change == nil {
+					if err := os.Remove(lock); err != nil {
+						t.Fatal(err)
+					}
+					restarted.Sync(context.Background(), orchA)
+					wantFile(t, path, "third.txt", "three\n")
+				}
+				if err := restarted.Remove(context.Background(), f.rec(orchA), true); err != nil {
+					t.Fatal(err)
+				}
+				if got := run(t, f.repo, "for-each-ref", restarted.ref(orchA, "")); got != "" {
+					t.Fatalf("refs left: %s", got)
+				}
+			})
+		}
+	}
+}
+
+// snapshot is the commit a checkout is on and every file it holds.
+func snapshot(t *testing.T, path string) string {
+	t.Helper()
+	var out strings.Builder
+	out.WriteString(run(t, path, "rev-parse", "HEAD") + "\n")
+	err := filepath.WalkDir(path, func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == ".git" {
+			return err
+		}
+		content, err := os.ReadFile(name)
+		out.WriteString(name + "=" + string(content) + "\n")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
 }

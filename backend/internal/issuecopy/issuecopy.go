@@ -66,11 +66,15 @@ type Copies struct {
 
 	mu      sync.Mutex
 	entries map[domain.SessionID]*entry
-	// stopped and running are what Stop closes and waits for. running only
-	// grows under mu while stopped is false.
-	stopped bool
-	running sync.WaitGroup
+	// Stop ends stopping, which cuts downloads and lets nothing new start, then
+	// waits for running, which only grows under mu while stopping is not over.
+	stopping context.Context
+	stop     context.CancelFunc
+	running  sync.WaitGroup
 }
+
+// errStopped leaves a copy as it was: Stop came before it was written to.
+var errStopped = errors.New("issue copy: stopping")
 
 type entry struct {
 	// work serializes everything that touches one checkout.
@@ -90,7 +94,9 @@ func New(store Store, dataDir string, log *slog.Logger) *Copies {
 	if log == nil {
 		log = slog.Default()
 	}
+	stopping, stop := context.WithCancel(context.Background())
 	return &Copies{
+		stopping: stopping, stop: stop,
 		store: store, root: filepath.Join(dataDir, rootName), refs: refPrefix + shortHash(filepath.Clean(dataDir)) + "/", log: log,
 		now: time.Now, entries: map[domain.SessionID]*entry{},
 	}
@@ -204,7 +210,7 @@ func (c *Copies) syncInBackground(id domain.SessionID) {
 	e := c.entry(id)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if e.syncing || c.stopped {
+	if e.syncing || c.stopping.Err() != nil {
 		return
 	}
 	e.syncing = true
@@ -218,10 +224,11 @@ func (c *Copies) syncInBackground(id domain.SessionID) {
 	}()
 }
 
-// Stop lets no other update start and waits for the running ones until ctx ends.
+// Stop cuts the downloads under way, lets no copy be created or moved from then
+// on, and waits until ctx ends for the updates already writing.
 func (c *Copies) Stop(ctx context.Context) error {
 	c.mu.Lock()
-	c.stopped = true
+	c.stop()
 	c.mu.Unlock()
 	done := make(chan struct{})
 	go func() {
@@ -249,7 +256,7 @@ func (c *Copies) sync(ctx context.Context, id domain.SessionID, asked time.Time)
 	e.work.Lock()
 	defer e.work.Unlock()
 	c.mu.Lock()
-	skip := c.stopped || (!asked.IsZero() && !e.syncedAt.Before(asked))
+	skip := c.stopping.Err() != nil || (!asked.IsZero() && !e.syncedAt.Before(asked))
 	if !skip {
 		c.running.Add(1)
 	}
@@ -272,6 +279,9 @@ func (c *Copies) sync(ctx context.Context, id domain.SessionID, asked time.Time)
 		return
 	}
 	changed, held, err := c.apply(ctx, rec, path)
+	if errors.Is(err, errStopped) {
+		return
+	}
 	if err != nil {
 		c.log.Warn("issue copy: update failed", "session", id, "error", err)
 	}
@@ -330,6 +340,10 @@ func (c *Copies) apply(ctx context.Context, rec domain.SessionRecord, path strin
 	}
 	other := complete && c.otherIssue(ctx, repo, rec.ID, source.issue)
 	sha, tracking, fetched, ok := c.tip(ctx, project, rec.ID, source)
+	// What a cut download leaves to read is not a reason to change anything.
+	if c.stopping.Err() != nil {
+		return false, false, errStopped
+	}
 	if !ok {
 		switch {
 		case !complete:
@@ -605,6 +619,7 @@ func (c *Copies) tip(ctx context.Context, project domain.ProjectRecord, id domai
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
+	defer context.AfterFunc(c.stopping, cancel)()
 	candidates := append([]string{target}, from.localRefs...)
 	if remote, ok := remoteOf(ctx, repo, from.pull); ok {
 		planned := from.defaultBranch
@@ -821,11 +836,11 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 		}
 		return false, dirty, err
 	}
-	// A move cut short between the checkout and its ref is still ours. Recorded
-	// before another move replaces what it was going to.
+	// next names where a move was headed. A clean copy sitting there is placed
+	// there, whatever stopped the move from being recorded.
 	next := c.ref(id, "next")
-	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current && placed != current {
-		if _, err := git(ctx, repo, "update-ref", head, current); err != nil {
+	if meant, ok := commit(ctx, repo, next); ok && !dirty && meant == current {
+		if err := c.place(ctx, repo, id, current); err != nil {
 			return false, true, err
 		}
 		placed = current
@@ -841,6 +856,9 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 			return false, false, err
 		}
 	}
+	if c.stopping.Err() != nil {
+		return false, false, errStopped
+	}
 	if _, err := git(ctx, repo, "update-ref", next, sha); err != nil {
 		return false, true, err
 	}
@@ -848,8 +866,16 @@ func (c *Copies) update(ctx context.Context, repo string, id domain.SessionID, p
 	if _, err := git(ctx, path, "-c", "core.hooksPath="+os.DevNull, "checkout", "--detach", "--no-overwrite-ignore", sha); err != nil {
 		return false, true, err
 	}
-	_, err = git(ctx, repo, "update-ref", head, sha)
-	return true, false, err
+	return true, false, c.place(ctx, repo, id, sha)
+}
+
+// place records the commit the checkout was put on, which ends a move to it.
+func (c *Copies) place(ctx context.Context, repo string, id domain.SessionID, sha string) error {
+	if _, err := git(ctx, repo, "update-ref", c.ref(id, "head"), sha); err != nil {
+		return err
+	}
+	_, err := git(ctx, repo, "update-ref", "-d", c.ref(id, "next"))
+	return err
 }
 
 // unsaved reports changes that only the checkout holds. What cannot be
@@ -1013,7 +1039,12 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := process.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	// Nobody is there to answer a prompt.
 	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
-	process.ConfigureTreeCancellation(cmd)
+	if args[0] == "fetch" {
+		// A download is cut short on purpose: git gets to remove its lock files.
+		process.TerminateTreeOnCancel(cmd, time.Second)
+	} else {
+		process.ConfigureTreeCancellation(cmd)
+	}
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

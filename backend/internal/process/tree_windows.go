@@ -33,3 +33,7 @@ func killProcessTree(cmd *exec.Cmd) error {
 	}
 	return nil
 }
+
+func terminateProcessTree(cmd *exec.Cmd, _ time.Duration) error {
+	return killProcessTree(cmd)
+}
